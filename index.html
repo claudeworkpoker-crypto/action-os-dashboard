@@ -1292,6 +1292,12 @@ body.modalopen .toast{bottom:calc(86px + env(safe-area-inset-bottom))}
 .bkl{font-size:12px;color:var(--sub)}
 .bshown{font-size:12px;color:var(--sub);margin:0 0 8px}
 .bdim{opacity:.35}
+.bbtns.one{grid-template-columns:1fr}
+.bcard.bone{display:flex;align-items:center;gap:10px;padding:8px 12px}
+.bcard.bone .bhd{flex:1;min-width:0}
+.bcard.bone .bbtns{margin-top:0;width:118px;flex:none}
+.bcard.bone .bk{display:none}
+.bcard.bone .bst{display:none}
 .btop{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
 .btop .bmonths{flex:1}
 .bwbtn svg{width:13px;height:13px;vertical-align:-2px}
@@ -5125,22 +5131,26 @@ function viewBills(){
   const unpaid=r=> kf<0 ? r.cells.filter(x=>x.st==='未').length : (r.cells[kf].st==='未'?1:0);
   const rows=all.filter(r=>!q || billsNorm(r.name).includes(q)).filter(r=>!S.billsUn || unpaid(r)>0);
   const anyUn=r=>r.cells.some(x=>x.st==='未');
-  const sorted=[...rows.filter(anyUn), ...rows.filter(r=>!anyUn(r))];   // 未払いのあるルームを上に（並びは名義の順のまま）
+  const sorted=[...rows.filter(r=>unpaid(r)>0), ...rows.filter(r=>!unpaid(r))];   // 未払いのあるルームを上に（並びは名義の順のまま）
   const w=billsWarnInfo(), prevNote = ym===cur && w.prev.n ? `<div class="bwarn"><div class="bwt">⚠ <b>${billsMonthName(w.pym)}の未払いが ${w.prev.n} 件残っています</b>（${billsBy(w.prev)}）</div><button type="button" class="btn sm" data-act="bills-month" data-ym="${w.pym}">${billsMonthName(w.pym)}を開く</button></div>` : '';
   const chips=`<div class="bmonths">${months.map(m=>`<button type="button" class="bchip ${m===ym?'on':''}" data-act="bills-month" data-ym="${m}">${billsMonthName(m)}${m===cur?'（今月）':''}</button>`).join('')}</div>`;
   const tools=`<div class="btools"><form class="bq" onsubmit="return false"><input class="inp" type="search" data-billsq value="${esc(S.billsQ||'')}" placeholder="ルーム名で探す" autocomplete="off" enterkeyhint="search"></form>
     <button type="button" class="bchip btog ${S.billsUn?'on':''}" data-act="bills-un">未払いだけ</button></div>
     <div class="bkeys"><span class="bkl">払うもの</span>${['すべて',...BILL_KEYS].map((k,i)=>`<button type="button" class="bchip ${kf===i-1?'on':''}" data-act="bills-k" data-k="${i-1}">${k}</button>`).join('')}</div>`;
-  const sum = c.n ? `<div class="bsum red">${billsMonthName(ym)}の未払い <b>${c.n}</b> 件（${billsBy(c)}）</div>` : `<div class="bsum ok">${billsMonthName(ym)}は全部払い終わっています</div>`;
+  const sum = kf>=0 ? (c.by[kf] ? `<div class="bsum red">${billsMonthName(ym)}の${BILL_KEYS[kf]}の未払い <b>${c.by[kf]}</b> 件</div>` : `<div class="bsum ok">${billsMonthName(ym)}の${BILL_KEYS[kf]}は全部払い終わっています</div>`)
+    : c.n ? `<div class="bsum red">${billsMonthName(ym)}の未払い <b>${c.n}</b> 件（${billsBy(c)}）</div>` : `<div class="bsum ok">${billsMonthName(ym)}は全部払い終わっています</div>`;
   const filt = [q?`「${S.billsQ.trim()}」で探し中`:'', S.billsUn?'未払いだけ':'', kf>=0?`${BILL_KEYS[kf]}だけ`:''].filter(Boolean);
   const shown = filt.length ? `<div class="bshown">${rows.length} 室を表示（全 ${all.length} 室）・${esc(filt.join('・'))}</div>` : '';
   const note = d.months[ym] ? '' : `<div class="hint" style="margin:-4px 0 10px">${billsMonthName(ym)}の表はまだありません。どれかを押すと作られます（前の月で「－」のものは「－」のまま）。</div>`;
-  const cell=(r,i)=>{ const x=r.cells[i], cls=x.st==='済'?'ok':x.st==='未'?'ng':'na', dim=kf>=0&&kf!==i?' bdim':'';
+  const cell=(r,i)=>{ const x=r.cells[i], cls=x.st==='済'?'ok':x.st==='未'?'ng':'na', dim='';
     const label = x.st==='済' ? `✓ 済${x.d?`<small>${+x.d.slice(0,2)}/${+x.d.slice(3)}</small>`:''}` : x.st==='休' ? `休み<small>${esc(billOffWhy(d, r.name, ym))}</small>` : esc(x.st);
     return `<div class="bitem${dim}"><div class="bk">${BILL_KEYS[i]}</div><button type="button" class="bcell ${cls}" data-act="bills-tog" data-name="${esc(r.name)}" data-i="${i}" ${x.st==='－'||x.st==='休'?'disabled':''}>${label}</button></div>`; };
-  const cards = sorted.length ? sorted.map(r=>{ const n=r.cells.filter(x=>x.st==='未').length;
-    return `<div class="bcard ${n?'':'allok'}"><div class="bhd"><button type="button" class="bname" data-act="bills-room" data-name="${esc(r.name)}">${esc(r.name)}${r.gone?'<span class="bgone">（今は一覧に無い）</span>':''}</button><span class="bst ${n?'red':'ok'}">${n?`未払い ${n}`:'全部済'}</span></div>
-      <div class="bbtns">${[0,1,2,3].filter(i=>!S.billsUn || (r.cells[i].st==='未' && (kf<0||kf===i))).map(i=>cell(r,i)).join('')}</div></div>`; }).join('')   // 「未払いだけ」のときは、未のボタンだけを出す
+  // 払うものを選んだときは、そのボタンだけを出す（2026-11-30 社長）。「未払いだけ」のときは、未のボタンだけを出す
+  const cards = sorted.length ? sorted.map(r=>{ const n=unpaid(r), st=kf>=0 ? r.cells[kf].st : '';
+    const badge = kf<0 ? (n?`未払い ${n}`:'全部済') : st==='未' ? '未払い' : st==='済' ? '済' : st==='休' ? '休み' : '払わない';
+    const show=[0,1,2,3].filter(i=>(kf<0||kf===i) && (!S.billsUn || r.cells[i].st==='未'));
+    return `<div class="bcard ${n?'':'allok'}${kf>=0?' bone':''}"><div class="bhd"><button type="button" class="bname" data-act="bills-room" data-name="${esc(r.name)}">${esc(r.name)}${r.gone?'<span class="bgone">（今は一覧に無い）</span>':''}</button><span class="bst ${n?'red':'ok'}">${badge}</span></div>
+      <div class="bbtns${kf>=0?' one':''}">${show.map(i=>cell(r,i)).join('')}</div></div>`; }).join('')
     : all.length ? `<div class="plain"><div class="empty">当てはまるルームがありません <button type="button" class="btn sm" data-act="bills-clear">絞り込みを外す</button></div></div>` : '<div class="plain"><div class="empty">ルームがありません。下から追加してください</div></div>';
   const A=S.billsAsk, askRoom=A && d.rooms.find(x=>x.name===A.name);
   const ask = askRoom && askRoom.wcycle==='隔月' ? `<div class="bask"><div class="bwt">${esc(A.name)} の水道を${billsMonthName(A.ym)}に払いました。<b>${esc(A.name)} の水道は「${A.cyc}」に決めますか？</b></div><button type="button" class="btn sm pri" data-act="bills-ask-yes">${A.cyc}にする</button><button type="button" class="btn sm" data-act="bills-ask-no">あとで</button></div>` : '';
@@ -6448,7 +6458,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:93f8db7ee3dd';
+const BUILD = 'AOS_BUILD:75b0b1a05711';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
