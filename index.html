@@ -1222,6 +1222,10 @@ body.modalopen .toast{bottom:calc(86px + env(safe-area-inset-bottom))}
 
 /* 届く予定の日を過ぎた注文中の印は黄色（まだ届いていない？の合図） */
 .supord.on.late{background:var(--amber-soft);color:var(--amber)}
+
+/* 完了の画面の「戻す」 */
+.prow.task.done{align-items:center}
+.prow .undone{flex:none;margin-left:8px;padding:3px 10px;font-size:12px}
 </style>
 </head>
 <body>
@@ -1367,8 +1371,14 @@ function parseSomeday(text){
   return text.replace(/\r/g,'').split('\n').filter(l=>/^\s*- /.test(l)).map(l=>l.replace(/^\s*- (\[[ xX]\] )?/,'').trim()).filter(Boolean);
 }
 function serializeSomeday(items){ return '# いつかやる\n' + (items.length? '\n'+items.map(i=>`- ${i}`).join('\n')+'\n' : ''); }
+const DONE_RE = /^- \[[xX]\] (.*?)\s*(?:✅\s*(\d{4}-\d{2}-\d{2}))?\s*$/;
 function parseDone(text){
-  return text.replace(/\r/g,'').split('\n').map(l=>l.match(/^- \[[xX]\] (.*?)\s*(?:✅\s*(\d{4}-\d{2}-\d{2}))?\s*$/)).filter(Boolean).map(m=>({text:m[1], date:m[2]||''}));
+  const out=[];
+  for(const l of String(text||'').replace(/\r/g,'').split('\n')){
+    const m=l.match(DONE_RE); if(m){ out.push({text:m[1], date:m[2]||'', notes:[]}); continue; }
+    const n=l.match(/^\s{2,}[-*]\s?(.*)$/); if(n && out.length && n[1].trim()) out[out.length-1].notes.push(n[1].trim());   // 完了ログの行の下の「  - メモ」
+  }
+  return out;
 }
 // タスクの指し方: {cat, text} ／ サブタスクは parent（すぐ上の親）も持つ。2段より深いときは path（いちばん上から親までの並び）も持つ
 const refPath = ref => ref.path || (ref.parent!==undefined ? [ref.parent] : []);
@@ -1624,6 +1634,51 @@ function completeTask(ref, quiet){
       return body+`- [x] ${label} ✅${today}\n`+notes.map(n=>`  - ${n}\n`).join('');
     }, `dashboard: 「${label}」を完了ログに追加`);
   });
+}
+// ===== 完了を取り消す（未完了に戻す。2026-11-30 社長：間違えて完了にしたタスクを戻したい） =====
+// 完了ログ（done/YYYY-MM.md）からその行（下のメモの行も）を外し、todo.md に戻す。完了ログにはカテゴリ・期限・優先度・担当が残っていないので、
+// 戻す先は選んでもらう（サブタスクの「名前（親タスク名）」で親タスクが todo.md にあれば、その下がはじめの選択）。メモは写し戻す
+function locateTask(sections, name){
+  for(const sec of sections){
+    const walk=(list,path)=>{ for(const t of list){ if(t.text===name) return {cat:sec.name, path:[...path, t.text]}; const r=walk(t.subs||[], [...path, t.text]); if(r) return r; } return null; };
+    const r=walk(sec.items.filter(i=>i.text!==undefined), []); if(r) return r;
+  }
+  return null;
+}
+function doneParent(e){ const sp=e.text.match(/^(.*)（([^（）]+)）$/); if(!sp) return null; const par=locateTask(S.sections, sp[2]); return par ? {sub:sp[1], parent:sp[2], ...par} : null; }
+function restoreDone(ym, idx, dest){
+  const e=S.done[ym] && S.done[ym][idx]; if(!e) return;
+  const pp = dest==='parent' ? doneParent(e) : null;
+  const text = pp ? pp.sub : e.text;
+  const mk = () => ({...parseBody(text), notes:[...(e.notes||[])], subs:[]});
+  const fn=s=>{
+    if(pp){ const f=findTask(s, mkRef(pp.cat, pp.path[pp.path.length-1], pp.path.slice(0,-1))); if(!f) return false; f.task.subs.push(mk()); return; }
+    const sec=secOrInbox(s, dest); if(!sec) return false; sec.items.push(mk());
+  };
+  const same = (text, date) => text===e.text && (date||'')===(e.date||'');
+  enqueue('未完了に戻しました', ()=>{ fn(S.sections); const l=S.done[ym]; const i=l.findIndex(x=>same(x.text,x.date)); if(i>=0) l.splice(i,1); }, async ()=>{
+    await opsTodo(fn, `dashboard: 「${text}」を未完了に戻す`);   // 先に todo.md に戻してから、完了ログから外す（途中で止まってもタスクが消えないように）
+    await mutateFile(`done/${ym}.md`, t=>{
+      const L=String(t||'').replace(/\r/g,'').split('\n');
+      const i=L.findIndex(l=>{ const m=l.match(DONE_RE); return m && same(m[1], m[2]); }); if(i<0) return false;
+      let j=i+1; while(j<L.length && /^\s{2,}\S/.test(L[j])) j++;
+      L.splice(i, j-i); return L.join('\n');
+    }, `dashboard: 「${e.text}」を完了ログから外す`);
+  });
+}
+function undoneModal(m){
+  const e=S.done[m.ym] && S.done[m.ym][m.i]; if(!e) return '';
+  const pp=doneParent(e);
+  const opts=[...(pp?[`<option value="parent" selected>親タスク「${esc(pp.parent)}」の下に「${esc(pp.sub)}」として（${esc(pp.cat)}）</option>`]:[]),
+    ...catNames().map(c=>`<option value="${esc(c)}" ${!pp && c===INBOX?'selected':''}>${esc(c)}（いちばん上のタスクとして）</option>`)].join('');
+  return `<div class="ov" data-act="close-ov"><form class="modal" data-act="save-undone">
+    <h2>未完了に戻す</h2>
+    <div class="runtask">${esc(e.text)}</div>
+    <div class="hint" style="margin-bottom:10px">${e.date?`${esc(mdw(e.date))} に完了。`:''}${(e.notes||[]).length?`メモ（一緒に戻します）：${e.notes.map(esc).join('／')}`:''}</div>
+    <div class="field"><label>戻す先</label><select class="inp" name="dest">${opts}</select></div>
+    <div class="hint">完了ログから外して、タスクに戻します。完了ログには期限・優先度・担当が残っていないので、要るときは戻したあとに付け直してください。</div>
+    <div class="actions"><button type="button" class="btn" data-act="close">キャンセル</button><button class="btn pri">未完了に戻す</button></div>
+  </form></div>`;
 }
 // サブタスクの変更（外した・名前を変えた・足した）だけを、最新のサブタスクの並びに当てる。触っていないサブタスクは最新のまま（ほかで完了にされていたら戻さない）
 function mergeSubs(latest, origTexts, edited, renames){
@@ -2162,7 +2217,7 @@ function viewSomeday(){
 function viewDone(){
   const ms=Object.keys(S.done).sort().reverse();
   return ms.map(m=>{ const list=S.done[m].slice().reverse(); const [y,mm]=m.split('-');
-    return `<div class="monthhd">${y}年${+mm}月（${list.length}件）</div><div class="plain">${list.length? list.map(x=>`<div class="prow task done"><div class="t ttext">${esc(x.text)}</div><div class="d">${x.date?esc(mdw(x.date)):''}</div></div>`).join('') : '<div class="empty">完了したタスクはありません</div>'}</div>`;
+    return `<div class="monthhd">${y}年${+mm}月（${list.length}件）</div><div class="plain">${list.length? list.map((x,k)=>`<div class="prow task done"><div class="t ttext">${esc(x.text)}</div><div class="d">${x.date?esc(mdw(x.date)):''}</div><button type="button" class="btn sm undone" data-act="done-undo" data-ym="${esc(m)}" data-i="${S.done[m].length-1-k}" title="間違えて完了にしたとき：未完了に戻す">戻す</button></div>`).join('') : '<div class="empty">完了したタスクはありません</div>'}</div>`;
   }).join('');
 }
 function viewInbox(){
@@ -5471,6 +5526,7 @@ function viewModal(){
   if(m.type==='inspect') return supInspectModal(m);
   if(m.type==='supitems') return supItemsModal(m);
   if(m.type==='supord') return supOrdModal(m);
+  if(m.type==='undone') return undoneModal(m);
   if(m.type==='room' || m.type==='room-clean') return roomModal(m);
   const isEdit=m.type==='edit', d=m.draft;
   const quickDates=[['今日',todayStr()],['明日',addDays(todayStr(),1)],['金曜',nextWeekday(5)],['来週月曜',nextWeekday(1,1)],['なし','']];
@@ -5766,6 +5822,7 @@ document.addEventListener('click', async e=>{
     case 'sup-room-done': { const room=el.dataset.room, r=S.supplies && supRoom(S.supplies, room), n=r ? supOpen(r).filter(x=>!x.order).length : 0;
       bkConfirm({title:`${room} をすべて補充済みにしますか？`, ok:'補充済みにする', html:`<p>${room} の未補充 <b>${n}件</b>を、まとめて補充済みにします（注文中のものは残します）。</p>`, run:()=>roomSupplyDone(room)}); break; }
     case 'sup-order': supOrderConfirm(ref); break;
+    case 'done-undo': S.modal={type:'undone', ym:el.dataset.ym, i:+el.dataset.i}; render(); break;
     case 'sup-ord-edit': S.modal={type:'supord', name:el.dataset.name}; render(); break;
     case 'sup-ord-arrived': { const n=el.dataset.name; bkConfirm({title:`「${n}」は届きましたか？`, ok:'届いた', center:true, html:`<p>待っている ${esc(el.dataset.n)}室の注文中を外し、発注の記録も片付けます。補充はまだの扱いに戻るので、補充したらチェックを入れてください。</p>`, run:()=>supArrived(n)}); break; }
     case 'sup-clear': if(confirm('補充済み（チェック済み）のものを消しますか？')) clearDoneSupplies(); break;
@@ -5955,6 +6012,7 @@ document.addEventListener('submit', async e=>{
   if(a==='run-resume'){ handover(f.dataset.id, f.note.value.trim()); return; }
   if(a==='cat-add'){ const v=f.q.value.trim(); if(!v) return; const err=badCatName(v); if(err) return toast(err,true); f.q.value=''; addCategory(v); return; }
   if(a==='someday-add'){ const v=f.q.value.trim(); if(!v) return; f.q.value=''; addSomeday(v); }
+  if(a==='save-undone'){ const m=S.modal, dest=f.dest.value; S.modal=null; render(); restoreDone(m.ym, m.i, dest); return; }
   if(a==='save-supord'){ const m=S.modal; const patch={ordered:f.ordered.checked, eta:f.eta.value||'', memo:f.memo.value.trim()}; S.modal=null; render(); saveSupOrder(m.name, patch); return; }
   if(a==='save-inspect'){ const m=S.modal; const picks={...m.picks}; const o=f.other.value.trim(); if(o) picks[o]=f.otherlv.value; S.modal=null; render(); saveInspection(m.room, picks); return; }
   if(a==='save-supitems'){ const items=f.items.value.split('\n').map(l=>l.split(/[｜|]/).map(x=>x.trim())).filter(c=>c[0]).map(c=>({name:c[0], urgent:c[1]||'', need:c[2]||'', ok:c[3]||'', pin:/★|☆|1|ピン|○|〇/.test(c[4]||'')})); S.modal=null; render(); saveSupItems(items); return; }
@@ -6038,7 +6096,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:5ac298616b43';
+const BUILD = 'AOS_BUILD:0da4edba155a';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
