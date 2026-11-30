@@ -989,6 +989,10 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .rdkv dd a{word-break:break-all}
 /* 特徴の詳細（見るだけ）でも、「案内文をコピー」に入る項目に「案内文」の札（2026-11-30。見るだけの画面は背景の色も付けない＝ユーザー指定。直す画面は薄い青のまま） */
 .rdkv dt.g .gbadge{margin-left:4px}
+/* 「材料」の札（2026-11-30）：案内文を書くための元の欄。目立たない灰色の枠だけ */
+.mbadge{display:inline-block;margin-left:6px;padding:0 5px;border-radius:4px;font-size:10px;font-weight:700;line-height:14px;vertical-align:1px;color:var(--sub);border:1px solid var(--line);white-space:nowrap}
+.rdkv dt .mbadge{margin-left:4px}
+.rdannaitxt{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.8}
 /* 条件未入力の色：薄い赤（ピンク寄り）。黄色はほかの「注意」と紛れるため（2026-11-27 ユーザー指定） */
 :root{--pink:#d6456b;--pink-soft:#fde8ee}
 @media (prefers-color-scheme: dark){ :root{--pink:#ff8fab;--pink-soft:#3d2230} }
@@ -4205,7 +4209,7 @@ function rdCastPhoto(c){ const f=c.fields.find(x=>x.type==='image'); const u=f ?
 function rdCastInput(f, m, dis){
   const k='c:'+f.name, v=m.draft[k], D=dis?' disabled':'', nm=esc(f.name);
   if(f.type==='check') return `<label class="rdchk"><input type="checkbox" data-bkf="${esc(k)}" ${v?'checked':''}${D}> ${f.name==='作り込み完了'?'作り込みが終わった':'はい'}</label>`;
-  if(f.type==='textarea') return `<textarea class="inp" data-bkf="${esc(k)}" rows="3"${D}>${esc(v)}</textarea>`;
+  if(f.type==='textarea') return `<textarea class="inp" data-bkf="${esc(k)}" rows="${f.name===RD_ANNAI?10:3}"${D}>${esc(v)}</textarea>`;
   if(f.type==='number') return `<input class="inp" inputmode="decimal" data-bkf="${esc(k)}" value="${esc(v)}" autocomplete="off"${D}>`;
   if(f.type==='date') return `<input class="inp" type="date" data-bkf="${esc(k)}" value="${esc(v)}"${D}>`;
   if(f.type==='url'||f.type==='image') return `<input class="inp" type="url" data-bkf="${esc(k)}" value="${esc(v)}" placeholder="https://" autocomplete="off"${D}>`;
@@ -4222,11 +4226,14 @@ function rdCastHtml(m, dis){
   if(c.missing) return `<div class="hint">特徴DBに ${esc(c.castId)} の行が見つかりません</div>`;
   if(!m.cast) return '';
   // 項目のまとまりごとに枠で分ける。社外秘（社内メモ）はほかの欄と分けて、最後に灰色の枠で出す
+  // 案内文はいちばん上に1つの枠で出す（お客様にそのまま送る文）。その下に材料などの欄をまとまりごとに出す
+  const af=m.cast.fields.find(f=>f.name===RD_ANNAI);
   const gs=[];
-  m.cast.fields.forEach(f=>{ const g=f.internal?'':(f.group||''), it=!!f.internal; let x=gs.find(y=>y.g===g && y.it===it); if(!x) gs.push(x={g, it, fs:[]}); x.fs.push(f); });
+  m.cast.fields.filter(f=>f!==af).forEach(f=>{ const g=f.internal?'':(f.group||''), it=!!f.internal; let x=gs.find(y=>y.g===g && y.it===it); if(!x) gs.push(x={g, it, fs:[]}); x.fs.push(f); });
   gs.sort((a,b)=>a.it-b.it);
-  return `<div class="rdgnote">${RD_GBADGE} の札が付いた欄（名簿のタブの「名前」と、下の色の付いた欄）が、「案内文をコピー」でお客様向けの文に入ります</div>` +
-    gs.map(x=>`<section class="rdsec${x.it?' int':''}"><h3>${x.it?'社外秘（社内メモ）':esc(x.g||'特徴')}</h3><div class="rdgrid">${x.fs.map(f=>{ const g=rdInGuide(f.name); return `<div class="field${f.type==='textarea'||f.type==='multi'?' wide':''}${g?' rdguide':''}"><label>${esc(f.name)}${g?RD_GBADGE:''}</label>${rdCastInput(f, m, dis)}</div>`; }).join('')}</div></section>`).join('');
+  const top = af ? `<section class="rdsec"><h3>案内文<small>お客様にそのまま送る文。下の「材料」から作る</small></h3><div class="rdgrid"><div class="field wide rdguide"><label>${esc(af.name)}${RD_GBADGE}</label>${rdCastInput(af, m, dis)}</div></div></section>` : '';
+  return `<div class="rdgnote">${RD_GBADGE} の欄（名簿のタブの「名前」と、年齢・身長・カップ・案内文）がそのままコピーされます。${RD_MBADGE} の欄は案内文を書くための元で、コピーには入りません</div>` + top +
+    gs.map(x=>`<section class="rdsec${x.it?' int':''}"><h3>${x.it?'社外秘（社内メモ）':esc(x.g||'特徴')}</h3><div class="rdgrid">${x.fs.map(f=>{ const g=rdInGuide(f.name); return `<div class="field${f.type==='textarea'||f.type==='multi'?' wide':''}${g?' rdguide':''}"><label>${esc(f.name)}${rdBadge(f.name)}</label>${rdCastInput(f, m, dis)}</div>`; }).join('')}</div></section>`).join('');
 }
 function rdAddTag(el){
   const m=S.modal; if(!m || !m.cast) return false;
@@ -4555,10 +4562,17 @@ function rdViewCast(){
 }
 // ----- 特徴（ご案内用の「さがす」。見るだけ。直すのは名簿の詳細の「特徴」） -----
 const RD_UNIT = {年齢:'歳', 身長:'cm'};
-const RD_GUIDE = ['体型','タイプ','性格','推しポイント'];
-// 「案内文をコピー」に入る欄か（rdGuideText と同じ。名前・年齢・身長・カップは先頭の行、残りは RD_GUIDE の順）。名簿・特徴の詳細で色と札を付ける
-const rdInGuide = n => ['名前','年齢','身長','カップ'].includes(n) || RD_GUIDE.includes(n);
-const RD_GBADGE = '<span class="gbadge" title="この欄は「案内文をコピー」でお客様向けの文に入ります">案内文</span>';
+// 案内文（2026-11-30 ユーザー指定）：お客様にそのまま送る完成した文を1つの欄に持つ。コピーは【名前】・年齢/身長/カップの行・この欄だけ。
+// 性格・推しポイントなどは案内文を書くための「材料」（社内向けの箇条書きでよい・コピーには入らない）。お店から「おすすめ」とは書かない
+const RD_ANNAI = '案内文';
+// 「案内文をコピー」にそのまま入る欄か（名前・年齢・身長・カップは先頭の行、その下に案内文）。名簿・特徴の詳細で「案内文」の札を付ける
+const rdInGuide = n => ['名前','年齢','身長','カップ', RD_ANNAI].includes(n);
+// 案内文を書くための材料の欄。「材料」の札を付ける
+const RD_MATERIAL = ['体型','タイプ','性格','推しポイント','得意な施術','こんなお客様におすすめ'];
+const rdIsMaterial = n => RD_MATERIAL.includes(n);
+const RD_GBADGE = '<span class="gbadge" title="この欄は「案内文をコピー」でそのままお客様向けの文に入ります">案内文</span>';
+const RD_MBADGE = '<span class="mbadge" title="案内文を書くための材料です。コピーには入りません">材料</span>';
+const rdBadge = n => rdInGuide(n) ? RD_GBADGE : rdIsMaterial(n) ? RD_MBADGE : '';
 const rdSafeUrl = u => /^https?:\/\//i.test(String(u||'').trim()) ? String(u).trim() : '';
 const rdAnStarN = v => Math.min(3, (String(v||'').match(/[☆★]/g)||[]).length);
 const rdAnStars = v => { const n=rdAnStarN(v); return n ? `<span class="rdstarw" title="おすすめ度 ${n}"><span class="rdstar">${'★'.repeat(n)}</span><span class="rdfaint">${'★'.repeat(3-n)}</span></span>` : ''; };
@@ -4609,14 +4623,15 @@ function rdStatsHtml(r){
 }
 function rdGuideText(r){
   const lines=[`【${r['名前']}】`], spec=rdAnSpec(r); if(spec) lines.push(spec);
-  RD_GUIDE.map(n=>RD.an.fields.find(f=>f.name===n)||{name:n, type:'text'}).forEach(f=>{ if(!String(r[f.name]??'').trim()) return; lines.push(f.type==='textarea' ? `\n${f.name}\n${r[f.name]}` : `${f.name}：${rdSplit(r[f.name]).join('・')||r[f.name]}`); });
+  const body=String(r[RD_ANNAI]??'').trim(); if(body) lines.push('', body);   // 案内文がまだ無い人は、名前と年齢・身長・カップだけ
   return lines.join('\n');
 }
 BK_MODAL.rdan = m => {
   const r=(RD.an.rows||[]).find(x=>x.ID===m.id); if(!r) return '';
   const groups={};
-  RD.an.fields.filter(f=>f.type!=='image' && f.name!=='名前').forEach(f=>{ if(r[f.name]===''||r[f.name]==null) return; const g=f.internal?'__memo':(f.group||''); (groups[g]=groups[g]||[]).push(f); });
-  const block = (t, fs, memo) => `<section class="rdsec${memo?' int':''}">${t?`<h3>${esc(t)}</h3>`:''}<dl class="rdkv">${fs.map(f=>{ const g=rdInGuide(f.name)?' class="g"':''; return `<dt${g}>${esc(f.name)}${g?RD_GBADGE:''}</dt><dd${g}>${rdAnFmt(f, r[f.name])}</dd>`; }).join('')}</dl></section>`;
+  RD.an.fields.filter(f=>f.type!=='image' && f.name!=='名前' && f.name!==RD_ANNAI).forEach(f=>{ if(r[f.name]===''||r[f.name]==null) return; const g=f.internal?'__memo':(f.group||''); (groups[g]=groups[g]||[]).push(f); });
+  const block = (t, fs, memo) => `<section class="rdsec${memo?' int':''}">${t?`<h3>${esc(t)}</h3>`:''}<dl class="rdkv">${fs.map(f=>{ const g=rdInGuide(f.name)?' class="g"':''; return `<dt${g}>${esc(f.name)}${rdBadge(f.name)}</dt><dd${g}>${rdAnFmt(f, r[f.name])}</dd>`; }).join('')}</dl></section>`;
+  const annai=String(r[RD_ANNAI]??'').trim();
   const prof=RD.an.fields.find(f=>f.type==='url' && rdSafeUrl(r[f.name]));
   return `<div class="ov ovdim" data-act="close-ov"><div class="modal rdmodal rdanm">
     <div class="mhd"><h2>${esc(r['名前'])}</h2><span class="sp"></span><button type="button" class="iconbtn" data-act="close" title="閉じる" aria-label="閉じる">${icon('x')}</button></div>
@@ -4626,7 +4641,8 @@ BK_MODAL.rdan = m => {
       <div class="rdspec">${esc(r._st||'名簿に無し')}・更新 ${esc(r['更新日時']||'—')}・${esc(r.ID)}</div>
       <div class="rdbtns"><button type="button" class="btn sm pri" data-act="rd-guide" data-id="${esc(r.ID)}">${icon('copy')} 案内文をコピー</button>${prof?`<a class="btn sm" href="${esc(rdSafeUrl(r[prof.name]))}" target="_blank" rel="noopener">公式のページ</a>`:''}${r._sid?`<button type="button" class="btn sm" data-act="rd-edit" data-id="${esc(r._sid)}">${icon('edit')} 特徴を直す</button>`:''}</div>
     </div></div>
-    <div class="rdgnote">名前と、${RD_GBADGE} の札が付いた項目が、「案内文をコピー」でお客様向けの文に入ります</div>
+    <div class="rdgnote">名前と、${RD_GBADGE} の札が付いた項目がそのままコピーされます。${RD_MBADGE} の項目は案内文を書くための元で、コピーには入りません</div>
+    <section class="rdsec"><h3>案内文 ${RD_GBADGE}</h3>${annai?`<div class="rdannaitxt">${esc(annai)}</div>`:'<div class="hint">まだ書かれていません。「特徴を直す」の「案内文」の欄に書くと、ここに出てコピーにも入ります（今コピーされるのは名前と年齢・身長・カップだけです）</div>'}</section>
     ${Object.entries(groups).filter(([g])=>g!=='__memo').map(([g,fs])=>block(g,fs)).join('')}
     ${rdStatsHtml(r)}
     ${groups.__memo?block('社外秘（社内メモ）', groups.__memo, true):''}
@@ -4860,12 +4876,13 @@ function rdDemoData(){
     {name:'タイプ', type:'multi', options:['清楚','ギャル','お姉さん','癒し系'], group:'特徴', list:true},
     {name:'性格', type:'multi', options:['明るい','おっとり','聞き上手'], group:'特徴', list:true},
     {name:'推しポイント', type:'textarea', group:'特徴', list:true},
+    {name:'案内文', type:'textarea', group:'案内文'},
     {name:'おすすめ度', type:'text', group:'評価'}, {name:'作り込み完了', type:'check', group:'評価'},
     {name:'社内メモ', type:'textarea', group:'', internal:true},
   ];
   const C=(id,o)=>({ID:id, 写真:'', 公式プロフィール:'', 年齢:'', 身長:'', カップ:'', 体型:'', タイプ:'', 性格:'', 推しポイント:'', おすすめ度:'', 作り込み完了:'', 社内メモ:'', 更新日時:'2026-11-20 10:00:00', ...o});
   const cast={
-    T0001:C('T0001',{年齢:'22', 身長:'158', カップ:'D', 体型:'スレンダー', タイプ:'清楚, 癒し系', 性格:'聞き上手', 推しポイント:'笑顔がやわらかく、はじめての方にも安心と好評です。', おすすめ度:'☆☆☆', 作り込み完了:'完了', 社内メモ:'見本のメモ'}),
+    T0001:C('T0001',{年齢:'22', 身長:'158', カップ:'D', 体型:'スレンダー', タイプ:'清楚, 癒し系', 性格:'聞き上手', 推しポイント:'笑顔がやわらかく、はじめての方にも安心と好評です。', 案内文:'おっとりとした柔らかい雰囲気で、いつも笑顔の女の子です！\nゆったりとした時間を過ごしていただけると思います。', おすすめ度:'☆☆☆', 作り込み完了:'完了', 社内メモ:'見本のメモ'}),
     T0002:C('T0002',{年齢:'25', 身長:'163', カップ:'E', タイプ:'お姉さん, 大人っぽい', 推しポイント:'落ち着いた会話が得意。', おすすめ度:'☆☆'}),
     T0004:C('T0004',{年齢:'21', 身長:'150', タイプ:'ギャル', 性格:'明るい'}),
     T0005:C('T0005',{年齢:'27'}),
@@ -6146,7 +6163,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:4f96c7990c63';
+const BUILD = 'AOS_BUILD:980f6af51d00';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
