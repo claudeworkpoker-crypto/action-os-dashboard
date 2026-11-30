@@ -4170,6 +4170,9 @@ const RD_PICK = {
   shimei:[['1000','1,000円'],['2000','2,000円'],['3000','3,000円']],
   zappi:[['変動','変動'],['-1000','-1,000円'],['-2000','-2,000円'],['-3000','-3,000円'],['0','なし']],
   tokubetsu:[['1000','1,000円'],['2000','2,000円'],['3000','3,000円'],['','なし']],
+  // 最長コース（セラピストDB の D37）：空＝決まりどおり（フリー＝本指名以外は100分まで・本指名は上限なし＝120分＋延長も取れる）。LINE 自動返信の下書きが読む
+  maxFree:[['','100分まで（標準）'],['80分まで','80分まで']],
+  maxHon:[['','上限なし（標準）'],['120分まで','120分まで'],['100分まで','100分まで'],['80分まで','80分まで']],
 };
 function rdPickVal(v){ v=String(v||'').trim(); if(v.replace(/\s/g,'')==='変動') return '変動'; const y=rdToInput('yen',v); return y!=='' && !isNaN(Number(y)) ? String(Number(y)) : v; }
 function rdToDate(v){ const m=/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/.exec(rdHan(String(v||'').trim())); return m ? m[1]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[3]).slice(-2) : ''; }
@@ -4199,6 +4202,7 @@ function rdTried(lines){
 const RD_GROUPS = [
   {t:'基本', f:[['name','名前','text'],['status','在籍','status']]},
   {t:'条件（受付の精算に使う）', f:[['bkHon','BK本指名','pct','60'],['bkFree','BKフリー','pct','55'],['shimei','指名料','pick'],['zappi','雑費','pick'],['kotsu','交通費','yen',''],['hime','姫','yen',''],['tokubetsu','特別指名料','pick']]},
+  {t:'最長コース', f:[['maxFree','フリー（本指名以外）','pick'],['maxHon','本指名','pick']]},
   {t:'送信', f:[['noShift','シフト催促','send']]},
   {t:'シフト', f:[['pri','シフト優先度','pri'],['memo','シフトのメモ','textarea']]},
   {t:'社内', f:[['tanto','担当内勤','text'],['honmei','本名','text'],['kana','仮名','text'],['debut','デビュー日','date'],['biko','備考','textarea']]},
@@ -4392,8 +4396,9 @@ function rdHistHtml(m){
 }
 // 確かめる画面での見せ方（送る値 → 人が読む形。例：3000 → 3,000 円、1 → ★★★ 高）
 function rdDisp(type, k, v, ph0){
-  v=String(v??''); if(v==='') return '';
-  if(type==='pick'){ const o=(RD_PICK[k]||[]).find(x=>x[0]===v); return o ? o[1] : v; }
+  v=String(v??'');
+  if(type==='pick'){ const o=(RD_PICK[k]||[]).find(x=>x[0]===v); return o ? o[1] : v; }   // 空にも名前がある候補（最長コースの「決まりどおり」・特別指名料の「なし」）はその名前で見せる
+  if(v==='') return '';
   if(type==='pri') return RD_PRI[v] ? `${'★'.repeat(rdStarN(v))} ${RD_PRI[v]}` : v;
   if(type==='send') return '送らない';
   if(type==='bool') return String(ph0||'しない|する').split('|')[1];
@@ -4445,6 +4450,7 @@ function rdConfirmHtml(m){
 const RD_LAYOUT = [
   {t:'基本', k:['name','status','pri','noShift']},
   {t:'条件', s:'受付の精算に使う', k:['bkHon','bkFree','shimei','tokubetsu','zappi','kotsu','hime']},
+  {t:'最長コース', s:'LINE の下書きで案内してよい長さ', k:['maxFree','maxHon']},
   {t:'社内', k:['tanto','honmei','kana','debut','memo','biko']},
   {t:'BOK', s:'シフト提出アプリ', k:['bokId','bokPin','bokNoSurvey','bokHimeNg','bokInterval']},
 ];
@@ -6458,7 +6464,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:75b0b1a05711';
+const BUILD = 'AOS_BUILD:afd14b251e6d';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
