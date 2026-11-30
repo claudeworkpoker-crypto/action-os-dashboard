@@ -118,6 +118,8 @@ body.navopen .fab{display:none}
 .hd .brand{white-space:nowrap}
 .hd .today{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:640px){ .toolbar .tabs{flex-wrap:nowrap;overflow-x:auto;width:100%} .toolbar .tab{flex:none} .toolbar .tab.more{display:none} }
+/* 上のメニューの帯は、下の検索の欄や一覧と同じ幅にそろえ、右の端まで伸ばす（2026-11-30 ユーザー指定）。ボタンは帯の幅に合わせて広がる */
+@media (min-width:641px){ .toolbar .tabs{width:100%} .toolbar .tab{flex:1 1 auto} .toolbar .tab.more{justify-content:center} }
 @media (min-width:1100px){
   body.navpin{padding-left:var(--navw)}
   body.navpin .drawer{transform:none;box-shadow:none;z-index:15;width:var(--navw)}
@@ -6147,7 +6149,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:38556c1bc9a7';
+const BUILD = 'AOS_BUILD:48e9498542c1';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
