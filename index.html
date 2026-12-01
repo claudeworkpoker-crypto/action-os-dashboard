@@ -646,6 +646,7 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .pinbtn.on{color:var(--amber)}
 .supsearch{margin:0 0 12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .supsearch .inp{flex:1;min-width:200px}
+.supfilter{flex:none}
 .insseg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .insseg button{display:flex;flex-direction:column;align-items:center;gap:1px;border-radius:10px;padding:6px 4px;line-height:1.3}
 .insseg button small{font-size:11px;color:var(--faint);font-weight:400}
@@ -676,6 +677,9 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .sgrp{font-size:12px;font-weight:700;color:var(--faint);letter-spacing:.06em;margin:22px 0 10px}
 /* 入力の画面：保存などのボタンを下に固定（スマホで長い画面でも押せるように） */
 .modal .actions{position:sticky;bottom:-18px;z-index:3;margin:18px -18px -18px;padding:12px 18px calc(12px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line)}
+/* 補充の絞り込みボタンも高さを40pxに */
+.supsearch .supfilter button{height:40px;padding:0 14px;border-radius:10px;font-size:14px}
+@media (max-width:640px){ .supsearch .supfilter{width:100%;flex-wrap:nowrap} .supsearch .supfilter button{flex:1 1 auto;padding:0 8px;font-size:13px;white-space:nowrap} }
 /* 空のときの表示：ボタンを横に */
 .empty .btn{margin-left:8px;vertical-align:middle}
 @media (max-width:640px){
@@ -5459,17 +5463,22 @@ function clearDoneSupplies(){ supOp('済みを消しました', d=>{ let hit=fal
 function toggleSupPin(name){ supOp('', d=>{ const it=d.items.find(x=>x.name===name); if(!it) return false; it.pin=!it.pin; }, `dashboard: 点検項目「${name}」のピンを切り替え`); }
 function saveSupItems(items){ supOp('点検項目を保存しました', d=>{ d.items=items; }, 'dashboard: 備品の点検項目を更新'); }
 
-// 絞り込み（すべて／補充できるもの／至急だけ／注文中）は、2026-12-01 になくした（社長：開いたときに前の絞り込みのままで、隠れている品目を持ち忘れていた）。
-// いつも全部を出し、至急は赤い印と並び順（ルームの中で先頭）で分かるようにする。端末に覚えていた aos.supF は使わない
+// 絞り込み：all＝すべて／open＝補充できるもの（未補充で、注文中でないもの）／urgent＝至急だけ／order＝注文中だけ
+// 前は端末ごとに覚えていたため、開いたときに前の絞り込みのままで、隠れている品目を倉庫で持ち忘れていた。いったんなくしたが（2026-12-01 社長）、
+// 届く日を過ぎた注文中は自動で外れるようになったので、同日に戻した（社長）。ただし覚えずに、補充の画面を開くたびに必ず「すべて」から始める（S.supF。render と visibilitychange で戻す）
+// 倉庫でピックアップ・ルームで補充・ルームのボタン・「文面をコピー」に効く（注文のまとめは絞り込みに関係なく、注文中の品目をすべて出す）
 // 注文中のものも未補充なので、至急の数やタブの数字には入れ、行に「注文中」と出す
-// 送る用の文面（いまは貼り付けて使う。Telegram などに自動で送るかは別に決める）。注文中のものは「注文中」の行に分ける
+const supF = () => ['all','open','urgent','order'].includes(S.supF) ? S.supF : 'all';
+const supShow = x => { const f=supF(); return f==='all' ? true : f==='open' ? (!x.done && !x.order) : f==='order' ? (!x.done && !!x.order) : (!x.done && x.level==='urgent'); };
+const supOrderCount = () => S.supplies ? S.supplies.rooms.reduce((a,r)=>a+supOpen(r).filter(x=>x.order).length,0) : 0;
+// 送る用の文面（いまは貼り付けて使う。Telegram などに自動で送るかは別に決める）。絞り込みに合わせる。注文中のものは「注文中」の行に分ける
 function supText(){
-  const lines=[];
-  for(const n of supRoomNames()){ const r=supRoom(S.supplies,n); if(!r) continue; const o=supOpen(r); if(!o.length) continue;
+  const lines=[], f=supF();
+  for(const n of supRoomNames()){ const r=supRoom(S.supplies,n); if(!r) continue; const o=supOpen(r).filter(supShow); if(!o.length) continue;
     const u=o.filter(x=>!x.order && x.level==='urgent').map(x=>x.name), nd=o.filter(x=>!x.order && x.level!=='urgent').map(x=>x.name), od=o.filter(x=>x.order).map(x=>{ const i=supOrdInfo(x.name); return x.name+(i&&i.eta?`（${supMD(i.eta)}着）`:i&&i.ordered?'（発注済）':''); });
     if(!u.length && !nd.length && !od.length) continue;
     lines.push(`■ ${n}${roomArea(n)?`（${roomArea(n)}）`:''}`); if(u.length) lines.push(`　至急：${u.join('、')}`); if(nd.length) lines.push(`　補充：${nd.join('、')}`); if(od.length) lines.push(`　注文中：${od.join('、')}`); }
-  return lines.length ? `【備品の補充】${mdw(todayStr())}\n${lines.join('\n')}` : '';
+  return lines.length ? `【備品の補充${f==='urgent'?'（至急）':f==='order'?'（注文中）':''}】${mdw(todayStr())}\n${lines.join('\n')}` : '';
 }
 // ===== 補充：いまルームに入っているセラピスト（受付システムの「ルーム割当」と出勤の時間。アンケートの窓口 room.now で読むだけ） =====
 // 補充の画面を開いたときに読み（2分より前に読んだ分は読み直す）、開いている間は5分ごとに読み直す。名前は端末に保存しない（開いている間だけ持つ）
@@ -5568,13 +5577,13 @@ function rnInfo(){
   return `<span class="rninfo">いまいる人：${new Date(RN.at).toTimeString().slice(0,5)} 時点（受付のルーム割当）${RN.error?'。読み直しに失敗したので前の分を出しています':''}</span><button type="button" class="rnre ${RN.loading?'spin':''}" data-act="rn-reload" ${RN.loading?'disabled':''} title="いまいる人を読み直す" aria-label="いまいる人を読み直す">${icon('refresh')}</button>`;
 }
 // ===== 倉庫でピックアップの段（2026-12-01 社長） =====
-// 補充が要るもの（未補充）を品目ごとにまとめ、まだ持っていないルームを並べる。エリア（北千住・柏）ごとに分ける。絞り込みは無く、いつも全部出す
+// 補充が要るもの（未補充）を品目ごとにまとめ、まだ持っていないルームを並べる。エリア（北千住・柏）ごとに分ける。上の絞り込みに合わせる（開いたときは必ず「すべて」）
 // 品目の左のチェックで、その品目の（そのエリアの）全ルーム分を持った／外す。ルーム名を押すと、そのルームの分だけを付け外しする
 // 全部持った品目は薄くしてエリアの下に回す。注文中のものは下の「注文中（届いていたら持つ）」にまとめ、持ったら届いた扱いにする（supPickTap）
 const supItemRank = () => { const m=new Map(); (S.supplies.items||[]).forEach((it,i)=>m.set(it.name,i)); return n => m.has(n) ? m.get(n) : 9999; };
 function supPickView(hit){
   const d=S.supplies, names=supRoomNames(), lines=[];
-  for(const n of names){ const r=supRoom(d,n); if(!r) continue; for(const x of supOpen(r)) if(hit(n) || hit(x.name)) lines.push({room:n, name:x.name, level:x.level, order:!!x.order, pick:!!x.pick, area:roomArea(n)||'その他'}); }
+  for(const n of names){ const r=supRoom(d,n); if(!r) continue; for(const x of supOpen(r).filter(supShow)) if(hit(n) || hit(x.name)) lines.push({room:n, name:x.name, level:x.level, order:!!x.order, pick:!!x.pick, area:roomArea(n)||'その他'}); }
   if(!lines.length) return '';
   const rank=supItemRank(), ref=ls=>esc(JSON.stringify(ls.map(l=>({room:l.room, name:l.name}))));
   const group = ls => { const m=new Map(); ls.forEach(l=>{ if(!m.has(l.name)) m.set(l.name,[]); m.get(l.name).push(l); }); return [...m.entries()]; };
@@ -5600,12 +5609,15 @@ function viewSupplies(){
   if(rnWant()) setTimeout(()=>{ if(rnWant()) rnLoad(); },0);
   const d=S.supplies, open=supOpenCount(), doneN=d.rooms.reduce((a,r)=>a+r.items.filter(x=>x.done).length,0);
   const names=supRoomNames();
-  // 点検：エリアごとにルームを並べ、押すと点検の画面を開く（いつも全ルーム）
+  // 点検：エリアごとにルームを並べ、押すと点検の画面を開く。絞り込みのときは、合うものがあるルームだけ
   const areas=[...new Set(names.map(n=>roomArea(n)||'その他'))];
-  const insp=`<div class="supinsp">${areas.map(a=>`<div class="supa"><div class="grouphd">${esc(a)}</div><div class="supchips">${names.filter(n=>(roomArea(n)||'その他')===a).map(n=>{ const r=supRoom(d,n), c=r?supOpen(r):[], u=c.filter(x=>x.level==='urgent').length, o=c.filter(x=>x.order).length;
+  const f=supF(), roomShow=n=>{ if(f==='all') return true; const r=supRoom(d,n); return !!r && supOpen(r).some(supShow); };
+  const insp=`<div class="supinsp">${areas.filter(a=>names.some(n=>(roomArea(n)||'その他')===a && roomShow(n))).map(a=>`<div class="supa"><div class="grouphd">${esc(a)}</div><div class="supchips">${names.filter(n=>(roomArea(n)||'その他')===a && roomShow(n)).map(n=>{ const r=supRoom(d,n), c=r?supOpen(r):[], u=c.filter(x=>x.level==='urgent').length, o=c.filter(x=>x.order).length;
       return `<button class="supchip ${u?'red':c.length?'amber':''}" data-act="sup-inspect" data-room="${esc(n)}"><b>${esc(n)}</b><span>${c.length?[u?`至急${u}`:'', `要${c.length}`, o?`注文${o}`:''].filter(Boolean).map(t=>`<i class="tk">${t}</i>`).join('・'):'—'}</span>${rnWho(n,'chip')}</button>`; }).join('')}</div></div>`).join('')}</div>`;
   const qq=(S.supQ||'').trim().toLowerCase(), hit=t=>!qq || String(t).toLowerCase().includes(qq);
-  const search=`<form class="supsearch" onsubmit="return false"><input class="inp" data-supq placeholder="さがす（品目・ルーム）" value="${esc(S.supQ||'')}" autocomplete="off"></form>`;
+  const urgentN=d.rooms.reduce((a,r)=>a+supOpen(r).filter(x=>x.level==='urgent').length,0), orderN=supOrderCount();
+  const search=`<form class="supsearch" onsubmit="return false"><input class="inp" data-supq placeholder="さがす（品目・ルーム）" value="${esc(S.supQ||'')}" autocomplete="off">
+    <div class="seg supfilter">${[['all','すべて',''],['open','補充できるもの',open-orderN],['urgent','至急だけ',urgentN], ...(orderN||f==='order'?[['order','注文中',orderN]]:[])].map(([k,l,n])=>`<button type="button" class="${f===k?'on':''}" data-act="sup-filter" data-k="${k}">${l}${n!==''?` ${n}`:''}</button>`).join('')}</div></form>`;
   const tools=`<div class="suptools">
     <button type="button" class="btn sm" data-act="sup-copy" ${open?'':'disabled'}>${icon('copy')} 文面をコピー</button>
     ${doneN?`<button type="button" class="btn sm" data-act="sup-clear">補充済みを消す（${doneN}）</button>`:''}
@@ -5623,7 +5635,7 @@ function viewSupplies(){
         <div class="ordact"><button type="button" class="btn sm" data-act="sup-ord-edit" data-name="${esc(n)}">発注・届く日</button><button type="button" class="btn sm" data-act="sup-ord-arrived" data-name="${esc(n)}" data-n="${e.rooms.length}">届いた</button></div></div>`; }).join('') || '<div class="empty">注文中のものはありません</div>'}
       ${addable.length?`<div class="ordadd"><select class="inp" data-supordadd><option value="">＋ 品目を注文中にする</option>${addable.map(([n,c])=>`<option value="${esc(n)}">${esc(n)}（${c}室）</option>`).join('')}</select></div>`:''}</div></details>` : '';
   const rows = names.map(n=>{ const r=supRoom(d,n); if(!r || !r.items.length) return '';
-    const items = hit(n) ? r.items : r.items.filter(x=>hit(x.name)); if(!items.length) return '';
+    const items = (hit(n) ? r.items : r.items.filter(x=>hit(x.name))).filter(supShow); if(!items.length) return '';
     const sorted=items.slice().sort((a,b)=>(a.done-b.done)||(!!a.order-!!b.order)||((a.level==='urgent'?0:1)-(b.level==='urgent'?0:1)));
     const left=supOpen(r).length, urg=supOpen(r).some(x=>x.level==='urgent'), pickN=supOpen(r).filter(x=>x.pick).length, canDone=supRoomDoneTargets(r).length;
     return `<section class="suproom ${urg?'red':left?'amber':''}">
@@ -5636,7 +5648,8 @@ function viewSupplies(){
           ${x.done?'':x.pick?`<span class="supord pick" title="倉庫から持ち出し済み（外すときは、上の「倉庫でピックアップ」で押し直す）">持った</span>`:(()=>{ const t=x.order?supOrdTag(x.name):null; return `<button type="button" class="supord ${x.order?'on':''} ${t&&t.late?'late':''}" data-act="sup-order" data-ref='${ref}' title="${x.order?esc(t.title)+'（押すと注文中を外す）':'在庫切れで注文中にする'}">${x.order?t.label:'注文中に'}</button>`; })()}
           <button class="iconbtn sm" data-act="sup-del" data-ref='${ref}' title="消す">${icon('x')}</button></div>`; }).join('')}</div>
     </section>`; }).join('');
-  return `${search}<div class="grouphd suphd" style="padding-left:0"><span>ルームを押して点検する</span>${rnInfo()}</div>${insp}${tools}${supPickView(hit)}${rows?'<div class="grouphd suphd suplisthd" style="padding-left:0"><span>ルームで補充</span></div>':''}<div class="notes suprooms">${rows||`<div class="plain"><div class="empty">${qq?`「${esc(S.supQ.trim())}」に合うものはありません <button type="button" class="btn sm" data-act="sup-reset">検索を消す</button>`:'補充が要るものはありません'}</div></div>`}</div>${totals}
+  const inspBlock = insp.includes('supchip') ? insp : `<div class="plain" style="margin-bottom:14px"><div class="empty">${f==='urgent'?'至急のものがあるルームはありません':f==='order'?'注文中のものがあるルームはありません':'補充できるものがあるルームはありません'}（「すべて」で全ルームを出せます）</div></div>`;
+  return `${search}<div class="grouphd suphd" style="padding-left:0"><span>ルームを押して点検する</span>${rnInfo()}</div>${inspBlock}${tools}${supPickView(hit)}${rows?'<div class="grouphd suphd suplisthd" style="padding-left:0"><span>ルームで補充</span></div>':''}<div class="notes suprooms">${rows||`<div class="plain"><div class="empty">${qq||f!=='all'?`${qq?`「${esc(S.supQ.trim())}」に合う`:'この条件の'}ものはありません <button type="button" class="btn sm" data-act="sup-reset">絞り込みを解く</button>`:'補充が要るものはありません'}</div></div>`}</div>${totals}
     <div class="hint" style="margin-top:10px">ルームを押すと、点検項目ごとに「至急・補充必要・足りている」を選べます。「至急」「補充必要」にしたものが並びます。倉庫で備品を持ったら「倉庫でピックアップ」でチェックを入れてください（ルーム名を押すと、そのルームの分だけ付け外しできます）。注文中のものも下に出るので、届いていたら持ってチェックを入れると、届いた扱いになって注文中が外れます。ルームで補充したら「ルームで補充」でチェックを入れてください。在庫切れで注文しているものは「注文中に」を押すと、届くまで「注文中」と出ます。「注文のまとめ」では、注文中の品目ごとに、発注済みか・届く日・メモを書けます。「文面をコピー」で、まだの分をルームごとの文にしてコピーできます（LINE や Telegram に貼り付けて使えます）。</div>`;
 }
 function supInspectModal(m){
@@ -5851,6 +5864,9 @@ document.addEventListener('compositionend', ()=>{ IME.on=false; flushRender(); }
 document.addEventListener('focusout', ()=>{ if(IME.on) IME.on=false; if(renderPending) flushRender(); }, true);
 // 変換を確定する Enter・取り消す Esc は、ほかの操作として扱わない（Mac の Safari は確定の Enter が keyCode 229 で、isComposing が false のことがある）
 document.addEventListener('keydown', e=>{ if((e.key==='Enter'||e.key==='Escape') && (e.isComposing || e.keyCode===229)) e.stopImmediatePropagation(); }, true);
+// 補充の絞り込みを「すべて」に戻すための、前に描いた画面（ほかのアプリから戻ったときも戻す）
+const SUP_SEEN={tab:''};
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState!=='visible') return; if(S.tab==='supplies' && supF()!=='all'){ S.supF='all'; if(!S.modal && !IME.on) render(); } });
 function render(){
   if(IME.on && S.be){ renderPending=true; return; }
   renderPending=false;
@@ -5861,6 +5877,8 @@ function render(){
   const doneCnt=(S.done[monthOf(t)]||[]).length;
   if(S.tab==='rv'){ S.tab='bok'; S.bok='rv'; }  // 前の「空室情報」タブを覚えていた端末は、BOK の中の空室情報へ
   if(!NAV_DEF[S.tab]) S.tab='board';
+  if(S.tab==='supplies' && SUP_SEEN.tab!=='supplies') S.supF='all';   // 補充の画面を開いたときは、絞り込みを必ず「すべて」から（2026-12-01 社長）
+  SUP_SEEN.tab=S.tab;
   // 引き継ぎ・ノートなどはファイルを読み終えるまで有るか分からないので、読み込み前は開いていた画面のまま待つ（住所 #notes で開いたときも）
   const waiting = !navAvail(S.tab) && !S.loadDone;
   if(!navAvail(S.tab) && S.loadDone){ S.tab='board'; history.replaceState(null,'',location.pathname+location.search+'#board'); }
@@ -6183,7 +6201,7 @@ document.addEventListener('click', async e=>{
     case 'sq-reset': SQ.q=''; SQ.ther=''; SQ.tq=''; SQ.low=false; render(); break;
     case 'memo-clear': S.memoQ=''; render(); break;
     case 'pw-clearq': PWD.q=''; render(); break;
-    case 'sup-reset': S.supQ=''; render(); break;
+    case 'sup-reset': S.supQ=''; S.supF='all'; render(); break;
     case 'filter-reset': S.filter=null; setWho(null); render(); break;
     case 'sq-clear': { SQ.q=''; render(); sqRefocus(0, '[data-sqq]'); break; }
     case 'sq-reload': sqLoad(); break;
@@ -6295,6 +6313,7 @@ document.addEventListener('click', async e=>{
     case 'ins-set': { S.modal.picks[el.dataset.name]=el.dataset.v; const row=el.closest('.insseg'); row.querySelectorAll('button').forEach(b=>b.className=b===el?'on '+el.dataset.v:''); break; }
     case 'sup-items': S.modal={type:'supitems', text:S.supplies.items.map(i=>[i.name,i.urgent,i.need,i.ok,i.pin?'★':''].join('｜').replace(/｜$/,'')).join('\n')}; render(); break;
     case 'sup-pin': { const n=el.dataset.name, it=S.supplies.items.find(x=>x.name===n); if(!it) break; toggleSupPin(n); break; }
+    case 'sup-filter': S.supF=el.dataset.k; render(); break;
     case 'sup-pick': { let ls=[]; try{ ls=JSON.parse(el.dataset.lines||'[]'); }catch{} supPickTap(ls, el.dataset.on==='1'); break; }
     case 'sup-go': { e.stopPropagation(); S.tab='supplies'; safeSet(LS.tab,'supplies'); render(); break; }
     case 'sup-copy': { const t=supText(); if(t) pwCopy(t, '補充リストの文面'); break; }
@@ -6568,7 +6587,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:c267420a91c7';
+const BUILD = 'AOS_BUILD:7fdde7fe9197';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
