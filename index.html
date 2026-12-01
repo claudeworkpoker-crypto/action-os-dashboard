@@ -615,28 +615,8 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .supact:empty{display:none}
 .supordn{color:var(--accent);font-weight:600}
 .suptot .prow .d{text-align:right}
-/* 倉庫でピックアップ（2026-12-01） */
-.supick{display:flex;flex-direction:column;gap:6px;margin:0 0 16px}
-.pkarea .grouphd{padding:6px 2px 4px}
-.pklist{padding:2px 12px}
-.pkrow{display:flex;align-items:flex-start;gap:10px;padding:9px 0}
-.pkrow+.pkrow{border-top:1px solid var(--line)}
-.pkrow .nchk{margin-top:3px}
-.pkmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
-.pkname{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.pkname b{font-size:15px}
-.pkname .hint{font-size:12px}
-.pkname .supord{margin-top:0;cursor:default}
-.pkrooms{display:flex;flex-wrap:wrap;gap:6px}
-.pkroom{display:inline-flex;align-items:center;gap:4px;min-height:32px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:999px;padding:3px 12px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
-.pkroom small{font-size:11px;font-weight:700;color:var(--red)}
-.pkroom.red{border-color:color-mix(in srgb,var(--red) 50%,var(--line))}
-.pkroom svg{width:13px;height:13px}
-.pkroom.on{background:var(--accent);border-color:var(--accent);color:#fff}
-.pkroom.on small{color:#fff;opacity:.85}
-@media (hover:hover){.pkroom:not(.on):hover{border-color:var(--accent);color:var(--accent)}}
-.pkrow.done .pkname b{color:var(--faint);text-decoration:line-through}
-.pkrow.done .pkroom.on{background:color-mix(in srgb,var(--accent) 45%,var(--panel));border-color:transparent}
+/* 倉庫でピックアップ（2026-12-01）：ルームで補充と同じ枠を使う。下の段との間をあける */
+.notes.supick{margin:0 0 18px}
 .supord.pick{background:color-mix(in srgb,var(--green) 15%,transparent);color:var(--green);font-weight:700;cursor:default}
 .room .rsup{font-size:12px;border-radius:999px;padding:1px 8px;background:var(--accent-soft);color:var(--accent);cursor:pointer}
 .inslist{display:flex;flex-direction:column;gap:8px}
@@ -5374,7 +5354,8 @@ function roomSupplyDone(room){ const r0=supRoom(S.supplies,room)||{items:[]}, pi
 // （「届いた」の押し忘れで、届いた品目が注文中のまま補充されない漏れを防ぐため）。持たなかったルームの分は、ふつうの補充待ちに戻る
 function supPick(lines, on){
   const names=[...new Set(lines.map(l=>l.name))], arrived=on ? names.filter(n=>lines.some(l=>{ const r=supRoom(S.supplies,l.room); return l.name===n && r && supOpen(r).some(x=>x.name===n && x.order); })) : [];
-  const what = lines.length===1 ? `${lines[0].room} の「${lines[0].name}」` : `「${names.join('・')}」の${lines.length}室分`;
+  const rooms=[...new Set(lines.map(l=>l.room))];
+  const what = lines.length===1 ? `${lines[0].room} の「${lines[0].name}」` : rooms.length===1 ? `${rooms[0]} の「${names.join('・')}」` : `「${names.join('・')}」の${lines.length}室分`;
   supOp('', d=>{ let hit=false;
     for(const n of arrived){ d.rooms.forEach(r=>supOpen(r).forEach(x=>{ if(x.name===n && x.order){ x.order=false; hit=true; } })); d.orders=(d.orders||[]).filter(o=>o.name!==n); }
     for(const l of lines){ const r=supRoom(d,l.room); const x=r && supOpen(r).find(y=>y.name===l.name); if(x && !!x.pick!==on){ x.pick=on; hit=true; } }
@@ -5577,33 +5558,33 @@ function rnInfo(){
   return `<span class="rninfo">いまいる人：${new Date(RN.at).toTimeString().slice(0,5)} 時点（受付のルーム割当）${RN.error?'。読み直しに失敗したので前の分を出しています':''}</span><button type="button" class="rnre ${RN.loading?'spin':''}" data-act="rn-reload" ${RN.loading?'disabled':''} title="いまいる人を読み直す" aria-label="いまいる人を読み直す">${icon('refresh')}</button>`;
 }
 // ===== 倉庫でピックアップの段（2026-12-01 社長） =====
-// 補充が要るもの（未補充）を品目ごとにまとめ、まだ持っていないルームを並べる。エリア（北千住・柏）ごとに分ける。上の絞り込みに合わせる（開いたときは必ず「すべて」）
-// 品目の左のチェックで、その品目の（そのエリアの）全ルーム分を持った／外す。ルーム名を押すと、そのルームの分だけを付け外しする
-// 全部持った品目は薄くしてエリアの下に回す。注文中のものは下の「注文中（届いていたら持つ）」にまとめ、持ったら届いた扱いにする（supPickTap）
+// ルームで補充と同じ形：ルームごとに1枚の枠（上に見出しの帯＝ルーム番号・エリア・まだ持っていない件数・「全部持った」、下に品目）。ルームの並びも同じ（rooms.md の順）
+// （はじめは品目ごとにまとめていたが、同日 社長：ルームで補充と同じく、ルーム番号を先頭にしたい）
+// 品目の左のチェックで「持った」（ピックアップ済）を付け外しする。持ったものは取り消し線で薄くして、ルームの中の下に回す。上の絞り込みに合わせる（開いたときは必ず「すべて」）
+// 注文中のものも、そのルームの中に並べ（まだ持っていないものの後ろ）、届く日の印を出す。チェックを入れたら届いた扱いにする（supPickTap が確かめる）
 const supItemRank = () => { const m=new Map(); (S.supplies.items||[]).forEach((it,i)=>m.set(it.name,i)); return n => m.has(n) ? m.get(n) : 9999; };
 function supPickView(hit){
-  const d=S.supplies, names=supRoomNames(), lines=[];
-  for(const n of names){ const r=supRoom(d,n); if(!r) continue; for(const x of supOpen(r).filter(supShow)) if(hit(n) || hit(x.name)) lines.push({room:n, name:x.name, level:x.level, order:!!x.order, pick:!!x.pick, area:roomArea(n)||'その他'}); }
-  if(!lines.length) return '';
-  const rank=supItemRank(), ref=ls=>esc(JSON.stringify(ls.map(l=>({room:l.room, name:l.name}))));
-  const group = ls => { const m=new Map(); ls.forEach(l=>{ if(!m.has(l.name)) m.set(l.name,[]); m.get(l.name).push(l); }); return [...m.entries()]; };
-  const sortItems = g => g.sort(([a,la],[b,lb])=>{ const da=la.every(l=>l.pick), db=lb.every(l=>l.pick); if(da!==db) return da-db;
-    const ua=la.some(l=>!l.pick && l.level==='urgent'), ub=lb.some(l=>!l.pick && l.level==='urgent'); if(ua!==ub) return ub-ua;
-    return (rank(a)-rank(b)) || a.localeCompare(b,'ja'); });
-  const chip = l => `<button type="button" class="pkroom ${l.pick?'on':''} ${l.level==='urgent'?'red':''}" data-act="sup-pick" data-lines='${ref([l])}' data-on="${l.pick?0:1}" title="${esc(l.room)} の分を${l.pick?'持っていないに戻す':'持った'}">${l.pick?icon('check'):''}${esc(l.room)}${l.level==='urgent'?'<small>至急</small>':''}</button>`;
-  const row = (name, ls, extra='') => { const all=ls.every(l=>l.pick), todo=ls.filter(l=>!l.pick);
-    return `<div class="pkrow ${all?'done':''}"><button type="button" class="nchk ${all?'on':''}" data-act="sup-pick" data-lines='${ref(all?ls:todo)}' data-on="${all?0:1}" title="${all?'持っていないに戻す':`${ls.length>1?`${todo.length}室分を全部`:''}持った`}">${icon('check')}</button>
-      <div class="pkmain"><div class="pkname"><b>${esc(name)}</b><span class="hint">${ls.length}室${!all&&todo.length<ls.length?`・あと ${todo.length}`:''}</span>${extra}</div><div class="pkrooms">${ls.map(chip).join('')}</div></div></div>`; };
-  const normal=lines.filter(l=>!l.order), ord=lines.filter(l=>l.order);
-  const areas=[...new Set(normal.map(l=>l.area))];
-  const blocks = areas.map(a=>`<div class="pkarea">${areas.length>1?`<div class="grouphd">${esc(a)}</div>`:''}<div class="plain pklist">${sortItems(group(normal.filter(l=>l.area===a))).map(([n,ls])=>row(n,ls)).join('')}</div></div>`).join('');
-  const t=todayStr();
-  const ordBlock = ord.length ? `<div class="pkarea"><div class="grouphd">注文中（届いていたら持つ）</div><div class="plain pklist">${group(ord).sort(([a],[b])=>{ const ea=(supOrdInfo(a)||{}).eta||'9999', eb=(supOrdInfo(b)||{}).eta||'9999'; return ea.localeCompare(eb) || (rank(a)-rank(b)); }).map(([n,ls])=>{
-      const i=supOrdInfo(n)||{}, due=i.eta && i.eta<=t, tag=supOrdTag(n);
-      const lab = i.eta && i.eta<t ? `届いているはず（${supMD(i.eta)}着予定）` : tag.label;
-      return row(n, ls, `<span class="supord on ${due?'late':''}" title="${esc(tag.title)}">${esc(lab)}</span>`); }).join('')}</div></div>` : '';
-  const left=normal.filter(l=>!l.pick).length, got=normal.filter(l=>l.pick).length;
-  return `<div class="grouphd suphd" style="padding-left:0"><span>倉庫でピックアップ</span><span class="rninfo">まだ ${left}件${got?`・持った ${got}件`:''}${ord.length?`・注文中 ${ord.length}件`:''}</span></div><div class="supick">${blocks}${ordBlock}</div>`;
+  const d=S.supplies, rank=supItemRank(), t=todayStr(), ref=ls=>esc(JSON.stringify(ls.map(l=>({room:l.room, name:l.name}))));
+  let left=0, got=0, ordN=0;
+  const cards = supRoomNames().map(n=>{ const r=supRoom(d,n); if(!r) return '';
+    const ls=supOpen(r).filter(supShow).filter(x=>hit(n) || hit(x.name)).map(x=>({room:n, name:x.name, level:x.level, qty:x.qty, order:!!x.order, pick:!!x.pick}));
+    if(!ls.length) return '';
+    ls.sort((a,b)=>(a.pick-b.pick) || (a.order-b.order) || ((a.level==='urgent'?0:1)-(b.level==='urgent'?0:1)) || (rank(a.name)-rank(b.name)) || a.name.localeCompare(b.name,'ja'));
+    const todo=ls.filter(l=>!l.pick), canAll=todo.filter(l=>!l.order), urg=todo.some(l=>l.level==='urgent');
+    left+=todo.filter(l=>!l.order).length; got+=ls.filter(l=>l.pick).length; ordN+=ls.filter(l=>l.order).length;
+    return `<section class="suproom ${urg?'red':todo.length?'amber':''}">
+      <div class="colhd"><span class="name">${esc(n)}</span>${roomArea(n)?`<span class="hint">${esc(roomArea(n))}</span>`:''}<span class="count">${todo.length}</span><span class="sp"></span>
+        ${canAll.length>1?`<button type="button" class="btn sm" data-act="sup-pick" data-lines='${ref(canAll)}' data-on="1">${canAll.length<todo.length?'注文中以外を全部持った':'全部持った'}</button>`:''}</div>
+      <div class="nlist">${ls.map(l=>{ const lv=SUP_LV[l.level];
+        let tag='';
+        if(l.order){ const i=supOrdInfo(l.name)||{}, tg=supOrdTag(l.name), lab=i.eta && i.eta<t ? `届いているはず（${supMD(i.eta)}着予定）` : tg.label;
+          tag=`<span class="supord on ${i.eta && i.eta<=t?'late':''}" title="${esc(tg.title)}（届いていたらチェック）">${esc(lab)}</span>`; }
+        return `<div class="nrow ${l.pick?'done':''}">
+          <button class="nchk ${l.pick?'on':''}" data-act="sup-pick" data-lines='${ref([l])}' data-on="${l.pick?0:1}" title="${l.pick?'持っていないに戻す':l.order?'届いていたら持った':'持った'}">${icon('check')}</button>
+          <div class="nt"><span class="suplv ${lv.cls}">${lv.tag}</span> ${esc(l.name)}${l.qty>1?` <b class="supq">×${l.qty}</b>`:''}</div>${tag}</div>`; }).join('')}</div>
+    </section>`; }).join('');
+  if(!cards) return '';
+  return `<div class="grouphd suphd" style="padding-left:0"><span>倉庫でピックアップ</span><span class="rninfo">まだ ${left}件${got?`・持った ${got}件`:''}${ordN?`・注文中 ${ordN}件`:''}</span></div><div class="notes suprooms supick">${cards}</div>`;
 }
 function viewSupplies(){
   if(rnWant()) setTimeout(()=>{ if(rnWant()) rnLoad(); },0);
@@ -6587,7 +6568,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:7fdde7fe9197';
+const BUILD = 'AOS_BUILD:85387d5db7c1';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
