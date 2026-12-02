@@ -902,6 +902,28 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .rwtime{display:flex;align-items:center;gap:8px} .rwtime select{flex:1;min-width:0}
 .rwdiff{font-size:14px;background:var(--panel2);border-radius:10px;padding:8px 12px;line-height:1.8}
 .rwdl{display:inline-block;min-width:6.5em;color:var(--sub);font-size:12px}
+.rwtools{display:flex;gap:8px;margin:0 0 10px} .rwtools .btn{flex:1;justify-content:center;padding:10px 6px}
+.rwsum{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+.rwbd{display:inline-block;border:0;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;line-height:1.5;white-space:nowrap}
+.rwbd.ok{background:var(--green-soft);color:var(--green)} .rwbd.ng{background:var(--red-soft);color:var(--red)}
+button.rwbd{cursor:pointer;width:100%;padding:4px 0}
+.rwt col.c1{width:15%} .rwt col.c2{width:26%} .rwt col.c3{width:19%} .rwt col.c5{width:14%}
+.rwt th[scope=rowgroup]{white-space:normal;word-break:break-all;padding:6px 3px;font-size:13px;text-align:center}
+.rwt td.rwj,.rwt td.rwbc{white-space:normal;padding:4px 3px}
+.rwt td:has(.rwin){padding:3px 2px}
+.rwin{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font-size:14px;padding:7px 4px;min-width:0}
+.rwin:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.rwj{font-size:12px;line-height:1.5}
+.rwok{color:var(--green)} .rwng{color:var(--red)} .rwmu{color:var(--faint)}
+.rwsv{font-size:11px;color:var(--faint);margin-top:2px}
+.rwt tr.rwx td{white-space:normal;background:var(--panel2);padding:10px 12px;font-size:13px;line-height:1.6}
+.rwto{font-size:12px;color:var(--sub);margin:0 0 6px}
+.rwmsg,.rwappt{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6}
+.rwappt{color:var(--sub);border-top:1px dashed var(--line);margin-top:8px;padding-top:8px}
+.rwcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px;background:var(--panel)}
+.rwcard.ng{border-color:var(--red)}
+.rwch{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:14px;margin:0 0 4px}
+.rwsendm{max-width:560px}
 .rdhead .rdadd{margin-left:auto;height:40px;display:inline-flex;align-items:center;gap:6px;padding:0 14px;white-space:nowrap}
 .rdhead .rdadd svg,.rdbtns .btn svg{width:15px;height:15px}
 .pwbar .btn.tgl.rdalarm{border-color:color-mix(in srgb,var(--amber) 60%,var(--line));color:var(--amber);font-weight:600}
@@ -5271,41 +5293,44 @@ function billsAct(a, el){
   }
 }
 
-// ===== ルーム割（ルーム表のスプレッドシート「ルーム表_最新」の、翌営業日・翌々営業日の北千住・柏の4つのシート。正本はスプレッドシート） =====
-// 読み書きは、ルーム表に向けた窓口（gas/roomsheet/Code.gs。単独の Apps Script）を通す。GitHub には一切書かない。
-// どのルームも3人分の枠（ルーム名のセルが3行つながっている）があり、その枠の名前と時間のセルだけを書き換える。行は足さない・消さない。日付の式には触らない。
-// 書く前に、窓口がその枠が読んだときのままか確かめ、違えば書かずに知らせる（だれかが先にシートを直したとき）。そのときは読み直した中身を窓に出す。
-// 開いたとき・ほかのアプリから戻ったとき・⟳ で読み直す。中身は開いている間だけ持つ。URL と鍵、どのシートを見ていたかは、この端末のブラウザに保存する。
-// 2026-12-02 社長：まずはルーム表だけ（受付の「ルーム割当」・送信表とはまだつながない）。試してから広げる
+// ===== ルーム割（ルーム割のスプレッドシート「松の屋」。正本はスプレッドシート） =====
+// 「ルーム表」＝翌営業日、「翌々営業日」の2枚。どちらも左が北千住・右が柏。読み書きは松の屋に向けた窓口（gas/roomsheet/Code.gs。単独の Apps Script）を通す。GitHub には一切書かない。
+// 2026-12-02 統括：A案（シートと同じ表に直接打つ）。苗字と「21-4」を打つだけで、セラピストDB（在籍）の名前からフルネームにしてシートに書く。
+// - 枠を離れたとき（Enter・次の欄へ）に、その枠だけを自動でシートに書く（ボタンは無い。押し忘れが無いように）。書く前に、窓口がシートの今の値と比べ、
+//   先に直されていたら書かずに知らせて読み直す。行は足さない・消さない。日付の式には触らない
+// - 右端に、送る文が作れれば「OK」、作れなければ「注意」（名前が決まらない・名簿にいない・時間が読めない・定型文が無い）。押すと送る文か直し方が開く
+// - 上に「翌々→翌営業日へ写す」（今までのシートのメニューと同じ。押す前に確かめる）と「送信表を作る」（全員分の送る文を見せてから、OK の人だけ送信表に書く）
+// - 送る文の作り方は受付システムの送信表と同じ（入室＝始まりの30分前、退出＝終わりの30分後、早め・延長の案内、予約確認は受付ログから）。2026-12-02 に今の送信表28人分で1文字ずつ一致を確かめた
+// 中身は開いている間だけ持つ。URL と鍵、どのシートを見ていたかは、この端末のブラウザに保存する
 const rwConf = () => ({url:safeGet(LS.rwUrl)||'', key:safeGet(LS.rwKey)||''});
 const rwDemo = () => !!(S.be && S.be.kind==='demo' && !rwConf().url);
 const rwOn = () => !!(S.be && (S.be.kind==='demo' || rwConf().url));
 const RW_SHEETS = [['k1','北千住',1],['k2','北千住',2],['s1','柏',1],['s2','柏',2]];
-const RW = {gen:0, sheets:null, loading:false, error:'', at:'', loadedAt:0};
+const RW = {gen:0, sheets:null, templates:{}, sendTo:{}, hasAppts:false, loading:false, error:'', at:'', loadedAt:0, dr:{}, saving:{}, open:''};
 const rwView = () => { const v=safeGet(LS.rwView); return RW_SHEETS.some(s=>s[0]===v) ? v : 'k1'; };
 const rwRender = () => { if(S.tab==='rw' && !S.modal) render(); };
-function rwReset(){ RW.gen++; Object.assign(RW, {sheets:null, loading:false, error:'', at:'', loadedAt:0}); if(S.modal && S.modal.type==='rw') S.modal=null; }
-async function rwCall(action, payload={}, timeoutMs=45000){
+function rwReset(){ RW.gen++; Object.assign(RW, {sheets:null, templates:{}, sendTo:{}, hasAppts:false, loading:false, error:'', at:'', loadedAt:0, dr:{}, saving:{}, open:''}); if(S.modal && /^rw/.test(S.modal.type||'')) S.modal=null; }
+async function rwCall(action, payload={}, timeoutMs=60000){
   let j;
   if(rwDemo()){
     await new Promise(r=>setTimeout(r, 350));
     j=rwDemoBackend(action, clone(payload));
   } else {
     const {url,key}=rwConf();
-    if(!url||!key) throw new Error('ルーム表の接続先と鍵が設定されていません（設定画面の「ルーム表」）');
+    if(!url||!key) throw new Error('ルーム割の接続先と鍵が設定されていません（設定画面の「ルーム割（松の屋）」）');
     // 届いたかどうか分からない失敗（時間切れ・通信・返事が読めない）。書く操作では送り直さない
     const lost = msg => { const e=new Error(msg); e.unknown=true; return e; };
     const ac=new AbortController(), t=setTimeout(()=>ac.abort(), timeoutMs);
     let r;
     try{ r=await fetch(url,{method:'POST', body:JSON.stringify({key, action, ...payload}), redirect:'follow', signal:ac.signal}); }
-    catch(e){ throw lost(e.name==='AbortError' ? 'ルーム表からの返事が、時間内に来ませんでした' : 'ルーム表につながりませんでした（通信を確かめてください）'); }
+    catch(e){ throw lost(e.name==='AbortError' ? 'ルーム割のシートからの返事が、時間内に来ませんでした' : 'ルーム割のシートにつながりませんでした（通信を確かめてください）'); }
     finally{ clearTimeout(t); }
-    if(!r.ok) throw lost(`ルーム表から正しい返事が来ませんでした（${r.status}）`);
-    try{ j=await r.json(); }catch{ throw lost('ルーム表の返事を読めませんでした（設定の URL が正しいか確かめてください）'); }
+    if(!r.ok) throw lost(`ルーム割のシートから正しい返事が来ませんでした（${r.status}）`);
+    try{ j=await r.json(); }catch{ throw lost('ルーム割のシートの返事を読めませんでした（設定の URL が正しいか確かめてください）'); }
   }
   if(!j || !j.ok){
-    const msg=(j&&j.error)||'ルーム表でエラーが出ました';
-    const e=new Error(msg==='鍵が違います' ? '鍵が違います。設定画面の「ルーム表」の鍵を確かめてください' : msg);
+    const msg=(j&&j.error)||'ルーム割のシートでエラーが出ました';
+    const e=new Error(msg==='鍵が違います' ? '鍵が違います。設定画面の「ルーム割（松の屋）」の鍵を確かめてください' : msg);
     e.res=j; e.conflict=!!(j&&j.conflict); throw e;
   }
   return j;
@@ -5313,135 +5338,238 @@ async function rwCall(action, payload={}, timeoutMs=45000){
 async function rwLoad(){
   if(RW.loading || !rwOn()) return; const gen=RW.gen;
   RW.loading=true; RW.error=''; rwRender();
-  try{ const j=await rwCall('load'); if(gen!==RW.gen) return; RW.sheets=j.sheets||[]; RW.at=hmNow(); RW.loadedAt=Date.now(); }
+  if(!rwDemo() && rdOn() && !RD.rows && !RD.loading) rdLoad().then(()=>rwRender());  // フルネームはセラピストDB（在籍）の名前から引く
+  try{ const j=await rwCall('load'); if(gen!==RW.gen) return; RW.sheets=j.sheets||[]; RW.templates=j.templates||{}; RW.sendTo=j.sendTo||{}; RW.hasAppts=!!j.hasAppts; RW.at=hmNow(); RW.loadedAt=Date.now(); }
   catch(e){ if(gen===RW.gen) RW.error=e.message; }
   finally{ if(gen===RW.gen){ RW.loading=false; rwRender(); } }
 }
 function rwPut(sh){ if(!sh || !RW.sheets) return; const i=RW.sheets.findIndex(x=>x.id===sh.id); if(i>=0) RW.sheets[i]=sh; else RW.sheets.push(sh); }
 const rwSheet = id => (RW.sheets||[]).find(x=>x.id===id) || null;
 function rwSlot(sh, row){ for(const r of (sh?sh.rooms:[])) for(let k=0;k<r.slots.length;k++) if(r.slots[k].row===row) return {room:r, slot:r.slots[k], k}; return null; }
-// 時間の書き方はシートのまま：「10-22」「21-4」（翌朝4時）「11.5-20」（11時半から）「18-24.5」。終わりが始まり以下なら翌日
+const rwNorm = s => String(s||'').normalize('NFKC').replace(/\s/g,'');
+// 時間の書き方はシートのまま：「10-22」「21-4」（翌朝4時）「11.5-20」（11時半から）「18-24.5」。終わりが始まり以下なら翌日。分で返す
 function rwParse(t){
-  const m=/^(\d{1,2}(?:\.5)?)-(\d{1,2}(?:\.5)?)$/.exec(String(t||'').normalize('NFKC').replace(/\s/g,'').replace(/[〜~]/g,'-'));
-  if(!m) return null; const s=+m[1]; let e=+m[2]; if(e<=s) e+=24; if(s>=30 || e>s+24) return null; return [s,e];
+  const m=/^(\d{1,2}(?:\.5)?)-(\d{1,2}(?:\.5)?)$/.exec(rwNorm(t).replace(/[〜~ー－]/g,'-'));
+  if(!m) return null; const s=+m[1]; let e=+m[2]; if(e<=s) e+=24; if(s>=30 || e>s+24) return null; return [s*60, e*60];
 }
-const rwHm = h => `${h>=24?'翌':''}${Math.floor(h%24)}:${h%1?'30':'00'}`;
-const rwFmt = (s,e) => `${s}-${e>24.5?e-24:e}`;   // シートの書き方にそろえる（24.5 はそのまま、25 より後は 1・1.5…）
+const rwCleanTime = t => { const v=rwNorm(t).replace(/[〜~ー－]/g,'-'); return rwParse(v) ? v : String(t||'').trim(); };
+const rwHH = m => m<0 ? '' : String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');   // 受付と同じく、24時を超えたら 28:00 のように書く
 // 「2026年12月3日木曜日」→「12/3(木)」
 function rwDate(v){ const m=/(\d{4})年(\d{1,2})月(\d{1,2})日/.exec(v||''); if(!m) return ''; const d=new Date(+m[1], +m[2]-1, +m[3]); return `${+m[2]}/${+m[3]}(${'日月火水木金土'[d.getDay()]})`; }
-function rwNames(){ const set=new Set(); (RW.sheets||[]).forEach(sh=>sh.rooms.forEach(r=>r.slots.forEach(x=>{ if(x.name) set.add(x.name); }))); return [...set].sort((a,b)=>a.localeCompare(b,'ja')); }
+// ----- 名前：苗字からフルネームにする -----
+// 照らす名簿：セラピストDB の在籍の人（BOK の配信も在籍の名前と1文字も違わずに一致しないと届かないため）。セラピストDB につないでいない端末では、送信先の名前
+const RW_DEMO_NAMES = ['朝霧ひな','朝霧ゆい','白雪みお','花園りか','月影さら','星野まい','桃瀬あん','若葉のの','紅葉さき','霞みこ','藤波れい','雪村ゆき','水城かな','黒崎りん','神崎えま','望月あや','葉山なな','小鳥遊みゆ','綾瀬もも','七瀬れな'];
+function rwDict(){
+  if(rwDemo()) return RW_DEMO_NAMES;
+  if(rdOn() && RD.rows) return RD.rows.filter(r=>r.status==='在籍').map(r=>String(r.name||'').trim()).filter(Boolean);
+  return Object.keys(RW.sendTo||{});
+}
+const rwDictSrc = () => rwDemo() ? 'demo' : (rdOn() && RD.rows) ? 'db' : 'sendto';
+function rwWho(q){
+  const k=rwNorm(q); if(!k) return null;
+  const list=rwDict(), exact=list.find(n=>rwNorm(n)===k); if(exact) return {n:exact};
+  const hit=list.filter(n=>rwNorm(n).startsWith(k));
+  if(hit.length===1) return {n:hit[0]};
+  return {e:hit.length?'many':'none', q:String(q).trim(), c:hit};
+}
+// 枠の今の値（打ちかけがあればそれ）
+const rwKey = (id,row) => `${id}:${row}`;
+function rwVal(id, x){ const d=RW.dr[rwKey(id,x.row)]; return d ? {name:d.n, time:d.t} : {name:x.name, time:x.time}; }
+// 1つの枠を確かめる：OK か注意か、注意ならその訳と直し方
+function rwSt(id, room, x){
+  const v=rwVal(id, x); if(!v.name.trim() && !v.time.trim()) return null;
+  const w=rwWho(v.name), p=rwParse(v.time), why=[];
+  if(!v.name.trim()) why.push('名前が入っていません');
+  else if(w.e==='many') why.push(`「${w.q}」で始まる人が ${w.c.length}人います（${w.c.slice(0,6).join('・')}${w.c.length>6?'…':''}）。1文字足すと決まります`);
+  else if(w.e==='none') why.push(rwDictSrc()==='sendto' ? `「${w.q}」は送信先の名簿にいません（この端末はセラピストDB につないでいないので、送信先の名前と照らしています）` : `「${w.q}」はセラピストDB の在籍の人にいません。打ち間違いか、まだ名簿に入っていない人です`);
+  if(!v.time.trim()) why.push('時間が入っていません');
+  else if(!p) why.push(`時間「${v.time}」が読めません。「21-4」「11.5-20」のように打ってください`);
+  if(!(RW.templates||{})[room.room]) why.push(`${room.room} の定型文がありません（松の屋の「定型文」のシートに足してください）`);
+  return {ok:!why.length, name:w&&w.n?w.n:v.name.trim(), p, why};
+}
+// ----- 送る文（受付システムの buildSendTable_ と同じ作り方） -----
+const RW_OPEN=600, RW_CLOSE=1800;   // 開店10:00・閉店30:00（分）
+function rwEdge(mates, me){
+  let early='', ext='';
+  let pe=null; mates.forEach(m=>{ if(m===me) return; if(m.p[1]<=me.p[0] && (pe==null || m.p[1]>pe)) pe=m.p[1]; });
+  const ff=pe!=null?pe+30:RW_OPEN; if(me.p[0]-ff>=60) early='早めのご出勤が可能です。'+rwHH(ff)+'から';
+  let ns=null; mates.forEach(m=>{ if(m===me) return; if(m.p[0]>=me.p[1] && (ns==null || m.p[0]<ns)) ns=m.p[0]; });
+  const fu=ns!=null?ns-30:RW_CLOSE; if(fu-me.p[1]>=60) ext='ご延長が可能です。'+rwHH(ns!=null?fu-30:fu)+'まで';
+  return {early, ext};
+}
+// シート1枚ぶんの、枠ごとの確かめと送る文（row → {st, body}）
+function rwBuild(id){
+  const sh=rwSheet(id), out={}; if(!sh) return out;
+  sh.rooms.forEach(room=>{
+    const list=room.slots.map(x=>({x, st:rwSt(id, room, x)})).filter(o=>o.st);
+    const mates=list.filter(o=>o.st.p).map(o=>({name:o.st.name, p:o.st.p, row:o.x.row}));
+    list.forEach(o=>{
+      let body='';
+      if(o.st.ok){
+        const me=mates.find(m=>m.row===o.x.row), em=rwEdge(mates, me), [s,e]=o.st.p;
+        body=String(RW.templates[room.room]||'').replace(/｛/g,'{').replace(/｝/g,'}')
+          .replace(/\{名前\}/g, o.st.name)
+          .replace(/\{(入室時間|出勤時間の30分前|出勤開始の30分前)\}/g, rwHH(s-30))
+          .replace(/\{(退出時間|勤務時間の30分後|出勤時間の30分後|出勤終了の30分後)\}/g, rwHH(e+30))
+          .replace(/\{出勤時間\}/g, rwHH(s)+'〜'+rwHH(e))
+          .replace(/\{早め案内\}/g, em.early)
+          .replace(/\{延長案内\}/g, em.ext);
+      }
+      out[o.x.row]={st:o.st, body, room:room.room};
+    });
+  });
+  return out;
+}
 
 function viewRw(){
   const v=rwView(), area=v[0], day=+v[1];
-  const top=`<div class="rwtop"><span class="rninfo">${RW.loading?'ルーム表を読んでいます…':RW.at?`${RW.at} に読んだ中身`:''}</span><button type="button" class="rnre ${RW.loading?'spin':''}" data-act="rw-reload" ${RW.loading?'disabled':''} title="ルーム表を読み直す" aria-label="ルーム表を読み直す">${icon('refresh')}</button></div>`;
+  const tools=`<div class="rwtools"><button type="button" class="btn" data-act="rw-transfer" ${!RW.sheets||RW.loading?'disabled':''}>翌々→翌営業日へ写す</button><button type="button" class="btn pri" data-act="rw-make" ${!RW.sheets||RW.loading?'disabled':''}>送信表を作る</button></div>`;
+  const top=`<div class="rwtop"><span class="rninfo">${RW.loading?'ルーム割を読んでいます…':RW.at?`${RW.at} に読んだ中身`:''}</span><button type="button" class="rnre ${RW.loading?'spin':''}" data-act="rw-reload" ${RW.loading?'disabled':''} title="ルーム割を読み直す" aria-label="ルーム割を読み直す">${icon('refresh')}</button></div>`;
   const d1=rwDate((rwSheet(area+'1')||{}).date), d2=rwDate((rwSheet(area+'2')||{}).date);
   const seg=(items)=>`<div class="vseg supvseg rwseg" role="tablist">${items.map(([k,l,on])=>`<button type="button" role="tab" class="${on?'on':''}" data-act="rw-v" data-v="${k}" aria-selected="${on}">${l}</button>`).join('')}</div>`;
   const segs=seg([[`k${day}`,'北千住',area==='k'],[`s${day}`,'柏',area==='s']])+seg([[`${area}1`,`翌営業日${d1?' '+d1:''}`,day===1],[`${area}2`,`翌々営業日${d2?' '+d2:''}`,day===2]]);
   if(!RW.sheets){
-    const body = RW.error ? `<div class="bkcard"><b>ルーム表を読めませんでした</b><div class="hint" style="margin-top:6px">${esc(RW.error)}</div><div style="margin-top:10px"><button type="button" class="btn sm pri" data-act="rw-reload">もう一度読む</button></div></div>` : '<div class="empty" style="padding:24px 4px">ルーム表を読んでいます…</div>';
-    return top+segs+body;
+    const body = RW.error ? `<div class="bkcard"><b>ルーム割を読めませんでした</b><div class="hint" style="margin-top:6px">${esc(RW.error)}</div><div style="margin-top:10px"><button type="button" class="btn sm pri" data-act="rw-reload">もう一度読む</button></div></div>` : '<div class="empty" style="padding:24px 4px">ルーム割を読んでいます…</div>';
+    return tools+top+segs+body;
   }
   const sh=rwSheet(v);
   const err = RW.error ? `<div class="bkbad">${esc(RW.error)}（前に読んだ中身を出しています）</div>` : '';
-  if(!sh || sh.missing) return top+segs+err+`<div class="plain"><div class="empty">シート「${esc(sh?sh.name:v)}」がルーム表に見つかりません。シートの名前が変わっていないか確かめてください。</div></div>`;
+  if(!sh || sh.missing) return tools+top+segs+err+`<div class="plain"><div class="empty">シート「${esc(sh?sh.name:'')}」が松の屋に見つかりません。シートの名前が変わっていないか確かめてください。</div></div>`;
   const same = d1 && d1===d2 ? `<div class="rwnote">翌営業日と翌々営業日のシートの日付が同じ（${d1}）です。翌々営業日のシートの日付の式を確かめてください（=TODAY()+2 で翌々日になります）。</div>` : '';
-  const bad = sh.rooms.reduce((a,r)=>a+r.slots.filter(x=>x.time && !rwParse(x.time)).length,0);
-  const rows = sh.rooms.map(r=>r.slots.map((x,k)=>`<tr${k===0?' class="rwg"':''}>${k===0?`<th rowspan="${r.slots.length}" scope="rowgroup">${esc(r.room)}</th>`:''}${x.name||x.time
-      ? `<td class="rwc" data-act="rw-slot" data-row="${x.row}">${esc(x.name)||'<span class="rwnoname">名前なし</span>'}</td><td class="rwc ${x.time&&!rwParse(x.time)?'rwbad':''}" data-act="rw-slot" data-row="${x.row}">${esc(x.time)}</td>`
-      : `<td class="rwc rwemp" colspan="2" data-act="rw-slot" data-row="${x.row}">＋ 空き</td>`}</tr>`).join('')).join('');
-  return top+segs+err+same+
-    (bad?`<div class="rwnote red">時間が読めない枠が ${bad}件 あります（赤い字）。押して時間を選び直してください。</div>`:'')+
-    (sh.rooms.length?`<table class="rwt"><colgroup><col class="c1"><col class="c2"><col></colgroup><tbody>${rows}</tbody></table>`:'<div class="plain"><div class="empty">このシートにルームの枠が見つかりません（A列のルーム名のセルが、縦につながっていない）</div></div>')+
-    `<div class="hint" style="margin-top:10px">人や「＋ 空き」を押すと、名前と時間を直してスプレッドシートに書けます。書くのは、その枠の名前と時間のセルだけです（罫線・色・日付には触りません）。</div>`;
+  const src = rwDictSrc()==='sendto' ? `<div class="rwnote">${rdOn()&&RD.loading?'セラピストDB の名簿を読んでいます…':'この端末はセラピストDB につないでいないので、フルネームは「送信先」の名前から探しています。'}</div>` : '';
+  const B=rwBuild(v); let okN=0, ngN=0; Object.values(B).forEach(o=>o.st.ok?okN++:ngN++);
+  const sum=(okN||ngN)?`<div class="rwsum"><span class="rwbd ok">OK ${okN}人</span>${ngN?`<span class="rwbd ng">注意 ${ngN}人</span>`:''}</div>`:'';
+  const rows = sh.rooms.map(room=>{ const opened=room.slots.some(x=>RW.open===rwKey(v,x.row)); return room.slots.map((x,k)=>{
+    const key=rwKey(v,x.row), val=rwVal(v,x), o=B[x.row], st=o&&o.st, sv=RW.saving[key];
+    const nm = !st ? '<span class="rwmu">空き</span>' : (()=>{ const w=rwWho(val.name);
+      const a=!val.name.trim()?'<span class="rwng">名前なし</span>':w.e?`<span class="rwng">${esc(val.name)}（決まらない）</span>`:`<span class="rwok">${esc(w.n)}</span>`;
+      const b=!val.time.trim()?'<span class="rwng">時間なし</span>':st.p?`<span class="rwok">${rwHH(st.p[0])}〜${rwHH(st.p[1])}</span>`:`<span class="rwng">${esc(val.time)}（読めない）</span>`;
+      return a+'<br>'+b; })();
+    let tr=`<tr data-rwrow="${key}"${k===0?' class="rwg"':''}>${k===0?`<th rowspan="${room.slots.length+(opened?1:0)}" scope="rowgroup">${esc(room.room)}</th>`:''}
+      <td><input class="rwin" data-rwi="${key}:n" value="${esc(val.name)}" placeholder="苗字" autocomplete="off" enterkeyhint="next" aria-label="${esc(room.room)} ${k+1}人目の名前"></td>
+      <td><input class="rwin" data-rwi="${key}:t" value="${esc(val.time)}" placeholder="21-4" autocomplete="off" inputmode="decimal" enterkeyhint="done" aria-label="${esc(room.room)} ${k+1}人目の時間"></td>
+      <td class="rwj" data-rwj="${key}">${nm}${sv?'<div class="rwsv">保存中…</div>':''}</td>
+      <td class="rwbc" data-rwb="${key}">${st?`<button type="button" class="rwbd ${st.ok?'ok':'ng'}" data-act="rw-open" data-k="${key}">${st.ok?'OK':'注意'}</button>`:''}</td></tr>`;
+    if(RW.open===key && st) tr+=`<tr class="rwx"><td colspan="4">${st.ok?`<div class="rwto">送る相手：${esc(st.name)}　LINE送信先：${esc((RW.sendTo||{})[st.name]||st.name)}</div><div class="rwmsg">${esc(o.body)}</div>`:`<div class="rwng">${st.why.map(w=>'⚠ '+esc(w)).join('<br>')}</div>`}</td></tr>`;
+    return tr; }).join(''); }).join('');
+  return tools+top+segs+err+same+src+sum+
+    (sh.rooms.length?`<table class="rwt"><colgroup><col class="c1"><col class="c2"><col class="c3"><col><col class="c5"></colgroup><tbody>${rows}</tbody></table>`:'<div class="plain"><div class="empty">このシートにルームの枠が見つかりません（ルーム名のセルが、縦につながっていない）</div></div>')+
+    `<div class="hint" style="margin-top:10px">苗字と時間（例：21-4・11.5-20）を打って、次の欄へ移るか Enter を押すと、その枠だけがシートに書かれます（名前が1人に決まれば、フルネームにして書きます）。罫線・色・日付には触りません。</div>`;
 }
-
-// 枠を直す窓。下書き（draft）を持ち、書いている間や「先に直されていました」のあとも、入れた内容を残す
-function rwOpen(row){
-  const v=rwView(), sh=rwSheet(v), f=rwSlot(sh, row); if(!f) return;
-  const p=rwParse(f.slot.time);
-  S.modal={type:'rw', sheet:v, row, room:f.room.room, k:f.k, was:{name:f.slot.name, time:f.slot.time}, draft:{name:f.slot.name, s:p?String(p[0]):'', e:p?String(p[1]):''}, saving:false, error:''};
-  render();
+// 打つたび：打ちかけに写し、その行の「分かったこと」と OK・注意だけを直す（画面は作り直さないので、打っている場所が動かない）
+function rwInput(el){
+  const [id,row,kind]=el.dataset.rwi.split(':'), sh=rwSheet(id), f=rwSlot(sh, +row); if(!f) return;
+  const key=rwKey(id,+row), d=RW.dr[key]||(RW.dr[key]={n:f.slot.name, t:f.slot.time});
+  d[kind]=el.value;
+  if(d.n===f.slot.name && d.t===f.slot.time) delete RW.dr[key];
+  rwSyncRow(id);
 }
-function rwHourOpts(from, to, sel){ let h='<option value="">選ぶ</option>'; for(let x=from;x<=to;x+=0.5) h+=`<option value="${x}" ${String(x)===String(sel)?'selected':''}>${rwHm(x)}</option>`; return h; }
-function rwDiffText(m){
-  const d=m.draft, s=d.s===''?null:+d.s, e=d.e===''?null:+d.e, t = s!=null && e!=null && e>s ? rwFmt(s,e) : '';
-  const before = m.was.name||m.was.time ? `${esc(m.was.name)||'（名前なし）'} ${esc(m.was.time)}` : '（空き）';
-  const after = d.name.trim()||t ? `${esc(d.name.trim())||'（名前なし）'} ${t||'（時間を選ぶ）'}` : '（空き）';
-  return `<div><span class="rwdl">いまのシート</span>${before}</div><div><span class="rwdl">書く内容</span><b>${after}</b></div>`;
+function rwSyncRow(id){
+  // 同じ部屋の早め・延長も変わるので、見えている判定の欄はまとめて作り直す（入力欄には触らない）
+  const sh=rwSheet(id); if(!sh || S.tab!=='rw') return;
+  const html=viewRw(), tmp=document.createElement('div'); tmp.innerHTML=html;
+  tmp.querySelectorAll('[data-rwj],[data-rwb]').forEach(n=>{ const sel=n.dataset.rwj!==undefined?`[data-rwj="${n.dataset.rwj}"]`:`[data-rwb="${n.dataset.rwb}"]`; const cur=document.querySelector(sel); if(cur) cur.innerHTML=n.innerHTML; });
+  const s=tmp.querySelector('.rwsum'), cs=document.querySelector('.rwsum'); if(s && cs) cs.innerHTML=s.innerHTML;
 }
-BK_MODAL.rw = m => {
-  const sh=rwSheet(m.sheet), d=m.draft, isEmpty=!m.was.name && !m.was.time;
-  const names=rwNames();
-  return `<div class="ov" data-act="close-ov"><form class="modal" data-act="save-rw" autocomplete="off">
-    <h2>${esc(m.room)}　${m.k+1}人目の枠</h2>
-    <div class="hint" style="margin:-6px 0 12px">${esc(sh?sh.name:'')}${sh&&rwDate(sh.date)?`（${rwDate(sh.date)}）`:''}</div>
-    <div class="field"><label>名前</label><input class="inp" name="name" list="rwnames" value="${esc(d.name)}" placeholder="セラピストの名前" autocomplete="off" data-rwf="name" ${m.saving?'disabled':''}>
-      <datalist id="rwnames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
-    <div class="field"><label>時間</label><div class="rwtime"><select class="inp" name="s" data-rwf="s" ${m.saving?'disabled':''}>${rwHourOpts(6,28,d.s)}</select><span>〜</span><select class="inp" name="e" data-rwf="e" ${m.saving?'disabled':''}>${rwHourOpts(6.5,34,d.e)}</select></div>
-      ${m.was.time && !rwParse(m.was.time) ? `<div class="hint" style="color:var(--red);margin-top:4px">いまの時間「${esc(m.was.time)}」は読めませんでした。選び直してください。</div>` : ''}</div>
-    <div class="rwdiff" data-rwdiff>${rwDiffText(m)}</div>
-    ${m.error?`<div class="bkbad" style="margin-top:10px">${esc(m.error)}</div>`:''}
-    <div class="actions">${isEmpty?'':`<button type="button" class="btn danger left" data-act="rw-clear" ${m.saving?'disabled':''}>この人を外す</button>`}<button type="button" class="btn" data-act="close" ${m.saving?'disabled':''}>やめる</button><button class="btn pri" ${m.saving?'disabled':''}>${m.saving?'書いています…':'シートに書く'}</button></div>
-  </form></div>`;
-};
-// 打っている間は窓を作り直さず、下書きと「書く内容」だけを入れ替える
-function rwInput(el){ const m=S.modal; if(!m || m.type!=='rw' || m.saving) return; m.draft[el.dataset.rwf]=el.value; const box=document.querySelector('[data-rwdiff]'); if(box) box.innerHTML=rwDiffText(m); }
-function rwSubmit(){
-  const m=S.modal; if(!m || m.type!=='rw' || m.saving) return;
-  const d=m.draft, name=d.name.trim();
-  const fail = msg => { m.error=msg; render(); };
-  if(!name) return fail('名前を入れてください（枠を空けるときは「この人を外す」）');
-  if(d.s==='' || d.e==='') return fail('時間（始まりと終わり）を選んでください');
-  const s=+d.s, e=+d.e;
-  if(e<=s) return fail('終わりは、始まりより後にしてください');
-  if(e-s>24) return fail('24時間より長い時間は入れられません');
-  rwWrite(m, name, rwFmt(s,e));
-}
-async function rwWrite(m, name, time){
-  if(name===m.was.name && time===m.was.time){ S.modal=null; render(); toast('変更はありません'); return; }
-  m.saving=true; m.error=''; render();
+// 枠を離れたとき：その枠をシートに書く（名前が1人に決まればフルネームにする）
+async function rwCommit(key){
+  const [id,rowS]=key.split(':'), row=+rowS, d=RW.dr[key]; if(!d || RW.saving[key]) return;
+  const sh=rwSheet(id), f=rwSlot(sh, row); if(!f){ delete RW.dr[key]; return; }
+  const w=rwWho(d.n), name=(w&&w.n)?w.n:String(d.n||'').trim(), time=rwCleanTime(d.t);
+  if(name===f.slot.name && time===f.slot.time){ delete RW.dr[key]; rwRender(); return; }
+  RW.saving[key]=true; const sent={n:d.n, t:d.t}; rwSyncRow(id);
   const gen=RW.gen;
   try{
-    const j=await rwCall('save', {sheet:m.sheet, row:m.row, room:m.room, was:m.was, name, time});
+    const j=await rwCall('save', {sheet:id, row, room:f.room.room, was:{name:f.slot.name, time:f.slot.time}, name, time});
     if(gen!==RW.gen) return;
-    rwPut(j.sheet); RW.at=hmNow(); RW.loadedAt=Date.now(); RW.error='';
-    if(S.modal===m) S.modal=null;
-    render(); toast(j.nochange ? '変更はありません' : name ? `${m.room} に「${name} ${time}」を書きました` : `${m.room} の${m.k+1}人目の枠を空けました`);
+    rwPut(j.sheet); RW.at=hmNow(); RW.error='';
+    const now=RW.dr[key]; if(now && now.n===sent.n && now.t===sent.t) delete RW.dr[key];   // 書いている間に打ち直していたら、そちらを残す
   }catch(e){
     if(gen!==RW.gen) return;
-    m.saving=false;
-    if(e.conflict){
-      if(e.res && e.res.sheet) rwPut(e.res.sheet);
-      const f=rwSlot(rwSheet(m.sheet), m.row);
-      if(f && f.room.room===m.room){ m.was={name:f.slot.name, time:f.slot.time}; m.error=`${e.message}。「いまのシート」を読み直したので、書く内容を確かめてから、もう一度「シートに書く」を押してください。`; }
-      else { m.error=`${e.message}。この窓を閉じて、表から選び直してください。`; }
-    } else if(e.unknown){
-      m.error=`${e.message}。書けたかどうか分からないので、表を読み直します。閉じて、表で確かめてください。`;
-      rwLoad();
-    } else m.error=e.message;
-    if(S.modal===m) render(); else rwRender();
-  }
+    if(e.conflict){ if(e.res && e.res.sheet) rwPut(e.res.sheet); delete RW.dr[key]; const n=e.res&&e.res.now; toast(`${f.room.room}：${e.message}${n?`（今は「${[n.name,n.time].filter(Boolean).join(' ')||'空き'}」）`:''}。読み直したので、もう一度入れてください`, true); }
+    else if(e.unknown){ delete RW.dr[key]; toast(`${e.message}。書けたかどうか分からないので、読み直します`, true); rwLoad(); }
+    else toast(`${f.room.room}：${e.message}（打った内容は残しています。もう一度 Enter で書きます）`, true);
+  }finally{ delete RW.saving[key]; if(gen===RW.gen){ rwRender(); const nd=RW.dr[key]; if(nd && (nd.n!==sent.n || nd.t!==sent.t) && !document.activeElement?.closest?.(`[data-rwrow="${key}"]`)) rwCommit(key); } }
+}
+function rwCommitAll(){ Object.keys(RW.dr).forEach(k=>rwCommit(k)); }
+const rwWaitSaved = async () => { for(let i=0;i<120 && Object.keys(RW.saving).length;i++) await new Promise(r=>setTimeout(r,250)); };
+document.addEventListener('focusout', e=>{ const el=e.target; if(!el.matches || !el.matches('[data-rwi]')) return;
+  const tr=el.closest('[data-rwrow]'), key=tr&&tr.dataset.rwrow; if(!key) return;
+  setTimeout(()=>{ const a=document.activeElement; if(a && a.closest && a.closest(`[data-rwrow="${key}"]`)) return; rwCommit(key); }, 0); });
+document.addEventListener('keydown', e=>{ if(e.key!=='Enter' || e.isComposing || !e.target.matches || !e.target.matches('[data-rwi]')) return;
+  e.preventDefault(); const el=e.target, [id,row,kind]=el.dataset.rwi.split(':');
+  if(kind==='n'){ const t=document.querySelector(`[data-rwi="${id}:${row}:t"]`); if(t){ t.focus(); t.select(); return; } }
+  el.blur(); rwCommit(rwKey(id,+row)); });
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden'){ rwCommitAll(); return; } if(S.tab==='rw' && rwOn() && !S.modal && !Object.keys(RW.dr).length && !Object.keys(RW.saving).length) rwLoad(); });
+
+// ----- 翌々→翌営業日へ写す -----
+function rwTransferAsk(){
+  rwCommitAll();
+  const d1=rwDate((rwSheet('k1')||{}).date), d2=rwDate((rwSheet('k2')||{}).date);
+  bkConfirm({title:'翌々営業日の分を、翌営業日に写しますか？', ok:'写す', danger:true,
+    html:`<p>「翌々営業日」${d2?`（${d2}）`:''}の名前と時間を、北千住・柏とも「ルーム表（翌営業日）」${d1?`（${d1}）`:''}に写して、翌々営業日を空にします。</p><p class="sub">今「ルーム表」に入っている名前と時間は、翌々営業日の内容で上書きされます（ルーム名で合わせて写します）。</p>`,
+    run: rwTransfer});
+}
+async function rwTransfer(){
+  await rwWaitSaved(); const gen=RW.gen;
+  toast('写しています…');
+  try{ const j=await rwCall('transfer', {}, 90000); if(gen!==RW.gen) return; RW.sheets=j.sheets||RW.sheets; RW.dr={}; RW.at=hmNow(); render(); toast(`翌々営業日の分を、翌営業日に写しました（${j.moved||0}人分）`); }
+  catch(e){ if(gen!==RW.gen) return; toast(e.unknown ? `${e.message}。写せたかどうか分からないので、読み直します` : e.message, true); if(e.unknown) rwLoad(); }
+}
+// ----- 送信表を作る：翌営業日（北千住・柏）の全員分の送る文を見せてから、OK の人だけ送信表に書く -----
+async function rwMake(){
+  rwCommitAll(); await rwWaitSaved();
+  const gen=RW.gen; S.modal={type:'rwsend', loading:true}; render();
+  let ap={appts:{}, date:'', note:''};
+  try{ ap=await rwCall('appts'); }catch(e){ if(gen!==RW.gen) return; if(S.modal && S.modal.type==='rwsend'){ S.modal.loading=false; S.modal.error=`予約確認を作れませんでした：${e.message}`; render(); } return; }
+  if(gen!==RW.gen || !S.modal || S.modal.type!=='rwsend') return;
+  const ok=[], bad=[];
+  ['k1','s1'].forEach(id=>{ const sh=rwSheet(id), B=rwBuild(id); if(!sh) return;
+    sh.rooms.forEach(room=>room.slots.forEach(x=>{ const o=B[x.row]; if(!o) return;
+      if(o.st.ok) ok.push({area:sh.area, room:room.room, name:o.st.name, to:(RW.sendTo||{})[o.st.name]||o.st.name, body:o.body, appt:(ap.appts||{})[o.st.name]||''});
+      else bad.push({area:sh.area, room:room.room, name:o.st.name||'（名前なし）', why:o.st.why}); })); });
+  Object.assign(S.modal, {loading:false, ok, bad, date:ap.date||'', note:ap.note||''}); render();
+}
+BK_MODAL.rwsend = m => {
+  const d=rwDate((rwSheet('k1')||{}).date);
+  if(m.loading) return `<div class="ov" data-act="close-ov"><div class="modal"><h2>送る文を作っています…</h2><div class="hint">予約確認を受付ログから読んでいます（数秒かかります）。</div></div></div>`;
+  if(m.error) return `<div class="ov" data-act="close-ov"><div class="modal"><h2>送る文を作れませんでした</h2><div class="bkbad">${esc(m.error)}</div><div class="actions"><button type="button" class="btn" data-act="close">閉じる</button></div></div></div>`;
+  const card=x=>`<div class="rwcard"><div class="rwch"><span>${esc(x.room)}　${esc(x.name)}</span><span class="rwbd ok">OK</span></div><div class="rwto">LINE送信先：${esc(x.to)}</div><div class="rwmsg">${esc(x.body)}</div>${x.appt?`<div class="rwappt">予約確認：\n${esc(x.appt)}</div>`:''}</div>`;
+  const badc=x=>`<div class="rwcard ng"><div class="rwch"><span>${esc(x.room)}　${esc(x.name)}</span><span class="rwbd ng">注意</span></div><div class="rwng">${x.why.map(w=>'⚠ '+esc(w)).join('<br>')}</div></div>`;
+  const areas=a=>[...m.bad.filter(x=>x.area===a).map(badc), ...m.ok.filter(x=>x.area===a).map(card)].join('');
+  return `<div class="ov" data-act="close-ov"><div class="modal rwsendm"><h2>送る文の確認（翌営業日${d?' '+d:''}）</h2>
+    <div class="rwsum"><span class="rwbd ok">OK ${m.ok.length}人</span>${m.bad.length?`<span class="rwbd ng">注意 ${m.bad.length}人（送信表に書きません）</span>`:''}</div>
+    ${m.note?`<div class="hint">${esc(m.note)}</div>`:''}
+    ${['北千住','柏'].map(a=>{ const h=areas(a); return h?`<div class="monthhd">${a}</div>${h}`:''; }).join('')||'<div class="plain"><div class="empty">翌営業日のルーム表に、名前と時間が入っていません</div></div>'}
+    <div class="hint" style="margin-top:6px">「送信表に書く」を押すと、松の屋の「送信表」を、この ${m.ok.length}人分で作り直します（前の中身は消えます）。BOK の「本日のルーム配信」と LINE で送るときは、この送信表を使います。</div>
+    <div class="actions"><button type="button" class="btn" data-act="close">やめる</button><button type="button" class="btn pri" data-act="rw-write" ${m.saving||!m.ok.length?'disabled':''}>${m.saving?'書いています…':`送信表に書く（${m.ok.length}人分）`}</button></div></div></div>`;
+};
+async function rwWriteSend(){
+  const m=S.modal; if(!m || m.type!=='rwsend' || m.saving || !m.ok.length) return;
+  m.saving=true; render();
+  try{ const j=await rwCall('writeSend', {rows:m.ok.map(x=>[x.name, x.room, x.to, x.body, x.appt, 'OK'])}, 90000); if(S.modal===m) S.modal=null; render(); toast(`送信表に書きました（${j.count}人分）`); }
+  catch(e){ m.saving=false; if(S.modal===m){ m.error=e.unknown?`${e.message}。書けたかどうか分からないので、松の屋の「送信表」を開いて確かめてください`:e.message; render(); } else toast(e.message, true); }
 }
 function rwAct(a, el){
   switch(a){
-    case 'rw-v': safeSet(LS.rwView, el.dataset.v); render(); break;
-    case 'rw-reload': rwLoad(); break;
-    case 'rw-slot': rwOpen(+el.dataset.row); break;
-    case 'rw-clear': { const m=S.modal; if(!m || m.type!=='rw' || m.saving) break;
-      if(!confirm(`${m.room} の${m.k+1}人目の枠（${m.was.name||'名前なし'} ${m.was.time}）を空けますか？\nシートの名前と時間のセルを空にします。`)) break;
-      rwWrite(m, '', ''); break; }
-    case 'rw-forget': if(confirm('この端末から、ルーム表の接続先と鍵を消しますか？')){ safeSet(LS.rwUrl,null); safeSet(LS.rwKey,null); rwReset(); S.modal=null; render(); toast('ルーム表の接続先と鍵を消しました'); } break;
+    case 'rw-v': rwCommitAll(); safeSet(LS.rwView, el.dataset.v); RW.open=''; render(); break;
+    case 'rw-reload': if(Object.keys(RW.dr).length || Object.keys(RW.saving).length){ rwCommitAll(); toast('書いている枠があるので、書き終わってから読み直してください'); break; } rwLoad(); break;
+    case 'rw-open': RW.open = RW.open===el.dataset.k ? '' : el.dataset.k; render(); break;
+    case 'rw-transfer': rwTransferAsk(); break;
+    case 'rw-make': rwMake(); break;
+    case 'rw-write': rwWriteSend(); break;
+    case 'rw-forget': if(confirm('この端末から、ルーム割の接続先と鍵を消しますか？')){ safeSet(LS.rwUrl,null); safeSet(LS.rwKey,null); rwReset(); S.modal=null; render(); toast('ルーム割の接続先と鍵を消しました'); } break;
   }
 }
 function rwField(){
   const c=rwConf();
-  return `<form class="field" data-act="save-rwconf" autocomplete="off"><label>ルーム表（ルーム割）につなぐ</label>
+  return `<form class="field" data-act="save-rwconf" autocomplete="off"><label>ルーム割（松の屋）につなぐ</label>
     <div class="subl">
-      <input class="inp" name="url" value="${esc(c.url)}" placeholder="ルーム表の窓口のウェブアプリの URL（…/exec）。「貼る文字」ならそのまま" autocapitalize="off" spellcheck="false">
+      <input class="inp" name="url" value="${esc(c.url)}" placeholder="ルーム割の窓口のウェブアプリの URL（…/exec）。「貼る文字」ならそのまま" autocapitalize="off" spellcheck="false">
       <input class="inp" name="key" type="password" placeholder="${c.key?'鍵は保存済み（変える時だけ入力）':'鍵（窓口で rwSetup を実行したときのログに出たもの）'}" autocomplete="off">
       <div class="row" style="display:flex;gap:6px;justify-content:flex-end">${c.url?'<button type="button" class="btn sm danger" data-act="rw-forget">この端末から消す</button>':''}<button class="btn sm pri">保存</button></div>
       ${keyBox('rw')}
-    </div><div class="hint" style="margin-top:6px">URL と鍵を入れた端末のメニューの「運用」に「ルーム割」が出て、ルーム表_最新（翌営業日・翌々営業日の北千住・柏）を見たり直したりできます。設置のしかたは SETUP.md の「ルーム表をつなぐ」。URL と鍵は、この端末のブラウザにだけ保存されます。</div></form><hr style="border:0;border-top:1px solid var(--line);margin:18px 0">`;
+    </div><div class="hint" style="margin-top:6px">URL と鍵を入れた端末のメニューの「運用」に「ルーム割」が出て、松の屋のルーム表（翌営業日・翌々営業日の北千住・柏）を直したり、送信表を作ったりできます。フルネームは、セラピストDB につないである端末ならその在籍の名前から、そうでなければ松の屋の「送信先」の名前から探します。設置のしかたは SETUP.md の「ルーム割（松の屋）をつなぐ」。URL と鍵は、この端末のブラウザにだけ保存されます。</div></form><hr style="border:0;border-top:1px solid var(--line);margin:18px 0">`;
 }
 
 // ----- デモ（?demo で、接続先が未設定のとき）の見本。名前はすべて見本 -----
@@ -5449,30 +5577,40 @@ let rwDemoDb = null;
 function rwDemoData(){
   if(rwDemoDb) return rwDemoDb;
   const E=['',''];
-  const mk=(id, area, day, date, rooms, first)=>({id, area, day, name:`【${day===1?'翌':'翌々'}営業日】${area}`, missing:false, date,
-    rooms: rooms.map(([room, slots], i)=>({room, row:first+i*3, slots:slots.map((x,k)=>({row:first+i*3+k, name:x[0], time:x[1]}))}))});
-  rwDemoDb = [
-    mk('k1','北千住',1,'2026年12月3日木曜日',[['A201',[['あおい','10-221'],['かえで','22-5'],E]],['A402',[['さくら','11-20'],['しずく','21-4'],E]],['A604',[['つばき','12-20'],['なぎさ','21-4'],E]],['B304',[['ひなた','10-20'],['みお','21-5'],E]],['C302',[['ゆずは','14-20'],['りん','21-3'],E]],['C504',[['あかり','10-17'],['いろは','18-24.5'],E]],['D105',[['うた','12-20'],['えま','21-1.5'],E]],['E301',[E,['かのん','16-21'],['きらり','22-5']]],['E403',[['くるみ','12-22'],['こはる','23-5'],E]],['F402',[['さき','11.5-20'],['すず','21-5'],E]],['F403',[['せな','12-19'],['そら','20-5'],E]],['G1002',[['ちさと','12-19'],['つむぎ','20.5-5'],E]]],3),
-    mk('k2','北千住',2,'2026年12月3日木曜日',[['A201',[['てまり','10-13'],['ゆずは','14-21'],['ななみ','22-4']]],['A402',[['にこ','10-14'],['ねね','15-20'],['のあ','21-4']]],['A604',[['はるか','13-20'],['しずく','21-4'],E]],['B304',[['ひより','13-20'],['ふうか','21-4.5'],E]],['C302',[['ほのか','13-20'],['まい','21-4'],E]],['C504',[['うた','12-20'],['みゆ','21-4'],E]],['D105',[['あかり','10-19'],['むぎ','20-2'],E]],['E301',[['めい','13-20.5'],['きらり','21.5-5'],E]],['E403',[['つばき','12-20'],['もも','21-5'],E]],['F402',[['やよい','13-18'],['のあ','19-22'],['みお','23-5']]],['F403',[['ゆい','12-20'],['よつば','21-5'],E]],['G1002',[['つむぎ','12.5-20'],['なぎさ','21-4'],E]]],3),
-    mk('s1','柏',1,'2026年12月3日木曜日',[['西102',[E,['らん','14-4'],E]],['西301',[E,['りお','14-2'],E]],['東802',[['るな','13-20'],['れい','21-3'],E]],['東805',[['ひより','13-20'],['ろこ','21-4'],E]]],3),
-    mk('s2','柏',2,'2026年12月3日木曜日',[['西102',[E,['らん','14-4'],E]],['西301',[E,['りお','14-2'],E]],['東802',[['るな','13-20'],['れい','21-2'],E]],['東805',[['わか','12-20'],['すず','21-5'],E]]],3),
+  const mk=(id, area, day, date, rooms)=>({id, area, day, name:day===1?'ルーム表':'翌々営業日', missing:false, date,
+    rooms: rooms.map(([room, slots], i)=>({room, row:2+i*3, slots:slots.map((x,k)=>({row:2+i*3+k, name:x[0], time:x[1]}))}))});
+  const sheets = [
+    mk('k1','北千住',1,'2026年12月3日木曜日',[['A201',[['朝霧ひな','10-20'],['白雪','21-4'],E]],['A402',[['朝霧','11-20'],['花園りか','21-4'],E]],['A604',[['月影さら','12-20'],['霧島','21-4'],E]],['B304',[['星野まい','10-221'],['桃瀬あん','21-5'],E]],['C302',[['若葉のの','14-20'],['紅葉さき','21-3'],E]]]),
+    mk('s1','柏',1,'2026年12月3日木曜日',[['西102',[E,['霞みこ','14-4'],E]],['西301',[E,['藤波れい','14-2'],E]],['東802',[['雪村ゆき','13-20'],['水城かな','21-3'],E]],['東805',[['黒崎りん','13-20'],['神崎えま','21-4'],E]]]),
+    mk('k2','北千住',2,'2026年12月4日金曜日',[['A201',[['望月あや','10-13'],['葉山なな','14-21'],['小鳥遊みゆ','22-4']]],['A402',[['綾瀬もも','10-14'],['七瀬れな','15-20'],E]],['A604',[E,E,E]],['B304',[['星野まい','13-20'],E,E]],['C302',[E,E,E]]]),
+    mk('s2','柏',2,'2026年12月4日金曜日',[['西102',[E,['霞みこ','14-4'],E]],['西301',[E,E,E]],['東802',[['雪村ゆき','13-20'],E,E]],['東805',[E,E,E]]]),
   ];
+  const T=(area,room)=>`【${area}${room}】\n明日ルーム情報\n{出勤時間}\n（ここにルームの住所・地図・鍵の案内が入ります）\n入室時間　→ {出勤時間の30分前}※{早め案内}\n※早く入室する場合は連絡ください\n退出時間　→ {勤務時間の30分後}※{延長案内}\n🔴🔴お願いと注意事項🔴🔴\n・ルーム内は⚠️完全禁煙⚠️です。`;
+  const templates={}; ['A201','A402','A604','B304','C302'].forEach(r=>templates[r]=T('北千住',r)); ['西102','西301','東802'].forEach(r=>templates[r]=T('柏',r));   // 東805 は定型文なし（注意の見本）
+  rwDemoDb = {sheets, templates, sendTo:{'花園りか':'りか（花園）'}, send:[]};
   return rwDemoDb;
 }
 function rwDemoBackend(action, p){
   const db=rwDemoData();
-  if(action==='load') return {ok:true, sheets:clone(db)};
+  if(action==='load') return {ok:true, sheets:clone(db.sheets), templates:clone(db.templates), sendTo:clone(db.sendTo), hasAppts:true};
   if(action==='save'){
-    const sh=db.find(x=>x.id===p.sheet); if(!sh) return {ok:false, error:'知らないシートです'};
+    const sh=db.sheets.find(x=>x.id===p.sheet); if(!sh) return {ok:false, error:'知らないシートです'};
     const f=rwSlot(sh, Number(p.row)); if(!f) return {ok:false, conflict:true, error:'その枠がシートに見つかりません', sheet:clone(sh)};
-    if(f.slot.name!==(p.was&&p.was.name||'') || f.slot.time!==(p.was&&p.was.time||'')) return {ok:false, conflict:true, error:'シートが先に直されていました', sheet:clone(sh)};
+    if(f.slot.name!==(p.was&&p.was.name||'') || f.slot.time!==(p.was&&p.was.time||'')) return {ok:false, conflict:true, error:'シートが先に直されていました', now:{name:f.slot.name, time:f.slot.time}, sheet:clone(sh)};
     f.slot.name=String(p.name||'').trim().slice(0,30); f.slot.time=String(p.time||'').trim().slice(0,20);
     return {ok:true, sheet:clone(sh)};
   }
+  if(action==='transfer'){
+    let moved=0;
+    ['k','s'].forEach(a=>{ const s1=db.sheets.find(x=>x.id===a+'1'), s2=db.sheets.find(x=>x.id===a+'2');
+      s1.rooms.forEach(r=>{ const r2=s2.rooms.find(x=>x.room===r.room); r.slots.forEach((x,i)=>{ const y=r2&&r2.slots[i]; x.name=y?y.name:''; x.time=y?y.time:''; if(x.name||x.time) moved++; }); });
+      s2.rooms.forEach(r=>r.slots.forEach(x=>{ x.name=''; x.time=''; })); });
+    return {ok:true, moved, sheets:clone(db.sheets)};
+  }
+  if(action==='appts') return {ok:true, date:'2026-12-03', appts:{'朝霧ひな':'明日のご予約確認です！\n\n11:20〜12:40 80分コース\nリピート/〇〇様\n\n13:00〜14:20 80分コース\n✨本指名✨〇〇様','花園りか':'明日のご予約確認です！\n\n22:00〜23:20 80分コース\n新規/〇〇様'}};
+  if(action==='writeSend'){ db.send=clone(p.rows||[]); return {ok:true, count:db.send.length}; }
   return {ok:false, error:'知らない操作です'};
 }
-// ほかのアプリから戻ったときは、ルーム表を読み直す（だれかがシートを直しているかもしれないため）
-document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && S.tab==='rw' && rwOn() && !S.modal) rwLoad(); });
 
 // ===== 備品の補充（supplies.md） =====
 // 「## チェック項目」の表に、品目ごとの目安（至急・補充必要・補充の必要無）を持つ。
@@ -6034,7 +6172,7 @@ function scrollBack(snap){
 // 画面はまるごと作り直すので、状態に写していない欄の文字・フォーカス・カーソルは、そのままだと消える（裏の読み直しや後読みで、打っている途中に起きていた）。
 // 作り直す前に「描いたときの値（defaultValue）から変わっている欄」と「フォーカスのある欄」を覚え、作り直したあと、同じ欄の描いた値が前と同じなら
 // （＝状態の側は変わっていない）打ちかけの値を戻す。状態の側が変わっていたら（保存した・読み直した）新しい値を使う。別窓の中は同じ窓のときだけ
-const FOCUS_ATTRS = ['data-rvi','data-rvhi','data-bkf','data-rdq','data-rdtag','data-rdnum','data-pwq','data-cpq','data-sqq','data-sqtq','data-svq','data-supq','data-memoq','data-navq','data-setq','data-insq','data-stf','data-stroom','data-stradd','data-siedit','data-catname','data-newsub','data-mtmsg','data-rdpdfmonth'];
+const FOCUS_ATTRS = ['data-rwi','data-rvi','data-rvhi','data-bkf','data-rdq','data-rdtag','data-rdnum','data-pwq','data-cpq','data-sqq','data-sqtq','data-svq','data-supq','data-memoq','data-navq','data-setq','data-insq','data-stf','data-stroom','data-stradd','data-siedit','data-catname','data-newsub','data-mtmsg','data-rdpdfmonth'];
 function inKey(el){
   if(!el || !el.matches || !el.matches('input,textarea')) return '';
   const pre = el.closest('.ov') ? '.ov ' : '#app ';
@@ -6285,7 +6423,7 @@ function settingsCards(){
     {sec:'link', t:'クーポン・アンケート・ご案内状況', d:'アンケートの窓口につなぐ（クーポン・アンケート・ご案内状況の3つの画面で使う）', k:'クーポン アンケート ご案内状況 当選 窓口 鍵 URL つなぐ', body:cpField(), st:st(!!cpConf().url)},
     {sec:'link', t:'BOK（ささやき）', d:'BOK の管理画面の機能（お知らせ・空室情報・姫予約ログなど）につなぐ', k:'BOK ささやき 空室 姫予約 お知らせ アンケート管理 鍵 URL つなぐ 窓口', body:rvField(), st:st(!!rvConf().url)},
     {sec:'link', t:'セラピストDB', d:'名簿・特徴・受け入れNG・成績表の取り込みにつなぐ', k:'セラピスト DB 名簿 特徴 受け入れNG 成績 鍵 URL つなぐ 窓口', body:rdField(), st:st(!!rdConf().url)},
-    {sec:'link', t:'ルーム表（ルーム割）', d:'ルーム表_最新（翌営業日・翌々営業日の北千住・柏）につなぐ', k:'ルーム割 ルーム表 ルーム シート 北千住 柏 翌営業日 鍵 URL つなぐ 窓口', body:rwField(), st:st(!!rwConf().url)},
+    {sec:'link', t:'ルーム割（松の屋）', d:'松の屋のルーム表（翌営業日・翌々営業日の北千住・柏）と送信表につなぐ', k:'ルーム割 ルーム表 松の屋 送信表 定型文 ルーム シート 北千住 柏 翌営業日 鍵 URL つなぐ 窓口', body:rwField(), st:st(!!rwConf().url)},
     {sec:'device', t:'この端末で ▶ を使う', d:'▶ でスレッドを開く作業フォルダと、Action OS の手元の場所（この端末だけ）', k:'実行 ▶ スレッド 作業フォルダ フォルダ 場所 Mac パソコン この端末 Claude', body:devRunField(), st:devWork()?'<span class="bktag green">設定済み</span>':'<span class="bktag">実行係の PC の場所</span>'},
     {sec:'device', t:'GitHub の接続', d:'この端末で使うリポジトリとトークン', k:'GitHub リポジトリ トークン 鍵 接続 この端末 ログアウト 消す', body:settingsForm(true), st:st(!!(S.be && S.be.kind==='github'))},
   ];
@@ -6587,7 +6725,7 @@ const supSearch = el => { S.supQ=el.value; const pos=el.selectionStart; render()
 // 点検の画面の検索は、選んだ状態を保つため、画面を作り直さずに行を出し入れする
 const insSearch = el => { if(S.modal) S.modal.q=el.value; const q=el.value.trim().toLowerCase(); document.querySelectorAll('.insrow').forEach(r=>{ r.style.display = !q || r.dataset.name.toLowerCase().includes(q) ? '' : 'none'; }); };
 document.addEventListener('input', e=>{
-  if(e.target.matches('[data-rwf]')) rwInput(e.target);   // ルーム割の窓：下書きと「書く内容」だけ入れ替える
+  if(e.target.matches('[data-rwi]')) rwInput(e.target);   // ルーム割の表：打ちかけと、判定（OK・注意）だけ入れ替える
   if(e.target.matches('[data-rdnum]') && !e.isComposing) rdCleanNum(e.target);  // セラピストDB の数字の欄：半角にそろえる（下の data-bkf より先に）
   if(e.target.matches('[data-rdq]') && !e.isComposing) rdQ(e.target);
   if(e.target.matches('[data-billsq]') && !e.isComposing) billsSearch(e.target);
@@ -6742,11 +6880,10 @@ document.addEventListener('submit', async e=>{
   if(a==='save-bills-room'){ const m=S.modal; if(!m) return; const v={name:f.name.value.trim(), who:[0,1,2,3].map(i=>f['w'+i].value.trim()), wcycle: f.wc ? f.wc.value : undefined, cells:[0,1,2,3].map(i=>{ const st=f['st'+i].value, dv=f['d'+i].value; return {st, d: st==='済' && dv ? dv.slice(5) : ''}; })};
     if(!v.name) return toast('ルームの名前を入れてください',true); if(v.name!==m.name && S.bills.rooms.some(r=>r.name===v.name)) return toast('同じ名前のルームがあります',true); S.modal=null; billsSaveRoom(m.name, m.ym, v); return; }
   if(a==='save-rd'){ rdSubmit(); return; }
-  if(a==='save-rw'){ rwSubmit(); return; }
   if(a==='save-rwconf'){ const sp=splitUrlKey(f.url.value.trim(), f.key.value.trim()), url=sp.url.replace(/[?#].*$/,''), key=sp.key||safeGet(LS.rwKey)||'';
-    if(url && !/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(url)) return toast('ルーム表の窓口のウェブアプリの URL（https://script.google.com/…/exec）を入れてください',true);
+    if(url && !/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(url)) return toast('ルーム割の窓口のウェブアプリの URL（https://script.google.com/…/exec）を入れてください',true);
     if(url && !key) return toast('鍵を入れてください',true);
-    safeSet(LS.rwUrl,url||null); safeSet(LS.rwKey,url?key:null); rwReset(); S.modal=null; if(url) navGo('rw'); else render(); toast(url?'ルーム表につなぎました':'ルーム表の設定を消しました'); return; }
+    safeSet(LS.rwUrl,url||null); safeSet(LS.rwKey,url?key:null); rwReset(); S.modal=null; if(url) navGo('rw'); else render(); toast(url?'ルーム割（松の屋）につなぎました':'ルーム割の設定を消しました'); return; }
   if(a==='save-rdconf'){ const sp=splitUrlKey(f.url.value.trim(), f.key.value.trim()), url=sp.url.replace(/[?#].*$/,''), key=sp.key||safeGet(LS.rdKey)||'';
     if(url && !/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(url)) return toast('セラピストDB のウェブアプリの URL（https://script.google.com/…/exec）を入れてください',true);
     if(url && !key) return toast('鍵を入れてください',true);
@@ -6817,7 +6954,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:43e896b5f58b';
+const BUILD = 'AOS_BUILD:48a1e0ab3dff';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
