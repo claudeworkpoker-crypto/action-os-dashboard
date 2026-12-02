@@ -885,6 +885,23 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 /* ===== セラピストDB の見た目（Action OS のほかの画面にそろえる） ===== */
 .rdhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
 .rdhead .vseg{height:40px;align-items:stretch}
+.rwtop{display:flex;align-items:center;gap:6px;margin:0 0 8px} .rwtop .rninfo{flex:1;font-size:12px;color:var(--faint)}
+.rwseg{margin:0 0 8px}
+.rwnote{font-size:13px;background:var(--amber-soft);color:var(--amber);border-radius:10px;padding:8px 12px;margin:0 0 10px}
+.rwnote.red{background:var(--red-soft);color:var(--red)}
+.rwt{width:100%;border-collapse:collapse;table-layout:fixed;background:var(--panel);font-size:15px;border:1px solid var(--line)}
+.rwt col.c1{width:27%} .rwt col.c2{width:36%}
+.rwt th,.rwt td{border:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rwt th{font-weight:700;background:var(--panel2)}
+.rwt tr.rwg>*{border-top:2px solid var(--sub)}
+.rwt tr:first-child>*{border-top:1px solid var(--line)}
+.rwc{cursor:pointer} @media (hover:hover){.rwc:hover{background:var(--accent-soft)}}
+.rwemp{color:var(--faint);font-size:13px}
+.rwbad{color:var(--red);font-weight:700}
+.rwnoname{color:var(--faint)}
+.rwtime{display:flex;align-items:center;gap:8px} .rwtime select{flex:1;min-width:0}
+.rwdiff{font-size:14px;background:var(--panel2);border-radius:10px;padding:8px 12px;line-height:1.8}
+.rwdl{display:inline-block;min-width:6.5em;color:var(--sub);font-size:12px}
 .rdhead .rdadd{margin-left:auto;height:40px;display:inline-flex;align-items:center;gap:6px;padding:0 14px;white-space:nowrap}
 .rdhead .rdadd svg,.rdbtns .btn svg{width:15px;height:15px}
 .pwbar .btn.tgl.rdalarm{border-color:color-mix(in srgb,var(--amber) 60%,var(--line));color:var(--amber);font-weight:600}
@@ -1355,7 +1372,7 @@ const catNames = () => S.sections.map(s=>s.name);
 const PALETTE = ['--c-p1','--c-p2','--c-p3','--c-p4','--c-p5','--c-p6','--c-p7'];
 const catColor = name => name===INBOX ? '--c-misc' : PALETTE[(catNames().filter(n=>n!==INBOX).indexOf(name)) % PALETTE.length] || '--c-misc';
 const WD = ['日','月','火','水','木','金','土'];
-const LS = {token:'aos.token', repo:'aos.repo', tab:'aos.tab', open:'aos.open', shut:'aos.shut', pwUrl:'aos.pwUrl', pwKey:'aos.pwKey', who:'aos.who', rvUrl:'aos.rvUrl', rvKey:'aos.rvKey', memoShut:'aos.memoShut', pins:'aos.pins', navPin:'aos.navPin', navLayout:'aos.navLayout', cpUrl:'aos.cpUrl', cpKey:'aos.cpKey', sqView:'aos.sqView', sqPer:'aos.sqPer', supV:'aos.supV', rdUrl:'aos.rdUrl', rdKey:'aos.rdKey', setSec:'aos.setSec', devWork:'aos.devWork', devAos:'aos.devAos', devId:'aos.devId'};
+const LS = {token:'aos.token', repo:'aos.repo', tab:'aos.tab', open:'aos.open', shut:'aos.shut', pwUrl:'aos.pwUrl', pwKey:'aos.pwKey', who:'aos.who', rvUrl:'aos.rvUrl', rvKey:'aos.rvKey', memoShut:'aos.memoShut', pins:'aos.pins', navPin:'aos.navPin', navLayout:'aos.navLayout', cpUrl:'aos.cpUrl', cpKey:'aos.cpKey', sqView:'aos.sqView', sqPer:'aos.sqPer', supV:'aos.supV', rwUrl:'aos.rwUrl', rwKey:'aos.rwKey', rwView:'aos.rwView', rdUrl:'aos.rdUrl', rdKey:'aos.rdKey', setSec:'aos.setSec', devWork:'aos.devWork', devAos:'aos.devAos', devId:'aos.devId'};
 const DEFAULT_REPO = 'claudeworkpoker-crypto/action-os';
 const BRANCH = 'main';
 
@@ -2755,7 +2772,7 @@ function pwModal(m){
 }
 // ===== 設定画面：保存している鍵を見せる・写す（パスワード表・クーポン・BOK） =====
 // 鍵は伏せて出し、「表示」で見せる。「貼る文字をコピー」は URL と鍵を # でつないだ1行で、ほかの端末の設定画面の URL の欄に貼ればそのままつながる
-const KB_CONF = {pw:()=>pwConf(), cp:()=>cpConf(), rv:()=>rvConf(), rd:()=>rdConf()};
+const KB_CONF = {pw:()=>pwConf(), cp:()=>cpConf(), rv:()=>rvConf(), rd:()=>rdConf(), rw:()=>rwConf()};
 function keyBox(k){
   const c=KB_CONF[k](); if(!c.url || !c.key) return '';
   return `<div class="keybox"><div class="kbrow"><span class="kblab">保存している鍵</span><code class="kbval" data-kb="${k}">${'•'.repeat(12)}</code></div>
@@ -5254,6 +5271,209 @@ function billsAct(a, el){
   }
 }
 
+// ===== ルーム割（ルーム表のスプレッドシート「ルーム表_最新」の、翌営業日・翌々営業日の北千住・柏の4つのシート。正本はスプレッドシート） =====
+// 読み書きは、ルーム表に向けた窓口（gas/roomsheet/Code.gs。単独の Apps Script）を通す。GitHub には一切書かない。
+// どのルームも3人分の枠（ルーム名のセルが3行つながっている）があり、その枠の名前と時間のセルだけを書き換える。行は足さない・消さない。日付の式には触らない。
+// 書く前に、窓口がその枠が読んだときのままか確かめ、違えば書かずに知らせる（だれかが先にシートを直したとき）。そのときは読み直した中身を窓に出す。
+// 開いたとき・ほかのアプリから戻ったとき・⟳ で読み直す。中身は開いている間だけ持つ。URL と鍵、どのシートを見ていたかは、この端末のブラウザに保存する。
+// 2026-12-02 社長：まずはルーム表だけ（受付の「ルーム割当」・送信表とはまだつながない）。試してから広げる
+const rwConf = () => ({url:safeGet(LS.rwUrl)||'', key:safeGet(LS.rwKey)||''});
+const rwDemo = () => !!(S.be && S.be.kind==='demo' && !rwConf().url);
+const rwOn = () => !!(S.be && (S.be.kind==='demo' || rwConf().url));
+const RW_SHEETS = [['k1','北千住',1],['k2','北千住',2],['s1','柏',1],['s2','柏',2]];
+const RW = {gen:0, sheets:null, loading:false, error:'', at:'', loadedAt:0};
+const rwView = () => { const v=safeGet(LS.rwView); return RW_SHEETS.some(s=>s[0]===v) ? v : 'k1'; };
+const rwRender = () => { if(S.tab==='rw' && !S.modal) render(); };
+function rwReset(){ RW.gen++; Object.assign(RW, {sheets:null, loading:false, error:'', at:'', loadedAt:0}); if(S.modal && S.modal.type==='rw') S.modal=null; }
+async function rwCall(action, payload={}, timeoutMs=45000){
+  let j;
+  if(rwDemo()){
+    await new Promise(r=>setTimeout(r, 350));
+    j=rwDemoBackend(action, clone(payload));
+  } else {
+    const {url,key}=rwConf();
+    if(!url||!key) throw new Error('ルーム表の接続先と鍵が設定されていません（設定画面の「ルーム表」）');
+    // 届いたかどうか分からない失敗（時間切れ・通信・返事が読めない）。書く操作では送り直さない
+    const lost = msg => { const e=new Error(msg); e.unknown=true; return e; };
+    const ac=new AbortController(), t=setTimeout(()=>ac.abort(), timeoutMs);
+    let r;
+    try{ r=await fetch(url,{method:'POST', body:JSON.stringify({key, action, ...payload}), redirect:'follow', signal:ac.signal}); }
+    catch(e){ throw lost(e.name==='AbortError' ? 'ルーム表からの返事が、時間内に来ませんでした' : 'ルーム表につながりませんでした（通信を確かめてください）'); }
+    finally{ clearTimeout(t); }
+    if(!r.ok) throw lost(`ルーム表から正しい返事が来ませんでした（${r.status}）`);
+    try{ j=await r.json(); }catch{ throw lost('ルーム表の返事を読めませんでした（設定の URL が正しいか確かめてください）'); }
+  }
+  if(!j || !j.ok){
+    const msg=(j&&j.error)||'ルーム表でエラーが出ました';
+    const e=new Error(msg==='鍵が違います' ? '鍵が違います。設定画面の「ルーム表」の鍵を確かめてください' : msg);
+    e.res=j; e.conflict=!!(j&&j.conflict); throw e;
+  }
+  return j;
+}
+async function rwLoad(){
+  if(RW.loading || !rwOn()) return; const gen=RW.gen;
+  RW.loading=true; RW.error=''; rwRender();
+  try{ const j=await rwCall('load'); if(gen!==RW.gen) return; RW.sheets=j.sheets||[]; RW.at=hmNow(); RW.loadedAt=Date.now(); }
+  catch(e){ if(gen===RW.gen) RW.error=e.message; }
+  finally{ if(gen===RW.gen){ RW.loading=false; rwRender(); } }
+}
+function rwPut(sh){ if(!sh || !RW.sheets) return; const i=RW.sheets.findIndex(x=>x.id===sh.id); if(i>=0) RW.sheets[i]=sh; else RW.sheets.push(sh); }
+const rwSheet = id => (RW.sheets||[]).find(x=>x.id===id) || null;
+function rwSlot(sh, row){ for(const r of (sh?sh.rooms:[])) for(let k=0;k<r.slots.length;k++) if(r.slots[k].row===row) return {room:r, slot:r.slots[k], k}; return null; }
+// 時間の書き方はシートのまま：「10-22」「21-4」（翌朝4時）「11.5-20」（11時半から）「18-24.5」。終わりが始まり以下なら翌日
+function rwParse(t){
+  const m=/^(\d{1,2}(?:\.5)?)-(\d{1,2}(?:\.5)?)$/.exec(String(t||'').normalize('NFKC').replace(/\s/g,'').replace(/[〜~]/g,'-'));
+  if(!m) return null; const s=+m[1]; let e=+m[2]; if(e<=s) e+=24; if(s>=30 || e>s+24) return null; return [s,e];
+}
+const rwHm = h => `${h>=24?'翌':''}${Math.floor(h%24)}:${h%1?'30':'00'}`;
+const rwFmt = (s,e) => `${s}-${e>24.5?e-24:e}`;   // シートの書き方にそろえる（24.5 はそのまま、25 より後は 1・1.5…）
+// 「2026年12月3日木曜日」→「12/3(木)」
+function rwDate(v){ const m=/(\d{4})年(\d{1,2})月(\d{1,2})日/.exec(v||''); if(!m) return ''; const d=new Date(+m[1], +m[2]-1, +m[3]); return `${+m[2]}/${+m[3]}(${'日月火水木金土'[d.getDay()]})`; }
+function rwNames(){ const set=new Set(); (RW.sheets||[]).forEach(sh=>sh.rooms.forEach(r=>r.slots.forEach(x=>{ if(x.name) set.add(x.name); }))); return [...set].sort((a,b)=>a.localeCompare(b,'ja')); }
+
+function viewRw(){
+  const v=rwView(), area=v[0], day=+v[1];
+  const top=`<div class="rwtop"><span class="rninfo">${RW.loading?'ルーム表を読んでいます…':RW.at?`${RW.at} に読んだ中身`:''}</span><button type="button" class="rnre ${RW.loading?'spin':''}" data-act="rw-reload" ${RW.loading?'disabled':''} title="ルーム表を読み直す" aria-label="ルーム表を読み直す">${icon('refresh')}</button></div>`;
+  const d1=rwDate((rwSheet(area+'1')||{}).date), d2=rwDate((rwSheet(area+'2')||{}).date);
+  const seg=(items)=>`<div class="vseg supvseg rwseg" role="tablist">${items.map(([k,l,on])=>`<button type="button" role="tab" class="${on?'on':''}" data-act="rw-v" data-v="${k}" aria-selected="${on}">${l}</button>`).join('')}</div>`;
+  const segs=seg([[`k${day}`,'北千住',area==='k'],[`s${day}`,'柏',area==='s']])+seg([[`${area}1`,`翌営業日${d1?' '+d1:''}`,day===1],[`${area}2`,`翌々営業日${d2?' '+d2:''}`,day===2]]);
+  if(!RW.sheets){
+    const body = RW.error ? `<div class="bkcard"><b>ルーム表を読めませんでした</b><div class="hint" style="margin-top:6px">${esc(RW.error)}</div><div style="margin-top:10px"><button type="button" class="btn sm pri" data-act="rw-reload">もう一度読む</button></div></div>` : '<div class="empty" style="padding:24px 4px">ルーム表を読んでいます…</div>';
+    return top+segs+body;
+  }
+  const sh=rwSheet(v);
+  const err = RW.error ? `<div class="bkbad">${esc(RW.error)}（前に読んだ中身を出しています）</div>` : '';
+  if(!sh || sh.missing) return top+segs+err+`<div class="plain"><div class="empty">シート「${esc(sh?sh.name:v)}」がルーム表に見つかりません。シートの名前が変わっていないか確かめてください。</div></div>`;
+  const same = d1 && d1===d2 ? `<div class="rwnote">翌営業日と翌々営業日のシートの日付が同じ（${d1}）です。翌々営業日のシートの日付の式を確かめてください（=TODAY()+2 で翌々日になります）。</div>` : '';
+  const bad = sh.rooms.reduce((a,r)=>a+r.slots.filter(x=>x.time && !rwParse(x.time)).length,0);
+  const rows = sh.rooms.map(r=>r.slots.map((x,k)=>`<tr${k===0?' class="rwg"':''}>${k===0?`<th rowspan="${r.slots.length}" scope="rowgroup">${esc(r.room)}</th>`:''}${x.name||x.time
+      ? `<td class="rwc" data-act="rw-slot" data-row="${x.row}">${esc(x.name)||'<span class="rwnoname">名前なし</span>'}</td><td class="rwc ${x.time&&!rwParse(x.time)?'rwbad':''}" data-act="rw-slot" data-row="${x.row}">${esc(x.time)}</td>`
+      : `<td class="rwc rwemp" colspan="2" data-act="rw-slot" data-row="${x.row}">＋ 空き</td>`}</tr>`).join('')).join('');
+  return top+segs+err+same+
+    (bad?`<div class="rwnote red">時間が読めない枠が ${bad}件 あります（赤い字）。押して時間を選び直してください。</div>`:'')+
+    (sh.rooms.length?`<table class="rwt"><colgroup><col class="c1"><col class="c2"><col></colgroup><tbody>${rows}</tbody></table>`:'<div class="plain"><div class="empty">このシートにルームの枠が見つかりません（A列のルーム名のセルが、縦につながっていない）</div></div>')+
+    `<div class="hint" style="margin-top:10px">人や「＋ 空き」を押すと、名前と時間を直してスプレッドシートに書けます。書くのは、その枠の名前と時間のセルだけです（罫線・色・日付には触りません）。</div>`;
+}
+
+// 枠を直す窓。下書き（draft）を持ち、書いている間や「先に直されていました」のあとも、入れた内容を残す
+function rwOpen(row){
+  const v=rwView(), sh=rwSheet(v), f=rwSlot(sh, row); if(!f) return;
+  const p=rwParse(f.slot.time);
+  S.modal={type:'rw', sheet:v, row, room:f.room.room, k:f.k, was:{name:f.slot.name, time:f.slot.time}, draft:{name:f.slot.name, s:p?String(p[0]):'', e:p?String(p[1]):''}, saving:false, error:''};
+  render();
+}
+function rwHourOpts(from, to, sel){ let h='<option value="">選ぶ</option>'; for(let x=from;x<=to;x+=0.5) h+=`<option value="${x}" ${String(x)===String(sel)?'selected':''}>${rwHm(x)}</option>`; return h; }
+function rwDiffText(m){
+  const d=m.draft, s=d.s===''?null:+d.s, e=d.e===''?null:+d.e, t = s!=null && e!=null && e>s ? rwFmt(s,e) : '';
+  const before = m.was.name||m.was.time ? `${esc(m.was.name)||'（名前なし）'} ${esc(m.was.time)}` : '（空き）';
+  const after = d.name.trim()||t ? `${esc(d.name.trim())||'（名前なし）'} ${t||'（時間を選ぶ）'}` : '（空き）';
+  return `<div><span class="rwdl">いまのシート</span>${before}</div><div><span class="rwdl">書く内容</span><b>${after}</b></div>`;
+}
+BK_MODAL.rw = m => {
+  const sh=rwSheet(m.sheet), d=m.draft, isEmpty=!m.was.name && !m.was.time;
+  const names=rwNames();
+  return `<div class="ov" data-act="close-ov"><form class="modal" data-act="save-rw" autocomplete="off">
+    <h2>${esc(m.room)}　${m.k+1}人目の枠</h2>
+    <div class="hint" style="margin:-6px 0 12px">${esc(sh?sh.name:'')}${sh&&rwDate(sh.date)?`（${rwDate(sh.date)}）`:''}</div>
+    <div class="field"><label>名前</label><input class="inp" name="name" list="rwnames" value="${esc(d.name)}" placeholder="セラピストの名前" autocomplete="off" data-rwf="name" ${m.saving?'disabled':''}>
+      <datalist id="rwnames">${names.map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
+    <div class="field"><label>時間</label><div class="rwtime"><select class="inp" name="s" data-rwf="s" ${m.saving?'disabled':''}>${rwHourOpts(6,28,d.s)}</select><span>〜</span><select class="inp" name="e" data-rwf="e" ${m.saving?'disabled':''}>${rwHourOpts(6.5,34,d.e)}</select></div>
+      ${m.was.time && !rwParse(m.was.time) ? `<div class="hint" style="color:var(--red);margin-top:4px">いまの時間「${esc(m.was.time)}」は読めませんでした。選び直してください。</div>` : ''}</div>
+    <div class="rwdiff" data-rwdiff>${rwDiffText(m)}</div>
+    ${m.error?`<div class="bkbad" style="margin-top:10px">${esc(m.error)}</div>`:''}
+    <div class="actions">${isEmpty?'':`<button type="button" class="btn danger left" data-act="rw-clear" ${m.saving?'disabled':''}>この人を外す</button>`}<button type="button" class="btn" data-act="close" ${m.saving?'disabled':''}>やめる</button><button class="btn pri" ${m.saving?'disabled':''}>${m.saving?'書いています…':'シートに書く'}</button></div>
+  </form></div>`;
+};
+// 打っている間は窓を作り直さず、下書きと「書く内容」だけを入れ替える
+function rwInput(el){ const m=S.modal; if(!m || m.type!=='rw' || m.saving) return; m.draft[el.dataset.rwf]=el.value; const box=document.querySelector('[data-rwdiff]'); if(box) box.innerHTML=rwDiffText(m); }
+function rwSubmit(){
+  const m=S.modal; if(!m || m.type!=='rw' || m.saving) return;
+  const d=m.draft, name=d.name.trim();
+  const fail = msg => { m.error=msg; render(); };
+  if(!name) return fail('名前を入れてください（枠を空けるときは「この人を外す」）');
+  if(d.s==='' || d.e==='') return fail('時間（始まりと終わり）を選んでください');
+  const s=+d.s, e=+d.e;
+  if(e<=s) return fail('終わりは、始まりより後にしてください');
+  if(e-s>24) return fail('24時間より長い時間は入れられません');
+  rwWrite(m, name, rwFmt(s,e));
+}
+async function rwWrite(m, name, time){
+  if(name===m.was.name && time===m.was.time){ S.modal=null; render(); toast('変更はありません'); return; }
+  m.saving=true; m.error=''; render();
+  const gen=RW.gen;
+  try{
+    const j=await rwCall('save', {sheet:m.sheet, row:m.row, room:m.room, was:m.was, name, time});
+    if(gen!==RW.gen) return;
+    rwPut(j.sheet); RW.at=hmNow(); RW.loadedAt=Date.now(); RW.error='';
+    if(S.modal===m) S.modal=null;
+    render(); toast(j.nochange ? '変更はありません' : name ? `${m.room} に「${name} ${time}」を書きました` : `${m.room} の${m.k+1}人目の枠を空けました`);
+  }catch(e){
+    if(gen!==RW.gen) return;
+    m.saving=false;
+    if(e.conflict){
+      if(e.res && e.res.sheet) rwPut(e.res.sheet);
+      const f=rwSlot(rwSheet(m.sheet), m.row);
+      if(f && f.room.room===m.room){ m.was={name:f.slot.name, time:f.slot.time}; m.error=`${e.message}。「いまのシート」を読み直したので、書く内容を確かめてから、もう一度「シートに書く」を押してください。`; }
+      else { m.error=`${e.message}。この窓を閉じて、表から選び直してください。`; }
+    } else if(e.unknown){
+      m.error=`${e.message}。書けたかどうか分からないので、表を読み直します。閉じて、表で確かめてください。`;
+      rwLoad();
+    } else m.error=e.message;
+    if(S.modal===m) render(); else rwRender();
+  }
+}
+function rwAct(a, el){
+  switch(a){
+    case 'rw-v': safeSet(LS.rwView, el.dataset.v); render(); break;
+    case 'rw-reload': rwLoad(); break;
+    case 'rw-slot': rwOpen(+el.dataset.row); break;
+    case 'rw-clear': { const m=S.modal; if(!m || m.type!=='rw' || m.saving) break;
+      if(!confirm(`${m.room} の${m.k+1}人目の枠（${m.was.name||'名前なし'} ${m.was.time}）を空けますか？\nシートの名前と時間のセルを空にします。`)) break;
+      rwWrite(m, '', ''); break; }
+    case 'rw-forget': if(confirm('この端末から、ルーム表の接続先と鍵を消しますか？')){ safeSet(LS.rwUrl,null); safeSet(LS.rwKey,null); rwReset(); S.modal=null; render(); toast('ルーム表の接続先と鍵を消しました'); } break;
+  }
+}
+function rwField(){
+  const c=rwConf();
+  return `<form class="field" data-act="save-rwconf" autocomplete="off"><label>ルーム表（ルーム割）につなぐ</label>
+    <div class="subl">
+      <input class="inp" name="url" value="${esc(c.url)}" placeholder="ルーム表の窓口のウェブアプリの URL（…/exec）。「貼る文字」ならそのまま" autocapitalize="off" spellcheck="false">
+      <input class="inp" name="key" type="password" placeholder="${c.key?'鍵は保存済み（変える時だけ入力）':'鍵（窓口で rwSetup を実行したときのログに出たもの）'}" autocomplete="off">
+      <div class="row" style="display:flex;gap:6px;justify-content:flex-end">${c.url?'<button type="button" class="btn sm danger" data-act="rw-forget">この端末から消す</button>':''}<button class="btn sm pri">保存</button></div>
+      ${keyBox('rw')}
+    </div><div class="hint" style="margin-top:6px">URL と鍵を入れた端末のメニューの「運用」に「ルーム割」が出て、ルーム表_最新（翌営業日・翌々営業日の北千住・柏）を見たり直したりできます。設置のしかたは SETUP.md の「ルーム表をつなぐ」。URL と鍵は、この端末のブラウザにだけ保存されます。</div></form><hr style="border:0;border-top:1px solid var(--line);margin:18px 0">`;
+}
+
+// ----- デモ（?demo で、接続先が未設定のとき）の見本。名前はすべて見本 -----
+let rwDemoDb = null;
+function rwDemoData(){
+  if(rwDemoDb) return rwDemoDb;
+  const E=['',''];
+  const mk=(id, area, day, date, rooms, first)=>({id, area, day, name:`【${day===1?'翌':'翌々'}営業日】${area}`, missing:false, date,
+    rooms: rooms.map(([room, slots], i)=>({room, row:first+i*3, slots:slots.map((x,k)=>({row:first+i*3+k, name:x[0], time:x[1]}))}))});
+  rwDemoDb = [
+    mk('k1','北千住',1,'2026年12月3日木曜日',[['A201',[['あおい','10-221'],['かえで','22-5'],E]],['A402',[['さくら','11-20'],['しずく','21-4'],E]],['A604',[['つばき','12-20'],['なぎさ','21-4'],E]],['B304',[['ひなた','10-20'],['みお','21-5'],E]],['C302',[['ゆずは','14-20'],['りん','21-3'],E]],['C504',[['あかり','10-17'],['いろは','18-24.5'],E]],['D105',[['うた','12-20'],['えま','21-1.5'],E]],['E301',[E,['かのん','16-21'],['きらり','22-5']]],['E403',[['くるみ','12-22'],['こはる','23-5'],E]],['F402',[['さき','11.5-20'],['すず','21-5'],E]],['F403',[['せな','12-19'],['そら','20-5'],E]],['G1002',[['ちさと','12-19'],['つむぎ','20.5-5'],E]]],3),
+    mk('k2','北千住',2,'2026年12月3日木曜日',[['A201',[['てまり','10-13'],['ゆずは','14-21'],['ななみ','22-4']]],['A402',[['にこ','10-14'],['ねね','15-20'],['のあ','21-4']]],['A604',[['はるか','13-20'],['しずく','21-4'],E]],['B304',[['ひより','13-20'],['ふうか','21-4.5'],E]],['C302',[['ほのか','13-20'],['まい','21-4'],E]],['C504',[['うた','12-20'],['みゆ','21-4'],E]],['D105',[['あかり','10-19'],['むぎ','20-2'],E]],['E301',[['めい','13-20.5'],['きらり','21.5-5'],E]],['E403',[['つばき','12-20'],['もも','21-5'],E]],['F402',[['やよい','13-18'],['のあ','19-22'],['みお','23-5']]],['F403',[['ゆい','12-20'],['よつば','21-5'],E]],['G1002',[['つむぎ','12.5-20'],['なぎさ','21-4'],E]]],3),
+    mk('s1','柏',1,'2026年12月3日木曜日',[['西102',[E,['らん','14-4'],E]],['西301',[E,['りお','14-2'],E]],['東802',[['るな','13-20'],['れい','21-3'],E]],['東805',[['ひより','13-20'],['ろこ','21-4'],E]]],3),
+    mk('s2','柏',2,'2026年12月3日木曜日',[['西102',[E,['らん','14-4'],E]],['西301',[E,['りお','14-2'],E]],['東802',[['るな','13-20'],['れい','21-2'],E]],['東805',[['わか','12-20'],['すず','21-5'],E]]],3),
+  ];
+  return rwDemoDb;
+}
+function rwDemoBackend(action, p){
+  const db=rwDemoData();
+  if(action==='load') return {ok:true, sheets:clone(db)};
+  if(action==='save'){
+    const sh=db.find(x=>x.id===p.sheet); if(!sh) return {ok:false, error:'知らないシートです'};
+    const f=rwSlot(sh, Number(p.row)); if(!f) return {ok:false, conflict:true, error:'その枠がシートに見つかりません', sheet:clone(sh)};
+    if(f.slot.name!==(p.was&&p.was.name||'') || f.slot.time!==(p.was&&p.was.time||'')) return {ok:false, conflict:true, error:'シートが先に直されていました', sheet:clone(sh)};
+    f.slot.name=String(p.name||'').trim().slice(0,30); f.slot.time=String(p.time||'').trim().slice(0,20);
+    return {ok:true, sheet:clone(sh)};
+  }
+  return {ok:false, error:'知らない操作です'};
+}
+// ほかのアプリから戻ったときは、ルーム表を読み直す（だれかがシートを直しているかもしれないため）
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && S.tab==='rw' && rwOn() && !S.modal) rwLoad(); });
+
 // ===== 備品の補充（supplies.md） =====
 // 「## チェック項目」の表に、品目ごとの目安（至急・補充必要・補充の必要無）を持つ。
 // 「## ルーム名」ごとに、点検した日（点検: YYYY-MM-DD）と、補充が要るものをチェック付きの箇条書きで持つ（例：- [ ] お茶【至急】）。
@@ -5681,13 +5901,13 @@ function supItemsModal(m){
 // 画面はまとまりごとに並べる。上の帯には ★ を付けた画面（端末ごとに覚える）と、いま開いている画面だけを出す
 const NAV_DEF = {
   board:{l:'カテゴリ別', ic:'list'}, timeline:{l:'期限順', ic:'cal'}, someday:{l:'いつかやる', ic:'flag'}, runs:{l:'実行', ic:'play'}, done:{l:'完了', ic:'check'},
-  notes:{l:'引き継ぎ', ic:'msg'}, memo:{l:'ノート', ic:'book'}, guide:{l:'ご案内状況', ic:'clock'}, rooms:{l:'清掃', ic:'home'}, supplies:{l:'補充', ic:'box'}, bills:{l:'公共料金', ic:'card'},
+  notes:{l:'引き継ぎ', ic:'msg'}, memo:{l:'ノート', ic:'book'}, guide:{l:'ご案内状況', ic:'clock'}, rooms:{l:'清掃', ic:'home'}, rw:{l:'ルーム割', ic:'cal'}, supplies:{l:'補充', ic:'box'}, bills:{l:'公共料金', ic:'card'},
   bok:{l:'BOK', ic:'bell'}, db:{l:'セラピストDB', ic:'users'}, coupon:{l:'クーポン', ic:'gift'}, survey:{l:'アンケート', ic:'clip'}, pw:{l:'パスワード', ic:'key'},
 };
-const NAV_GROUPS = [['タスク',['board','timeline','someday','runs','done']], ['運用',['notes','memo','rooms','supplies','bills']], ['システム',['bok','db','guide','coupon','survey','pw']]];
+const NAV_GROUPS = [['タスク',['board','timeline','someday','runs','done']], ['運用',['notes','memo','rooms','rw','supplies','bills']], ['システム',['bok','db','guide','coupon','survey','pw']]];
 const PIN_DEFAULT = ['board','notes','supplies','rooms'];  // ★の数に上限は無い（2026-11-27 社長）
 const navWide = () => matchMedia('(min-width:1100px)').matches;
-function navAvail(k){ return k==='notes'?!!S.notes : k==='memo'?!!S.memo : k==='rooms'?!!S.rooms : k==='supplies'?!!S.supplies : k==='bills'?!!S.bills : k==='pw'?pwOn() : k==='db'?rdOn() : k==='coupon'||k==='survey'||k==='guide'?cpOn() : !!NAV_DEF[k]; }
+function navAvail(k){ return k==='notes'?!!S.notes : k==='memo'?!!S.memo : k==='rooms'?!!S.rooms : k==='supplies'?!!S.supplies : k==='bills'?!!S.bills : k==='pw'?pwOn() : k==='db'?rdOn() : k==='rw'?rwOn() : k==='coupon'||k==='survey'||k==='guide'?cpOn() : !!NAV_DEF[k]; }
 function navPins(){ let a=null; try{ a=JSON.parse(safeGet(LS.pins)||'null'); }catch{} return (Array.isArray(a)?a:PIN_DEFAULT).filter(k=>NAV_DEF[k]); }
 function setNavPin(k, on){ let a=navPins().filter(x=>x!==k); if(on) a.push(k); safeSet(LS.pins, JSON.stringify(a)); render(); }
 // 画面ごとの件数と、赤くする（すぐ見てほしい）かどうか
@@ -5878,6 +6098,7 @@ function render(){
   if(S.tab==='rv'){ S.tab='bok'; S.bok='rv'; }  // 前の「空室情報」タブを覚えていた端末は、BOK の中の空室情報へ
   if(!NAV_DEF[S.tab]) S.tab='board';
   if(S.tab==='supplies' && SUP_SEEN.tab!=='supplies'){ S.supF='all'; S.supV=safeGet(LS.supV); }   // 補充の画面を開いたときは、絞り込みを必ず「すべて」、切り替えはその端末で最後に選んだものに（2026-12-01・12-02 社長）
+  if(S.tab==='rw' && SUP_SEEN.tab!=='rw' && rwOn()) setTimeout(()=>rwLoad(),0);   // ルーム割：開くたびにルーム表を読み直す
   SUP_SEEN.tab=S.tab;
   // 引き継ぎ・ノートなどはファイルを読み終えるまで有るか分からないので、読み込み前は開いていた画面のまま待つ（住所 #notes で開いたときも）
   const waiting = !navAvail(S.tab) && !S.loadDone;
@@ -5911,9 +6132,9 @@ function render(){
     ${billsWarnHtml()}
     ${S.tab==='board'||S.tab==='timeline'?whoBar():''}
     ${S.tab==='board' && !waiting && S.sections.length>1 ? catNav() : ''}
-    ${S.loadErr && !S.loadedAt && !S.loading ? `<div class="bkcard" style="margin-top:8px"><b>読み込めませんでした</b><div class="hint" style="margin-top:6px">${esc(S.loadErr)}</div><div style="margin-top:10px"><button type="button" class="btn sm pri" data-act="reload">もう一度読み込む</button></div></div>` : waiting?'<div class="empty" style="padding:24px 4px">読み込んでいます…</div>':S.tab==='board'?viewBoard():S.tab==='notes'?viewNotes():S.tab==='memo'?viewNotes('memo'):S.tab==='rooms'?viewRooms():S.tab==='supplies'?viewSupplies():S.tab==='bills'?viewBills():S.tab==='pw'?viewPw():S.tab==='coupon'?viewCoupon():S.tab==='survey'?viewSurvey():S.tab==='guide'?viewGuide():S.tab==='db'?viewDb():S.tab==='bok'?viewBok():S.tab==='timeline'?viewTimeline():S.tab==='someday'?viewSomeday():S.tab==='runs'?viewRuns():viewDone()}
+    ${S.loadErr && !S.loadedAt && !S.loading ? `<div class="bkcard" style="margin-top:8px"><b>読み込めませんでした</b><div class="hint" style="margin-top:6px">${esc(S.loadErr)}</div><div style="margin-top:10px"><button type="button" class="btn sm pri" data-act="reload">もう一度読み込む</button></div></div>` : waiting?'<div class="empty" style="padding:24px 4px">読み込んでいます…</div>':S.tab==='board'?viewBoard():S.tab==='notes'?viewNotes():S.tab==='memo'?viewNotes('memo'):S.tab==='rooms'?viewRooms():S.tab==='supplies'?viewSupplies():S.tab==='bills'?viewBills():S.tab==='pw'?viewPw():S.tab==='coupon'?viewCoupon():S.tab==='survey'?viewSurvey():S.tab==='guide'?viewGuide():S.tab==='db'?viewDb():S.tab==='rw'?viewRw():S.tab==='bok'?viewBok():S.tab==='timeline'?viewTimeline():S.tab==='someday'?viewSomeday():S.tab==='runs'?viewRuns():viewDone()}
   </main>
-  ${S.tab==='notes'||S.tab==='memo'||S.tab==='rooms'||S.tab==='supplies'||S.tab==='bills'||S.tab==='pw'||S.tab==='coupon'||S.tab==='survey'||S.tab==='guide'||S.tab==='bok'||S.tab==='db'?'':`<button class="fab" data-act="add" title="タスクを追加">${icon('plus')}</button>`}
+  ${S.tab==='notes'||S.tab==='memo'||S.tab==='rooms'||S.tab==='supplies'||S.tab==='bills'||S.tab==='pw'||S.tab==='coupon'||S.tab==='survey'||S.tab==='guide'||S.tab==='bok'||S.tab==='db'||S.tab==='rw'?'':`<button class="fab" data-act="add" title="タスクを追加">${icon('plus')}</button>`}
   ${S.modal?viewModal():''}`;
   if(keep){ const fm=app.querySelector(`form[data-act="${keep.act}"]${keep.cat?`[data-cat="${CSS.escape(keep.cat)}"]`:''}${keep.doc?`[data-doc="${keep.doc}"]`:''}`); const f=fm && (fm.q || fm.querySelector('input'));
     if(f){ f.value=keep.v; if(fm.body && keep.body!=null) fm.body.value=keep.body; const t=(keep.name==='body' && fm.body) ? fm.body : f; t.focus(); try{ t.setSelectionRange(keep.pos[0], keep.pos[1]); }catch{} } }
@@ -6064,6 +6285,7 @@ function settingsCards(){
     {sec:'link', t:'クーポン・アンケート・ご案内状況', d:'アンケートの窓口につなぐ（クーポン・アンケート・ご案内状況の3つの画面で使う）', k:'クーポン アンケート ご案内状況 当選 窓口 鍵 URL つなぐ', body:cpField(), st:st(!!cpConf().url)},
     {sec:'link', t:'BOK（ささやき）', d:'BOK の管理画面の機能（お知らせ・空室情報・姫予約ログなど）につなぐ', k:'BOK ささやき 空室 姫予約 お知らせ アンケート管理 鍵 URL つなぐ 窓口', body:rvField(), st:st(!!rvConf().url)},
     {sec:'link', t:'セラピストDB', d:'名簿・特徴・受け入れNG・成績表の取り込みにつなぐ', k:'セラピスト DB 名簿 特徴 受け入れNG 成績 鍵 URL つなぐ 窓口', body:rdField(), st:st(!!rdConf().url)},
+    {sec:'link', t:'ルーム表（ルーム割）', d:'ルーム表_最新（翌営業日・翌々営業日の北千住・柏）につなぐ', k:'ルーム割 ルーム表 ルーム シート 北千住 柏 翌営業日 鍵 URL つなぐ 窓口', body:rwField(), st:st(!!rwConf().url)},
     {sec:'device', t:'この端末で ▶ を使う', d:'▶ でスレッドを開く作業フォルダと、Action OS の手元の場所（この端末だけ）', k:'実行 ▶ スレッド 作業フォルダ フォルダ 場所 Mac パソコン この端末 Claude', body:devRunField(), st:devWork()?'<span class="bktag green">設定済み</span>':'<span class="bktag">実行係の PC の場所</span>'},
     {sec:'device', t:'GitHub の接続', d:'この端末で使うリポジトリとトークン', k:'GitHub リポジトリ トークン 鍵 接続 この端末 ログアウト 消す', body:settingsForm(true), st:st(!!(S.be && S.be.kind==='github'))},
   ];
@@ -6178,6 +6400,7 @@ document.addEventListener('click', async e=>{
   if(TAP_GUARD.has(a)){ const now=Date.now(); if(now-(tapAt[a]||0)<450) return; tapAt[a]=now; }
   if(a.startsWith('rd-')){ rdAct(a, el); return; }
   if(a.startsWith('bills-')){ billsAct(a, el); return; }
+  if(a.startsWith('rw-')){ rwAct(a, el); return; }
   const ref = el.dataset.ref ? JSON.parse(el.dataset.ref) : null;
   switch(a){
     case 'tab': navGo(el.dataset.k); break;
@@ -6259,7 +6482,7 @@ document.addEventListener('click', async e=>{
     case 'member-del': { const n=el.dataset.name; const cnt=allTasks().filter(r=>hasWho(r.t,n)).length;
       if(confirm(cnt?`「${n}」を担当者の一覧から外しますか？（担当になっているタスク ${cnt}件の印はそのまま残ります）`:`「${n}」を担当者の一覧から外しますか？`)) removeMember(n); break; }
     case 'filter': S.filter = S.filter===el.dataset.k?null:el.dataset.k; if(S.tab!=='board'&&S.tab!=='timeline') S.tab='timeline'; render(); break;
-    case 'reload': if(qRunning||Q.length){ toast('保存中です。少し待ってから更新してください'); break; } checkUpdate(true); loadAll(); if(S.tab==='guide') gdLoad(); if(S.tab==='db') rdFresh(true); break;
+    case 'reload': if(qRunning||Q.length){ toast('保存中です。少し待ってから更新してください'); break; } checkUpdate(true); loadAll(); if(S.tab==='guide') gdLoad(); if(S.tab==='db') rdFresh(true); if(S.tab==='rw') rwLoad(); break;
     case 'settings': S.modal={type:'settings', ...(el.dataset.sec?{sec:el.dataset.sec}:{})}; render(); break;
     case 'devrun-forget': safeSet(LS.devWork,null); safeSet(LS.devAos,null); render(); toast('この端末の場所を消しました（実行係の PC の場所を使います）'); break;
     case 'logout': safeSet(LS.token,null); S.be=null; S.modal=null; render(); break;
@@ -6364,6 +6587,7 @@ const supSearch = el => { S.supQ=el.value; const pos=el.selectionStart; render()
 // 点検の画面の検索は、選んだ状態を保つため、画面を作り直さずに行を出し入れする
 const insSearch = el => { if(S.modal) S.modal.q=el.value; const q=el.value.trim().toLowerCase(); document.querySelectorAll('.insrow').forEach(r=>{ r.style.display = !q || r.dataset.name.toLowerCase().includes(q) ? '' : 'none'; }); };
 document.addEventListener('input', e=>{
+  if(e.target.matches('[data-rwf]')) rwInput(e.target);   // ルーム割の窓：下書きと「書く内容」だけ入れ替える
   if(e.target.matches('[data-rdnum]') && !e.isComposing) rdCleanNum(e.target);  // セラピストDB の数字の欄：半角にそろえる（下の data-bkf より先に）
   if(e.target.matches('[data-rdq]') && !e.isComposing) rdQ(e.target);
   if(e.target.matches('[data-billsq]') && !e.isComposing) billsSearch(e.target);
@@ -6518,6 +6742,11 @@ document.addEventListener('submit', async e=>{
   if(a==='save-bills-room'){ const m=S.modal; if(!m) return; const v={name:f.name.value.trim(), who:[0,1,2,3].map(i=>f['w'+i].value.trim()), wcycle: f.wc ? f.wc.value : undefined, cells:[0,1,2,3].map(i=>{ const st=f['st'+i].value, dv=f['d'+i].value; return {st, d: st==='済' && dv ? dv.slice(5) : ''}; })};
     if(!v.name) return toast('ルームの名前を入れてください',true); if(v.name!==m.name && S.bills.rooms.some(r=>r.name===v.name)) return toast('同じ名前のルームがあります',true); S.modal=null; billsSaveRoom(m.name, m.ym, v); return; }
   if(a==='save-rd'){ rdSubmit(); return; }
+  if(a==='save-rw'){ rwSubmit(); return; }
+  if(a==='save-rwconf'){ const sp=splitUrlKey(f.url.value.trim(), f.key.value.trim()), url=sp.url.replace(/[?#].*$/,''), key=sp.key||safeGet(LS.rwKey)||'';
+    if(url && !/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(url)) return toast('ルーム表の窓口のウェブアプリの URL（https://script.google.com/…/exec）を入れてください',true);
+    if(url && !key) return toast('鍵を入れてください',true);
+    safeSet(LS.rwUrl,url||null); safeSet(LS.rwKey,url?key:null); rwReset(); S.modal=null; if(url) navGo('rw'); else render(); toast(url?'ルーム表につなぎました':'ルーム表の設定を消しました'); return; }
   if(a==='save-rdconf'){ const sp=splitUrlKey(f.url.value.trim(), f.key.value.trim()), url=sp.url.replace(/[?#].*$/,''), key=sp.key||safeGet(LS.rdKey)||'';
     if(url && !/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(url)) return toast('セラピストDB のウェブアプリの URL（https://script.google.com/…/exec）を入れてください',true);
     if(url && !key) return toast('鍵を入れてください',true);
@@ -6588,7 +6817,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:1d7145adb7ba';
+const BUILD = 'AOS_BUILD:43e896b5f58b';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
