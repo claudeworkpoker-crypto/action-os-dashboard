@@ -5348,10 +5348,14 @@ function rwPut(sh){ if(!sh || !RW.sheets) return; const i=RW.sheets.findIndex(x=
 const rwSheet = id => (RW.sheets||[]).find(x=>x.id===id) || null;
 function rwSlot(sh, row){ for(const r of (sh?sh.rooms:[])) for(let k=0;k<r.slots.length;k++) if(r.slots[k].row===row) return {room:r, slot:r.slots[k], k}; return null; }
 const rwNorm = s => String(s||'').normalize('NFKC').replace(/\s/g,'');
-// 時間の書き方はシートのまま：「10-22」「21-4」（翌朝4時）「11.5-20」（11時半から）「18-24.5」。終わりが始まり以下なら翌日。分で返す
+// 時間の書き方はシートのまま：「10-22」「21-4」（翌朝4時）「11.5-20」（11時半から）「18-24.5」「1-5」（夜中1時から5時）。分で返す
+// 受付システムと同じく、営業日は朝10時から。10時より前の時刻は次の日の夜中として数える（1時＝25:00。2026-12-02 統括の試しで「1-5」が 01:00 になっていたのを直した）
 function rwParse(t){
   const m=/^(\d{1,2}(?:\.5)?)-(\d{1,2}(?:\.5)?)$/.exec(rwNorm(t).replace(/[〜~ー－]/g,'-'));
-  if(!m) return null; const s=+m[1]; let e=+m[2]; if(e<=s) e+=24; if(s>=30 || e>s+24) return null; return [s*60, e*60];
+  if(!m) return null; let s=+m[1], e=+m[2];
+  if(s>=30 || e>30) return null;
+  if(s<10) s+=24; if(e<10) e+=24; if(e<=s) e+=24;
+  if(e>s+24) return null; return [s*60, e*60];
 }
 const rwCleanTime = t => { const v=rwNorm(t).replace(/[〜~ー－]/g,'-'); return rwParse(v) ? v : String(t||'').trim(); };
 const rwHH = m => m<0 ? '' : String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');   // 受付と同じく、24時を超えたら 28:00 のように書く
@@ -6955,7 +6959,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:2448345b5514';
+const BUILD = 'AOS_BUILD:6b07c2b4fe0e';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
