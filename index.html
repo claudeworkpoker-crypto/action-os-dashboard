@@ -606,33 +606,29 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .shpsel.inp{width:auto;min-width:108px;flex:none;padding:7px 8px;font-size:15px}
 .shpsel.none{color:var(--red);border-color:color-mix(in srgb, var(--red) 45%, var(--line))}
 .shphint{font-size:12px;color:var(--faint);margin:10px 2px 0;line-height:1.6}
-/* できあがりのルーム表（印刷と同じ形を画面に出す。印刷は #rwprint で別） */
-.shpaper{container-type:inline-size;background:#fff;color:#1a1a1a;border:1px solid var(--line);border-radius:12px;padding:14px 14px 16px;font-family:"BIZ UDPGothic","Hiragino Sans","Yu Gothic",sans-serif;line-height:1.2}
-.shpaper .phd{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:2px solid #1a1a1a;padding-bottom:5px;margin-bottom:10px}
-.shpaper .pt{font-size:18px;font-weight:700;letter-spacing:.04em}
-.shpaper .pd{font-size:15px;font-weight:700}
-.shpaper .pcols{display:flex;gap:10px;align-items:flex-start}
-.shpaper .pcols > div{flex:1 1 0;min-width:0}
-@container (max-width:560px){ .shpaper .pcols{flex-direction:column} .shpaper .pcols > div{width:100%} }   /* 表の幅が狭いときは、北千住と柏を縦に並べる */
-.shpaper table{width:100%;border-collapse:collapse;table-layout:fixed}
-.shpaper col.p1{width:22%} .shpaper col.p2{width:33%} .shpaper col.p3{width:19%}
-.shpaper th,.shpaper td{box-sizing:border-box;border:1px solid #9aa3ad;padding:0 5px;height:25px;font-size:13px;color:#1a1a1a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400;text-align:left}
-.shpaper th.area{color:#fff;font-weight:700;letter-spacing:.06em}
-.shpaper table.pk th.area{background:#1f3a68;border-color:#1f3a68}
-.shpaper table.ps th.area{background:#1f5e3a;border-color:#1f5e3a}
-.shpaper th.sub{background:#f4f4f4;font-weight:700;text-align:center;font-size:11.5px}
-.shpaper td.rm{font-weight:700;text-align:center;font-size:14.5px}
-.shpaper table.pk td.rm{background:#e3ebf7;color:#1f3a68}
-.shpaper table.ps td.rm{background:#e2f1e7;color:#1f5e3a}
-.shpaper td.nm,.shpaper td.tm{font-weight:700}
-.shpaper tr.em td:not(.rm){background:#f4f4f4}
-.shpaper td.rm .rmb{position:relative;display:flex;align-items:center;justify-content:center;height:calc(25px * var(--n,1) - 4px)}
-.shpaper td.rm .pyen{position:absolute;top:0;left:-2px;line-height:1;font-size:12px}
-.shpaper tr.g td{border-top:2px solid #1a1a1a}
-.shpaper table.pk tr.g td{border-top-color:#1f3a68}
-.shpaper table.ps tr.g td{border-top-color:#1f5e3a}
-.shpaper td.tm{text-align:center;font-variant-numeric:tabular-nums}
-.shpaper td.yen{text-align:right;font-size:12px}
+/* できあがりのルーム表（画面の見本。社長 12-03「時間が切れる・文字が大きい・チープ。シンプルで洗練された感じに」）
+   印刷（#rwprint の rwPrintTable）は今までどおり。画面では金庫（円）の欄と柏の ¥ は出さない（どちらも印刷で手書きするための欄） */
+.shpaper{container-type:inline-size;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px}
+.shpaper .phd{display:flex;align-items:baseline;gap:10px;margin:0 2px 12px}
+.shpaper .pt{font-size:15px;font-weight:600;letter-spacing:.02em}
+.shpaper .pd{font-size:13px;color:var(--sub)}
+.shpaper .pcols{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+@container (max-width:520px){ .shpaper .pcols{grid-template-columns:1fr} }   /* 狭いときは北千住と柏を縦に並べる */
+.shpv{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.shpv.k{--ac:#5b7ec2} .shpv.s{--ac:#4f9b6c}
+.shpv header{display:flex;align-items:center;gap:7px;padding:7px 10px;font-size:12.5px;font-weight:600;background:var(--panel2);border-bottom:1px solid var(--line)}
+.shpv header i{width:7px;height:7px;border-radius:50%;background:var(--ac);flex:none}
+.shpv header span{margin-left:auto;font-weight:400;color:var(--faint);font-size:11.5px;font-variant-numeric:tabular-nums}
+.shpvr{display:grid;grid-template-columns:58px minmax(0,1fr);border-bottom:1px solid var(--line)}
+.shpvr:last-child{border-bottom:0}
+.shpvr .rm{padding:5px 0 5px 10px;line-height:20px;font-size:12.5px;font-weight:600;color:var(--ac);letter-spacing:.01em;border-right:1px solid color-mix(in srgb, var(--line) 55%, transparent)}
+.shpvr .pp{padding:5px 10px;min-width:0}
+.shpvr .p{display:flex;align-items:baseline;gap:10px;font-size:12.5px;line-height:20px}
+.shpvr .p .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shpvr .p .t{flex:none;color:var(--sub);font-variant-numeric:tabular-nums}
+.shpvr.em .rm{color:var(--faint);font-weight:500}
+.shpvr .p.none{color:var(--faint);font-size:12px}
+.shpaper .pfoot{font-size:11px;color:var(--faint);margin:10px 2px 0}
 .shst{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13.5px;line-height:1.2}
 .shst th{font-size:14px;font-weight:600;text-align:center;padding:8px 4px;background:var(--panel2);border-bottom:1px solid var(--line);letter-spacing:.03em}
 .shst th.today{color:var(--accent)}
@@ -4081,6 +4077,13 @@ function shpIssues(P, rooms){
     moved: on.filter(w=>w.stay && w.prevRoom && P.map[w.r] && P.map[w.r]!==w.prevRoom),
   };
 }
+// できあがりのルーム表の画面の見本：地域ごとに、部屋と、入る人（名前・時間）。空いた部屋は「空き」
+function shpView(sh, cls){
+  if(!sh) return '';
+  const n=sh.rooms.filter(r=>r.slots.some(x=>x.name||x.time)).length;
+  return `<section class="shpv ${cls}"><header><i></i>${esc(sh.area)}<span>${n}/${sh.rooms.length}室</span></header>${sh.rooms.map(r=>{ const ppl=r.slots.filter(x=>x.name||x.time);
+    return `<div class="shpvr${ppl.length?'':' em'}"><div class="rm">${esc(r.room)}</div><div class="pp">${ppl.length ? ppl.map(x=>`<div class="p"><span class="n">${esc(x.name)}</span><span class="t">${esc(x.time)}</span></div>`).join('') : '<div class="p none">空き</div>'}</div></div>`; }).join('')}</section>`;
+}
 const shpDateJa = d => { const p=shP(d); return `${p[1]}月${p[2]}日（${shDow(d)}）`; };
 function viewShiftPlan(){
   const s=bk('shift'), d=s.data;
@@ -4117,7 +4120,7 @@ function viewShiftPlan(){
     const list = `<div class="shplist">${P.rows.map(rowH).join('')}</div>`;
     const sh = z => z.P.x && z.P.x.tab && z.rooms.length ? shpSheet(z.a, z.P, z.rooms) : null;
     const kz=all.find(z=>z.a.k==='kita'), sz=all.find(z=>z.a.k==='kashiwa');
-    const paper = `<div class="shpaper"><div class="phd"><span class="pt">ルーム割</span><span class="pd">${esc(shpDateJa(tm))}</span></div><div class="pcols"><div>${kz?rwPrintTable(sh(kz),'k'):''}</div><div>${sz?rwPrintTable(sh(sz),'s'):''}</div></div></div>`;
+    const paper = `<div class="shpaper"><div class="phd"><span class="pt">ルーム割</span><span class="pd">${esc(shpDateJa(tm))}</span></div><div class="pcols">${kz?shpView(sh(kz),'k'):''}${sz?shpView(sh(sz),'s'):''}</div><div class="pfoot">印刷すると、シフト整形の形の表（金庫（円）の欄・柏の ¥ 付き）になります。</div></div>`;
     body = sum+issH+`<div class="shplay"><div>${list}</div>${paper}</div>`;
   }
   const hint = `<div class="shphint">週間シフトの翌日（${shMD(tm)}（${shDow(tm)}））の出勤の人（黒字）だけを段ごとに出します。赤字（カット）の人は出しません。段ごとに部屋を選ぶと、右（スマホは下）のルーム表ができあがります。名前は、セラピストDB で1人に決まればフルネームにします。割り当ては、置き場が決まるまで、この端末にだけ残ります。松の屋・送信表・BOK には書きません。</div>`;
@@ -7674,7 +7677,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:5b29bf2b4d28';
+const BUILD = 'AOS_BUILD:513cfe171ef0';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
