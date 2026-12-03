@@ -1650,11 +1650,12 @@ async function loadAll(quiet){
     const ym=monthOf(todayStr());
     // 一部のファイルだけ読めなかったとき（通信・混雑）は、前に読んだ中身を残す（「ファイルが無い」と扱ってタブが消えないように。無いのは 404 のときだけ）
     const KEEP={}, soft = p => p.catch(e=>{ console.warn(e); return KEEP; });
-    const [todo, some, d1, d2, iss, runs, prog, notes, rooms, sup, mem, memo, bills] = await Promise.all([
+    const [todo, some, d1, d2, iss, runs, prog, notes, rooms, sup, mem, memo, bills, htg] = await Promise.all([
       S.be.read('todo.md'), S.be.read('someday.md'), S.be.read(`done/${ym}.md`), S.be.read(`done/${prevMonth(ym)}.md`),
       S.be.issues().catch(e=>{ console.warn(e); return S.issues||null; }),
       soft(S.be.read('runs.json')), soft(S.be.read('progress.json')), soft(S.be.read('notes.md')), soft(S.be.read('rooms.md')),
       soft(S.be.read('supplies.md')), soft(S.be.read('members.md')), soft(S.be.read('memo.md')), soft(S.be.read('bills.md')),
+      soft(S.be.read('telegram.json')),   // 引き継ぎを Telegram へ送る窓口（無ければ今までどおりコピー）
     ]);
     const got = (x, prev, fn) => x===KEEP ? prev : fn(x);
     S.runs=got(runs, S.runs, x=>parseRuns(x&&x.text));
@@ -1669,6 +1670,7 @@ async function loadAll(quiet){
     S.supplies = got(sup, S.supplies, x=>x ? parseSupplies(x.text) : null);
     S.bills = got(bills, S.bills, x=>x ? parseBills(x.text) : null);   // 公共料金（bills.md）もファイルがあるときだけ
     S.members = got(mem, S.members, x=>x ? parseMembers(x.text) : []);
+    S.htg = got(htg, S.htg, x=>x ? htgParse(x.text) : null);
     S.loadedAt=Date.now(); S.loadErr='';
   }catch(e){ loadFail(e); }
   S.loading=false; S.loadDone=true; render();
@@ -2564,6 +2566,30 @@ function noteCatText(c){
   const gap = items.some(x=>noteBodyLines(x.body).length) ? '\n\n' : '\n';
   return `【${c.name}】${mdw(todayStr())}　${items.length}件\n\n${blocks.join(gap)}`;
 }
+// 引き継ぎを Telegram の「北千住新体制」へ送る（2026-12-03 ボス：区分「引き継ぎ」の「コピー」を、押したらすぐ送る形に置き換え）。
+// 窓口（gas/telegram）の URL と合言葉は telegram.json（このリポジトリ・非公開。公開の画面には入らない）。
+// telegram.json が無い・読めない端末とデモでは、今までどおりコピー。送れなかったときは、代わりにコピーする
+const HTG_CAT='引き継ぎ';
+const HTG={busy:false, last:'', at:0};
+function htgParse(t){ try{ const j=JSON.parse(t||''); return j && /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(j.url||'') && j.key ? {url:j.url, key:String(j.key), chat:String(j.chat||'')} : null; }catch{ return null; } }
+const htgOn = () => !!(S.be && S.be.kind!=='demo' && S.htg);
+async function htgSend(text, name){
+  if(HTG.busy) return;
+  if(HTG.last===text && Date.now()-HTG.at<60000) return toast('同じ内容を、さっき送りました', true);   // 連打で二重に流さない
+  HTG.busy=true; render();
+  try{
+    // text/plain で送ると、Apps Script へ事前確認なしで届く（パスワード表と同じ）
+    const r=await fetch(S.htg.url,{method:'POST', body:JSON.stringify({key:S.htg.key, action:'send', text}), redirect:'follow'});
+    if(!r.ok) throw new Error(`窓口に接続できませんでした（${r.status}）`);
+    const j=await r.json().catch(()=>{ throw new Error('窓口の返事を読めませんでした'); });
+    if(!j.ok){ if(j.dup){ HTG.last=text; HTG.at=Date.now(); } throw new Error(j.error||'送れませんでした'); }
+    HTG.last=text; HTG.at=Date.now();
+    toast(`「${name}」を Telegram の「${j.chat||S.htg.chat||'北千住新体制'}」に送りました`);
+  }catch(e){
+    let ok=false; try{ await navigator.clipboard.writeText(text); ok=true; }catch{ ok=copyNow(text); }
+    toast(`Telegram に送れませんでした（${e.message}）。${ok?'代わりにコピーしました':'コピーもできませんでした'}`, true);
+  }finally{ HTG.busy=false; render(); }
+}
 // ノートの区分の開け閉め（この端末に覚える。検索中はすべて開いて、当たった行だけ出す）
 function memoShut(){ try{ return JSON.parse(safeGet(LS.memoShut)||'[]'); }catch{ return []; } }
 function setMemoShut(name, shut){ const a=memoShut().filter(x=>x!==name); if(shut) a.push(name); safeSet(LS.memoShut, JSON.stringify(a.slice(-200))); }
@@ -2588,7 +2614,9 @@ function viewNotes(k='notes'){
       : `<span class="name">${esc(c.name)}</span>`;
     return `<section class="ncat ${plain&&!memo?'rule':''}" data-cat="${esc(c.name)}" style="--cc:var(${PALETTE[ci%PALETTE.length]})">
       <div class="colhd"><span class="hdname">${grip('ncat','つかんで区分ごと並べ替え',' cgrip')}${name}<span class="count">${c.items.length}</span></span><span class="hdact">
-        ${c.items.some(x=>x.check!==true)?`<button class="btn sm" data-act="note-copy" data-doc="${k}" data-cat="${esc(c.name)}" title="${plain?'この区分を全部':'まだ対応していないものを'}コピー">${icon('copy')} コピー</button>`:''}
+        ${c.items.some(x=>x.check!==true)?(k==='notes'&&c.name===HTG_CAT&&htgOn()
+          ?`<button class="btn sm" data-act="note-tg" data-cat="${esc(c.name)}" ${HTG.busy?'disabled':''} title="まだ対応していないものを、Telegram の「${esc(S.htg.chat||'北千住新体制')}」に送る">${icon('send')} ${HTG.busy?'送信中…':'Telegram に送る'}</button>`
+          :`<button class="btn sm" data-act="note-copy" data-doc="${k}" data-cat="${esc(c.name)}" title="${plain?'この区分を全部':'まだ対応していないものを'}コピー">${icon('copy')} コピー</button>`):''}
         ${doneN?`<button class="btn sm" data-act="note-clear" data-doc="${k}" data-cat="${esc(c.name)}">済みを消す（${doneN}）</button>`:''}
         <span class="tools">
           <button class="iconbtn sm" data-act="ncat-rename" data-doc="${k}" data-cat="${esc(c.name)}" title="名前を変える">${icon('edit')}</button>
@@ -6816,6 +6844,7 @@ document.addEventListener('click', async e=>{
     case 'nadd-cancel': { const fm=el.closest('form'); if(fm){ delete S.ndraft[naddKey(fm)]; fm.reset(); fm.q.value=''; fm.body.value=''; fm.classList.remove('open'); if(document.activeElement) document.activeElement.blur(); } break; }
     case 'note-del': { const r=S.modal.ref; if(!confirm('このメモを削除しますか？')) return; S.modal=null; deleteNote(r); break; }
     case 'note-copy': { const c=findCat(S[ndoc(el.dataset.doc)], el.dataset.cat); const t=c&&noteCatText(c); if(t) pwCopy(t, `「${c.name}」`); break; }
+    case 'note-tg': { const c=findCat(S.notes, el.dataset.cat); const t=c&&noteCatText(c); if(t) htgSend(t, c.name); break; }
     case 'note-clear': { const c=el.dataset.cat; if(!confirm(`「${c}」の対応済み（チェック済み）のメモを消しますか？`)) return; clearChecked(c, el.dataset.doc); break; }
     case 'ncat-rename': { const from=el.dataset.cat; const to=(prompt('区分の新しい名前', from)||'').trim(); if(!to||to===from) break; const err=badNoteCat(to, from, el.dataset.doc); if(err) return toast(err,true); renameNoteCat(from,to,el.dataset.doc); break; }
     case 'ncat-del': { const c=el.dataset.cat, k=ndoc(el.dataset.doc); const cnt=(findCat(S[k],c)?.items.length)||0; if(!confirm(`区分「${c}」を削除しますか？`+(cnt?`\n中のメモ${cnt}件も消えます。`:''))) return; deleteNoteCat(c, k); break; }
@@ -7067,7 +7096,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:d8b97df91a00';
+const BUILD = 'AOS_BUILD:fc06c070e8c1';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
