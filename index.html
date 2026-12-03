@@ -573,6 +573,46 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .gdempty{padding:14px;font-size:14px;color:var(--sub)}
 /* エリアの切り替え（スマホだけ。PC は横に並ぶので出さない）。スマホでは選んだエリアの1枚だけを出す（2026-12-03） */
 .vseg.gdseg{display:none}   /* .vseg（あとに書いてある inline-flex）に負けないよう2つ重ねる */
+/* 週間シフト（シフト整形の北千住・柏）。スマホは日を選んで1日、広い画面は1週間を表で */
+.shsegs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.shdays{display:flex;gap:4px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px}
+.shdays button{flex:1 0 auto;min-width:44px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:5px 6px;font:inherit;font-size:12px;line-height:1.3;color:var(--sub);cursor:pointer;display:flex;flex-direction:column;align-items:center}
+.shdays button b{font-size:14px;color:var(--text);font-weight:600}
+.shdays button.today:not(.on){border-color:var(--accent);color:var(--accent)}
+.shdays button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.shdays button.on b{color:#fff}
+.shdays button.miss{opacity:.45}
+.shdh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 8px}
+.shdh b{font-size:16px}
+.shdh span{font-size:12.5px;color:var(--sub)}
+.shtbl{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.shtbl th{font-size:12px;font-weight:600;color:var(--sub);background:var(--panel2);padding:6px 4px;text-align:left;border-bottom:1px solid var(--line)}
+.shtbl td{border-top:1px solid var(--line);padding:3px;vertical-align:top}
+.shtbl tr:first-child td{border-top:0}
+.shtbl .no{width:28px;text-align:center;color:var(--faint);font-size:12px;vertical-align:middle}
+.shtbl th.no{vertical-align:bottom}
+.shtbl [data-act]{cursor:pointer}
+@media (hover:hover){ .shday .shtbl tr[data-act]:hover td,.shwk td[data-act]:hover{background:var(--panel2)} }
+.shs{border-radius:6px;padding:3px 5px;min-height:36px;line-height:1.3;font-size:13px;overflow-wrap:anywhere}
+.shs b{display:block;font-weight:600}
+.shs span{font-size:12px;color:var(--sub)}
+.shs.cut b,.shs.cut span{color:var(--red)}
+.shs.paint b{color:#111}
+.shs.paint span{color:#333}
+.shs.paint.cut b,.shs.paint.cut span{color:#c00}
+.shweek{display:none}
+.shwk{min-width:820px}
+.shwk th.today{color:var(--accent)}
+.shwk th.miss{opacity:.5}
+.shwk .shs{min-height:0;padding:2px 4px;margin:0 0 2px;font-size:12.5px}
+.shwk .shs b{display:inline;margin-right:4px}
+.shwk .shnone{color:var(--faint);font-size:12px;padding:4px}
+.shpair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.shcuttag{font-size:11.5px;color:var(--red);font-weight:600;margin-left:6px}
+.shleg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--sub);margin:10px 0 0}
+.shleg i{font-style:normal;font-weight:700}
+.shleg .pt{display:inline-block;width:14px;height:14px;border-radius:4px;background:#4dd0e1;vertical-align:-2px;margin-right:4px}
+@media (min-width:900px){ .shweek{display:block;overflow-x:auto} .shday,.shdays{display:none} }
 .gdblock.none{display:none}
 @media (max-width:640px){ .vseg.gdseg{display:flex} .gdgrid .gdblock{display:none} .gdgrid .gdblock.on{display:block} }
 .sqcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 14px}
@@ -3867,6 +3907,132 @@ BOK_DEMO['dekasegi.request'] = () => {
   }
   return {ok:true, requestedAt:at, seenAt:d.seenAt, now:at};
 };
+// ===== 週間シフト（スプレッドシート「シフト整形」の北千住・柏。BOK の窓口 shift.week / shift.save〔BOK v8.06〜〕で読み書き。2026-12-03 社長） =====
+// 今の週（営業日＝7時前は前の日、が入る週の月〜日）を出す。シフト整形は毎週金曜に来週の分へ書き換わるので、
+// その直前に、シフト収集の「シフト表を作る」が今の週を「北千住_前週」「柏_前週」へ写す。今の週の日が「北千住」「柏」に無ければ、
+// BOK がそこから出し、直すときもそこへ書く。シフト整形が来週になっていれば「来週」も出す。
+// 直せるのは名前と時間の文字だけ（赤字＝カット・水色の塗り＝店泊はスプシのまま。色を変えるときはスプシで）。
+// 開いたとき・画面に戻ったとき・開いている間は5分ごとに読み直す（スプシで直した中身も映る）
+const SH = {area:'kita', wk:0, d:''};   // area：北千住（kita）・柏（kashiwa）／wk：0＝今週・1＝来週／d：スマホで選んだ日
+const SH_EVERY_MS = 5*60*1000;
+BK_LOAD.shift = () => bkLoad('shift','shift.week').then(()=>{ const s=bk('shift'); if(/知らない action/.test(s.error)){ s.error='BOK がまだ新しい版（v8.06）になっていないため、週間シフトを読めません。BOK を公開し直すと使えます。'; render(); } });
+const shLoad = () => BK_LOAD.shift();
+const SH_DOW = ['月','火','水','木','金','土','日'];
+const shP = d => String(d).split('-').map(Number);
+const shMD = d => { const p=shP(d); return `${p[1]}/${p[2]}`; };
+const shDow = d => { const p=shP(d); return SH_DOW[(new Date(p[0],p[1]-1,p[2]).getDay()+6)%7]; };
+const shRed = c => { const m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(c||'')); if(!m) return false; const [r,g,b]=[m[1],m[2],m[3]].map(x=>parseInt(x,16)); return r>=0xb0 && g<0x80 && b<0x80; };   // 赤っぽい文字＝カット
+const shBg = c => { const x=String(c||'').toLowerCase(); return /^#[0-9a-f]{6}$/.test(x) && x!=='#ffffff' ? x : ''; };   // 白以外の塗り（店泊など）
+// その日の、部屋の段 r の3組（名前・時間・赤字・塗り）
+const shSlots = (x, r) => [0,1,2].map(j=>({n:String(x.cells[r][2*j]??''), t:String(x.cells[r][2*j+1]??''), red:shRed((x.fc[r]||[])[2*j]), bg:shBg((x.bg[r]||[])[2*j])||shBg((x.bg[r]||[])[2*j+1])}));
+function shCur(){
+  const d=bk('shift').data; if(!d || !(d.areas||[]).length) return null;
+  const a=d.areas.find(x=>x.k===SH.area) || d.areas[0], ws=a.weeks||[];
+  const wk=ws[SH.wk] ? SH.wk : 0, w=ws[wk]; if(!w) return {d, a, wk, w:null};
+  const ds=w.days.map(x=>x.d), day=ds.includes(SH.d) ? SH.d : ds.includes(d.today) ? d.today : ds[0];
+  return {d, a, wk, w, day};
+}
+function shSlotHtml(o, week){
+  if(!o.n && !o.t) return week ? '' : '<div class="shs"></div>';
+  return `<div class="shs${o.red?' cut':''}${o.bg?' paint':''}"${o.bg?` style="background:${o.bg}"`:''}><b>${esc(o.n)}</b>${week?' ':''}<span>${esc(o.t)}</span></div>`;
+}
+function viewShift(){
+  const s=bk('shift'), c=shCur();
+  if(!c){ const w=bkWait('shift'); return bkBar('shift')+(w||'<div class="plain"><div class="empty">週間シフトがありません</div></div>'); }
+  const {d, a, w, day}=c, ws=a.weeks||[];
+  const err = s.error ? `<div class="bkbad">読み直せませんでした：${esc(s.error)}（前に読んだ中身を出しています）</div>` : '';
+  const seg = (items) => `<div class="vseg sm" role="tablist">${items.map(([act,k,v,l,on])=>`<button type="button" role="tab" class="${on?'on':''}" data-act="${act}" data-${k}="${v}" aria-selected="${on}">${l}</button>`).join('')}</div>`;
+  const segs = `<div class="shsegs">${seg(d.areas.map(x=>['sh-area','a',x.k,esc(x.name),x.k===a.k]))}${ws.length>1?seg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk])):''}</div>`;
+  if(a.error) return bkBar('shift')+err+segs+`<div class="bkbad">${esc(a.error)}</div>`;
+  if(!w) return bkBar('shift')+err+segs+'<div class="plain"><div class="empty">週間シフトがありません</div></div>';
+  const prevTab=a.name+'_前週', fromPrev=w.days.some(x=>x.tab===prevTab), miss=w.days.filter(x=>!x.tab);
+  let note='';
+  if(fromPrev){ const pd=w.days.filter(x=>x.tab===prevTab); note+=`<div class="bknote">シフト整形は来週の分に書き換わっています。${pd.length===7?'今の週':'今の週の '+pd.map(x=>shDow(x.d)).join('・')+' '}は、書き換えの直前に写したスプシの「${esc(prevTab)}」から出しています（直すとそこに書きます）。</div>`; }
+  if(miss.length) note+=`<div class="bkwarn">${miss.map(x=>`${shMD(x.d)}（${shDow(x.d)}）`).join('・')} はシフト整形にありません${c.wk===0?'（金曜の書き換えの前に写しが取れていない週は、書き換えのあとの土日が出せません）':''}。</div>`;
+  // スマホ：日を選んで1日
+  const chips = `<div class="shdays">${w.days.map(x=>`<button type="button" class="${x.d===day?'on':''}${x.d===d.today?' today':''}${x.tab?'':' miss'}" data-act="sh-day" data-d="${x.d}">${shDow(x.d)}<b>${shMD(x.d)}</b></button>`).join('')}</div>`;
+  const x=w.days.find(y=>y.d===day);
+  const dayHtml = `<div class="shday"><div class="shdh"><b>${shMD(day)}（${shDow(day)}）${day===d.today?' 今日':''}</b><span>${esc(a.name)}${x&&x.tab?`・スプシの「${esc(x.tab)}」`:''}</span></div>`+
+    (x && x.tab ? `<table class="shtbl"><thead><tr><th class="no">段</th><th>1組目</th><th>2組目</th><th>3列目</th></tr></thead><tbody>${x.cells.map((_,r)=>`<tr data-act="sh-edit" data-d="${x.d}" data-r="${r}" title="押すと直せます"><td class="no">${r+1}</td>${shSlots(x,r).map(o=>`<td>${shSlotHtml(o,false)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
+      : '<div class="plain"><div class="empty">この日はシフト整形にありません</div></div>')+'</div>';
+  // 広い画面：1週間を表で
+  const weekHtml = `<div class="shweek"><table class="shtbl shwk"><thead><tr><th class="no">段</th>${w.days.map(y=>`<th class="${y.d===d.today?'today':''}${y.tab?'':' miss'}">${shDow(y.d)} ${shMD(y.d)}${y.d===d.today?' 今日':''}${y.tab===prevTab && !w.days.every(z=>z.tab===prevTab)?'<br><span style="font-weight:400">（'+esc(prevTab)+'）</span>':''}</th>`).join('')}</tr></thead><tbody>${
+    [...Array(a.rooms)].map((_,r)=>`<tr><td class="no">${r+1}</td>${w.days.map(y=>y.tab ? `<td data-act="sh-edit" data-d="${y.d}" data-r="${r}" title="${shMD(y.d)}（${shDow(y.d)}）${r+1}段目：押すと直せます">${shSlots(y,r).map(o=>shSlotHtml(o,true)).join('')}</td>` : '<td><div class="shnone">—</div></td>').join('')}</tr>`).join('')}</tbody></table></div>`;
+  const leg = `<div class="shleg"><span><i style="color:var(--red)">赤字</i>＝カット</span><span><span class="pt"></span>塗り＝店泊など</span><span>段（部屋の行）を押すと、名前と時間を直せます（シフト整形に書きます）</span></div>`;
+  return bkBar('shift')+err+segs+note+chips+dayHtml+weekHtml+leg;
+}
+function shOpen(d0, r){
+  const c=shCur(); if(!c || !c.w || bkBusy('shift')) return;
+  const x=c.w.days.find(y=>y.d===d0); if(!x || !x.tab || !x.cells[r]) return toast('この日はシフト整形にありません', true);
+  const row=x.cells[r].map(v=>String(v??''));
+  S.modal={type:'shedit', area:c.a.k, areaName:c.a.name, d:d0, r, tab:x.tab, was:row, red:[0,1,2].map(j=>shRed((x.fc[r]||[])[2*j])), draft:{n0:row[0],t0:row[1],n1:row[2],t1:row[3],n2:row[4],t2:row[5]}};
+  S.modal.draft0=JSON.stringify(S.modal.draft);
+  render();
+}
+BK_MODAL.shedit = m => bkModalWrap(`${shMD(m.d)}（${shDow(m.d)}）${esc(m.areaName)}・${m.r+1}段目`,
+  `<div class="hint" style="margin-bottom:10px">スプシ「シフト整形」の「${esc(m.tab)}」に書きます。時間は 12-20・21.5-5 のように書きます。文字の色（赤字＝カット）と塗り（店泊）は変わりません（変えるときはスプシで）。</div>`+
+  [0,1,2].map(j=>`<div class="field"><label>${j<2?`${j+1}組目`:'3列目'}${m.red[j]?'<span class="shcuttag">赤字（カット）</span>':''}</label><div class="shpair">${bkIn('n'+j, m.draft['n'+j], '名前')}${bkIn('t'+j, m.draft['t'+j], '時間（12-20）')}</div></div>`).join('')+
+  (m.error?`<div class="bkbad">${esc(m.error)}</div>`:''),
+  `<button type="button" class="btn" data-act="close">キャンセル</button><button type="button" class="btn pri" data-act="sh-save" ${m.saving?'disabled':''}>${m.saving?'保存中…':'スプシに保存'}</button>`);
+async function shSave(){
+  const m=S.modal; if(!m || m.type!=='shedit' || m.saving) return;
+  const vals=['n0','t0','n1','t1','n2','t2'].map(f=>String(m.draft[f]??'').trim());
+  if(vals.every((v,i)=>v===String(m.was[i]).trim())){ S.modal=null; render(); toast('変わっていないので、保存しませんでした'); return; }
+  m.saving=true; m.error=''; render();
+  try{
+    const j=await bokCall('shift.save', {area:m.area, d:m.d, r:m.r, vals, was:m.was});
+    const s=bk('shift'); s.data=j; s.loadedAt=Date.now(); s.at=hmNow(); s.error='';
+    m.saving=false; if(S.modal===m) S.modal=null; toast('シフト整形に保存しました'); render();
+  }catch(e){
+    m.saving=false;
+    if(/先に変更|見つかりません|読み直/.test(e.message)){
+      // ほかの人がスプシで先に直していた：最新を読み、窓は開いたまま。今の中身を見せて、もう一度押せば上書きできるようにする
+      await shLoad();
+      const c=shCur(), x=c && c.w && c.w.days.find(y=>y.d===m.d && y.tab);
+      if(!x || !x.cells[m.r]){ if(S.modal===m) S.modal=null; toast(e.message, true); render(); return; }
+      m.was=x.cells[m.r].map(v=>String(v??'')); m.tab=x.tab;
+      const now=[0,1,2].map(j=>[m.was[2*j],m.was[2*j+1]].filter(Boolean).join(' ')).filter(Boolean).join('／')||'（空）';
+      m.error=`スプシの中身が、開いたときから変わっていました。今の中身：${now}。このまま「スプシに保存」を押すと、上の入力で上書きします。`;
+    } else m.error=e.message;
+    if(S.modal===m) render(); else toast(m.error, true);
+  }
+}
+setInterval(()=>{ const s=bk('shift'); if(S.tab==='shift' && rvOn() && document.visibilityState==='visible' && !S.modal && !s.loading && Date.now()-(s.loadedAt||0)>=SH_EVERY_MS-500) shLoad(); }, 30000);
+document.addEventListener('visibilitychange', ()=>{ const s=bk('shift'); if(document.visibilityState==='visible' && S.tab==='shift' && rvOn() && !S.modal && !s.loading && Date.now()-(s.loadedAt||0)>60000) shLoad(); });
+// デモの見本（名前はすべて見本）。BOK_DEMO._shAfter＝true で「金曜の書き換えのあと」（今の週は _前週・来週あり）の形
+function shDemo(){
+  if(BOK_DEMO._sh) return BOK_DEMO._sh;
+  const today=new Date(Date.now()+9*3600000-7*3600000).toISOString().slice(0,10);
+  const p=shP(today), dow=(new Date(Date.UTC(p[0],p[1]-1,p[2])).getUTCDay()+6)%7;
+  const add=(ymd,n)=>{ const q=shP(ymd); return new Date(Date.UTC(q[0],q[1]-1,q[2]+n)).toISOString().slice(0,10); };
+  const mon=add(today,-dow), names=['見本A子','見本B美','見本C奈','見本D香','山田まり','佐藤花子','見本E','見本F','見本G','見本H'], times=['10-20','12-20','13-21','15-21','21-5','22-4','20-5','18-0'];
+  const mk=(rooms, seed, m)=>[...Array(7)].map((_,i)=>{ const cells=[], fc=[], bg=[];
+    for(let r=0;r<rooms;r++){ const k=(seed+i*3+r*7)%names.length, on=(r+i+seed)%5!==4;
+      cells.push(on?[names[k],times[(k+r)%4],names[(k+3)%names.length],times[4+(k+i)%4], r===1&&i%2?names[(k+5)%names.length]:'', r===1&&i%2?'14-18':'']:['','','','','','']);
+      fc.push(['#000000','#000000','#000000','#000000','#ff0000','#ff0000']);
+      bg.push(on&&r===2&&i<6?['#ffffff','#ffffff','#4dd0e1','#4dd0e1','#ffffff','#ffffff']:Array(6).fill('#ffffff')); }
+    return {d:add(m,i), cells, fc, bg}; });
+  BOK_DEMO._sh={today, mon, tabs:{
+    '北千住':mk(12,0,mon), '柏':mk(4,3,mon), '北千住_前週':mk(12,0,mon), '柏_前週':mk(4,3,mon), '北千住_来週':mk(12,5,add(mon,7)), '柏_来週':mk(4,6,add(mon,7))}};
+  return BOK_DEMO._sh;
+}
+BOK_DEMO['shift.week'] = () => {
+  const D=shDemo(), after=!!BOK_DEMO._shAfter;
+  const areas=[['kita','北千住',12],['kashiwa','柏',4]].map(([k,name,rooms])=>{
+    const cur=(after?D.tabs[name+'_前週']:D.tabs[name]).map(x=>({...x, tab:after?name+'_前週':name}));
+    const weeks=[{monday:D.mon, days:cur}];
+    if(after) weeks.push({monday:D.tabs[name+'_来週'][0].d, days:D.tabs[name+'_来週'].map(x=>({...x, tab:name}))});
+    return {k, name, rooms, weeks};
+  });
+  return clone({ok:true, today:D.today, monday:D.mon, areas, now:Date.now()});
+};
+BOK_DEMO['shift.save'] = p => {
+  const D=shDemo(), after=!!BOK_DEMO._shAfter, name=p.area==='kita'?'北千住':'柏';
+  const tab=[after?name+'_前週':name, after?name+'_来週':null].filter(Boolean).map(t=>D.tabs[t]).find(t=>t.some(x=>x.d===p.d));
+  const x=tab && tab.find(y=>y.d===p.d); if(!x) return {ok:false, error:p.d+' の日がシフト整形に見つかりません（スプシが書き換わったかもしれません）。読み直してください。'};
+  if(x.cells[p.r].join('\u0001')!==p.was.join('\u0001')) return {ok:false, error:'ほかの人が先に変更しました（スプシの中身が、読んだときと変わっています）。読み直してください。'};
+  x.cells[p.r]=p.vals.slice(); return BOK_DEMO['shift.week']();
+};
 // ===== 【2】姫予約ログ（セラピストが取った予約。内勤が 未確認→対応中→確認済み と進める） =====
 // 読むだけでシートの電話番号を直すことがあるので、開いたときと「読み直す」のときだけ読む（自動では読まない）
 const HL = {filter:'open', saving:{}};
@@ -6355,13 +6521,13 @@ function supItemsModal(m){
 // 画面はまとまりごとに並べる。上の帯には ★ を付けた画面（端末ごとに覚える）と、いま開いている画面だけを出す
 const NAV_DEF = {
   board:{l:'カテゴリ別', ic:'list'}, timeline:{l:'期限順', ic:'cal'}, someday:{l:'いつかやる', ic:'flag'}, runs:{l:'実行', ic:'play'}, done:{l:'完了', ic:'check'},
-  notes:{l:'引き継ぎ', ic:'msg'}, memo:{l:'ノート', ic:'book'}, guide:{l:'ご案内状況', ic:'clock'}, rooms:{l:'清掃', ic:'home'}, rw:{l:'ルーム割', ic:'cal'}, supplies:{l:'補充', ic:'box'}, bills:{l:'公共料金', ic:'card'},
+  notes:{l:'引き継ぎ', ic:'msg'}, memo:{l:'ノート', ic:'book'}, guide:{l:'ご案内状況', ic:'clock'}, rooms:{l:'清掃', ic:'home'}, rw:{l:'ルーム割', ic:'cal'}, shift:{l:'週間シフト', ic:'users'}, supplies:{l:'補充', ic:'box'}, bills:{l:'公共料金', ic:'card'},
   bok:{l:'BOK', ic:'bell'}, db:{l:'セラピストDB', ic:'users'}, coupon:{l:'クーポン', ic:'gift'}, survey:{l:'アンケート', ic:'clip'}, pw:{l:'パスワード', ic:'key'},
 };
-const NAV_GROUPS = [['タスク',['board','timeline','someday','runs','done']], ['運用',['notes','memo','rooms','rw','supplies','bills']], ['システム',['bok','db','guide','coupon','survey','pw']]];
+const NAV_GROUPS = [['タスク',['board','timeline','someday','runs','done']], ['運用',['notes','memo','rooms','rw','shift','supplies','bills']], ['システム',['bok','db','guide','coupon','survey','pw']]];
 const PIN_DEFAULT = ['board','notes','supplies','rooms'];  // ★の数に上限は無い（2026-11-27 社長）
 const navWide = () => matchMedia('(min-width:1100px)').matches;
-function navAvail(k){ return k==='notes'?!!S.notes : k==='memo'?!!S.memo : k==='rooms'?!!S.rooms : k==='supplies'?!!S.supplies : k==='bills'?!!S.bills : k==='pw'?pwOn() : k==='db'?rdOn() : k==='rw'?rwOn() : k==='coupon'||k==='survey'||k==='guide'?cpOn() : !!NAV_DEF[k]; }
+function navAvail(k){ return k==='notes'?!!S.notes : k==='memo'?!!S.memo : k==='rooms'?!!S.rooms : k==='supplies'?!!S.supplies : k==='bills'?!!S.bills : k==='pw'?pwOn() : k==='db'?rdOn() : k==='rw'?rwOn() : k==='shift'?rvOn() : k==='coupon'||k==='survey'||k==='guide'?cpOn() : !!NAV_DEF[k]; }
 function navPins(){ let a=null; try{ a=JSON.parse(safeGet(LS.pins)||'null'); }catch{} return (Array.isArray(a)?a:PIN_DEFAULT).filter(k=>NAV_DEF[k]); }
 function setNavPin(k, on){ let a=navPins().filter(x=>x!==k); if(on) a.push(k); safeSet(LS.pins, JSON.stringify(a)); render(); }
 // 画面ごとの件数と、赤くする（すぐ見てほしい）かどうか
@@ -6382,6 +6548,7 @@ function navBadge(k, st){
     case 'coupon': return {n:''};
     case 'survey': return {n:''};
     case 'guide': return {n:''};
+    case 'shift': return {n:''};
     case 'db': { const n=RD.rows?RD.rows.filter(rdIsBlank).length:0; return {n:n?`未入力 ${n}`:'', red:n>0}; }
   }
   return {n:''};
@@ -6553,6 +6720,7 @@ function render(){
   if(!NAV_DEF[S.tab]) S.tab='board';
   if(S.tab==='supplies' && SUP_SEEN.tab!=='supplies'){ S.supF='all'; S.supV=safeGet(LS.supV); }   // 補充の画面を開いたときは、絞り込みを必ず「すべて」、切り替えはその端末で最後に選んだものに（2026-12-01・12-02 社長）
   if(S.tab==='rw' && SUP_SEEN.tab!=='rw' && rwOn()) setTimeout(()=>rwLoad(),0);   // ルーム割：開くたびにルーム表を読み直す
+  if(S.tab==='shift' && SUP_SEEN.tab!=='shift' && rvOn()) setTimeout(()=>shLoad(),0);   // 週間シフト：開くたびに読み直す
   SUP_SEEN.tab=S.tab;
   // 引き継ぎ・ノートなどはファイルを読み終えるまで有るか分からないので、読み込み前は開いていた画面のまま待つ（住所 #notes で開いたときも）
   const waiting = !navAvail(S.tab) && !S.loadDone;
@@ -6586,7 +6754,7 @@ function render(){
     ${billsWarnHtml()}
     ${S.tab==='board'||S.tab==='timeline'?whoBar():''}
     ${S.tab==='board' && !waiting && S.sections.length>1 ? catNav() : ''}
-    ${S.loadErr && !S.loadedAt && !S.loading ? `<div class="bkcard" style="margin-top:8px"><b>読み込めませんでした</b><div class="hint" style="margin-top:6px">${esc(S.loadErr)}</div><div style="margin-top:10px"><button type="button" class="btn sm pri" data-act="reload">もう一度読み込む</button></div></div>` : waiting?'<div class="empty" style="padding:24px 4px">読み込んでいます…</div>':S.tab==='board'?viewBoard():S.tab==='notes'?viewNotes():S.tab==='memo'?viewNotes('memo'):S.tab==='rooms'?viewRooms():S.tab==='supplies'?viewSupplies():S.tab==='bills'?viewBills():S.tab==='pw'?viewPw():S.tab==='coupon'?viewCoupon():S.tab==='survey'?viewSurvey():S.tab==='guide'?viewGuide():S.tab==='db'?viewDb():S.tab==='rw'?viewRw():S.tab==='bok'?viewBok():S.tab==='timeline'?viewTimeline():S.tab==='someday'?viewSomeday():S.tab==='runs'?viewRuns():viewDone()}
+    ${S.loadErr && !S.loadedAt && !S.loading ? `<div class="bkcard" style="margin-top:8px"><b>読み込めませんでした</b><div class="hint" style="margin-top:6px">${esc(S.loadErr)}</div><div style="margin-top:10px"><button type="button" class="btn sm pri" data-act="reload">もう一度読み込む</button></div></div>` : waiting?'<div class="empty" style="padding:24px 4px">読み込んでいます…</div>':S.tab==='board'?viewBoard():S.tab==='notes'?viewNotes():S.tab==='memo'?viewNotes('memo'):S.tab==='rooms'?viewRooms():S.tab==='supplies'?viewSupplies():S.tab==='bills'?viewBills():S.tab==='pw'?viewPw():S.tab==='coupon'?viewCoupon():S.tab==='survey'?viewSurvey():S.tab==='guide'?viewGuide():S.tab==='db'?viewDb():S.tab==='rw'?viewRw():S.tab==='shift'?viewShift():S.tab==='bok'?viewBok():S.tab==='timeline'?viewTimeline():S.tab==='someday'?viewSomeday():S.tab==='runs'?viewRuns():viewDone()}
   </main>
   ${S.tab==='notes'||S.tab==='memo'||S.tab==='rooms'||S.tab==='supplies'||S.tab==='bills'||S.tab==='pw'||S.tab==='coupon'||S.tab==='survey'||S.tab==='guide'||S.tab==='bok'||S.tab==='db'||S.tab==='rw'?'':`<button class="fab" data-act="add" title="タスクを追加">${icon('plus')}</button>`}
   ${S.modal?viewModal():''}`;
@@ -6899,6 +7067,11 @@ document.addEventListener('click', async e=>{
     case 'bk-reload': { const f=BK_LOAD[el.dataset.k]; if(f) f(); break; }
     case 'dk-req': dkRequest(); break;
     case 'dk-close': dkClose(el.dataset.d, el.dataset.on==='1'); break;
+    case 'sh-area': SH.area=el.dataset.a; render(); break;
+    case 'sh-wk': SH.wk=+el.dataset.w; SH.d=''; render(); break;
+    case 'sh-day': SH.d=el.dataset.d; render(); break;
+    case 'sh-edit': shOpen(el.dataset.d, +el.dataset.r); break;
+    case 'sh-save': shSave(); break;
     case 'mt-set': { const dr=MT.draft; if(!dr) break; const k=el.dataset.key; dr.keys=dr.keys.filter(x=>x!==k); if(el.dataset.v==='1') dr.keys.push(k); render(); break; }
     case 'mt-save': mtSave(); break;
     case 'st-week': case 'st-rooms': case 'st-links': case 'st-tg': case 'st-hime': case 'st-logo': case 'st-pass': stAct(a, el); break;
@@ -7275,7 +7448,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:22925a718944';
+const BUILD = 'AOS_BUILD:c36e8369e478';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
