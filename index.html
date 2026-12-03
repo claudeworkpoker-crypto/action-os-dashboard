@@ -582,21 +582,26 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .shdays button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .shdays button.on b{color:#fff}
 .shdays button.miss{opacity:.45}
-.shst{width:100%;border-collapse:collapse;table-layout:fixed;background:var(--panel);border:2px solid var(--text);font-size:13.5px;line-height:1.2}
-.shst th{font-size:15px;font-weight:700;text-align:center;padding:5px 4px;border:2px solid var(--text);letter-spacing:.04em}
+.shst{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13.5px;line-height:1.2}
+.shst th{font-size:14px;font-weight:600;text-align:center;padding:8px 4px;background:var(--panel2);border-bottom:1px solid var(--line);letter-spacing:.03em}
 .shst th.today{color:var(--accent)}
 .shst th small{font-size:11.5px;font-weight:400;color:var(--sub);margin-left:8px;letter-spacing:0}
-.shst td{height:30px;padding:0 5px;border:1px solid var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shst td{height:31px;padding:0 7px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shst tbody tr:last-child td{border-bottom:0}
+.shst td.n{border-right:1px solid color-mix(in srgb, var(--line) 45%, transparent)}
+.shst td.t{border-right:1px solid var(--line);color:var(--sub);font-variant-numeric:tabular-nums}
+.shst td.t:last-child{border-right:0}
 .shst td.cut{color:var(--red)}
 .shst td.paint{color:#111}
+.shst td.paint.t{color:#1d3c42}
 .shst td.paint.cut{color:#c00}
 .shst.miss td{background:var(--panel2)}
 .shst tr[data-act]{cursor:pointer}
 @media (hover:hover){ .shst tr[data-act]:hover td:not(.paint){background:var(--panel2)} }
-.shempty{border:2px solid var(--text);border-top:0;padding:18px 8px;text-align:center;color:var(--faint);font-size:13px;background:var(--panel)}
+.shempty{border:1px solid var(--line);border-radius:12px;padding:22px 8px;text-align:center;color:var(--faint);font-size:13px;background:var(--panel)}
 .shweek{display:none}
 .shwkin{position:relative;min-width:760px}
-.shgrid{display:grid;grid-template-columns:1fr 1fr}
+.shgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .shstay{font-style:normal;font-size:11px;font-weight:700;color:#fff;background:#063c44;border-radius:3px;padding:0 3px;vertical-align:1px}
 .shstay.in{margin-right:4px}
 .shstay.out{margin-left:4px}
@@ -3982,7 +3987,7 @@ function viewShift(){
   // スマホ：日を選んで1日
   const chips = `<div class="shdays">${w.days.map(x=>`<button type="button" class="${x.d===day?'on':''}${x.d===d.today?' today':''}${x.tab?'':' miss'}" data-act="sh-day" data-d="${x.d}">${shDow(x.d)}<b>${shMD(x.d)}</b></button>`).join('')}</div>`;
   const x=w.days.find(y=>y.d===day);
-  const dayHtml = `<div class="shday">${x && x.tab ? shDayTbl(x, a, d.today, stays, x.tab===prevTab) : `<table class="shst miss"><thead><tr><th>${shMD(day)}（${shDow(day)}）</th></tr></thead></table><div class="shempty">この日はシフト整形にありません</div>`}</div>`;
+  const dayHtml = `<div class="shday">${x && x.tab ? shDayTbl(x, a, d.today, stays, x.tab===prevTab) : `<div class="shempty">${shMD(day)}（${shDow(day)}）はシフト整形にありません</div>`}</div>`;
   // 広い画面：1週間を、シフト整形と同じく2日ずつ横に並べる
   const mixed=fromPrev && !w.days.every(z=>z.tab===prevTab);
   const weekHtml = `<div class="shweek"><div class="shwkin"><div class="shgrid">${w.days.map(y=>shDayTbl(y, a, d.today, stays, mixed && y.tab===prevTab)).join('')}</div></div></div>`;
@@ -7483,7 +7488,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:d8f4ae8835a9';
+const BUILD = 'AOS_BUILD:74214ac1c946';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
