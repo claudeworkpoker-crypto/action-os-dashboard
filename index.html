@@ -3923,7 +3923,7 @@ const shBg = c => { const x=String(c||'').toLowerCase(); return /^#[0-9a-f]{6}$/
 const shSlots = (x, r) => [0,1,2].map(j=>({n:String(x.cells[r][2*j]??''), t:String(x.cells[r][2*j+1]??''), red:shRed((x.fc[r]||[])[2*j]), bg:shBg((x.bg[r]||[])[2*j])||shBg((x.bg[r]||[])[2*j+1])}));
 // 店泊（水色の塗り）：その日と次の日の、同じ段（＝同じ部屋）で同じ人の水色どうしを結ぶ（2026-12-03 社長「水色の人はルームに泊まる。次の日も同じ部屋に行くので、青色と青色はつなげる」）
 // 広い画面は、シフト整形と同じく2日ずつ横に並べるので、同じ並びの左の日→右の日（月→火・水→木・金→土）は、2つの水色のあいだを行の下の罫線の上の線でつなぐ
-// （あいだのマス＝カットの人などは塗らない。赤字＝カットはシフトに入っていない人＝空室が出たときに声をかける候補。社長 12-03）。
+// （あいだのマスが空いているときだけ。カットの人などがいれば線は引かずに「→」の印。赤字＝カットはシフトに入っていない人＝空室が出たときに声をかける候補。社長 12-03）。
 // 下の並びへ移る日（火→水・木→金・土→日）、日曜→来週の月曜、スマホの1日の表では、前の日の時間のあとと次の日の名前の前に「→」の印を出す（押さえると日付が出る）
 const shAdd = (ymd,n) => { const q=shP(ymd); return new Date(Date.UTC(q[0],q[1]-1,q[2]+n)).toISOString().slice(0,10); };
 const shBlue = c => { const x=shBg(c); if(!x) return false; const [r,g,b]=[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)/255), mx=Math.max(r,g,b), dl=mx-Math.min(r,g,b); if(dl<0.15) return false;
@@ -3992,8 +3992,10 @@ function viewShift(){
   if(a.error) return bkBar('shift')+err+segs+`<div class="bkbad">${esc(a.error)}</div>`;
   if(!w) return bkBar('shift')+err+segs+'<div class="plain"><div class="empty">週間シフトがありません</div></div>';
   // 店泊のつなぎ。広い画面は、シフト整形と同じく2日ずつ横に並べる（月火・水木・金土・日）。同じ並びの左の日→右の日は、帯でつなぐ
-  const stays=shStays(a), idx={}; w.days.forEach((y,i)=>{ idx[y.d]=i; });
-  const linkW=(k1,k2)=>{ const i1=idx[k1.split('|')[0]], i2=idx[k2.split('|')[0]]; return i1!=null && i2===i1+1 && i1%2===0; };
+  // 線を引くのは、2つの水色のあいだのマスが空いているときだけ。あいだにカット（赤字）の人などがいれば、線は引かずに「→」の印（社長 12-03「カットしてる人の下に青線がまだ跨いでる」）
+  const stays=shStays(a), idx={}, byD={}; w.days.forEach((y,i)=>{ idx[y.d]=i; byD[y.d]=y; });
+  const clear=(k1,k2)=>{ const [d1,r,j1]=k1.split('|'), [d2,,j2]=k2.split('|'); return shSlots(byD[d1],+r).slice(+j1+1).concat(shSlots(byD[d2],+r).slice(0,+j2)).every(o=>!o.n.trim() && !o.t.trim()); };
+  const linkW=(k1,k2)=>{ const i1=idx[k1.split('|')[0]], i2=idx[k2.split('|')[0]]; return i1!=null && i2===i1+1 && i1%2===0 && clear(k1,k2); };
   SH_LINKS=Object.entries(stays).filter(([k,v])=>v.to && linkW(k,v.to)).map(([k,v])=>[k, v.to, v.c]);
   const prevTab=a.name+'_前週', fromPrev=w.days.some(x=>x.tab===prevTab), miss=w.days.filter(x=>!x.tab);
   let note='';
@@ -4006,7 +4008,7 @@ function viewShift(){
   // 広い画面：1週間を、シフト整形と同じく2日ずつ横に並べる
   const mixed=fromPrev && !w.days.every(z=>z.tab===prevTab);
   const weekHtml = `<div class="shweek"><div class="shwkin"><div class="shgrid">${w.days.map(y=>shDayTbl(y, a, d.today, stays, linkW, mixed && y.tab===prevTab)).join('')}</div><div class="shlinks"></div></div></div>`;
-  const leg = `<div class="shleg"><span><i style="color:var(--red)">赤字</i>＝カット（シフトに入っていない人。空室が出たときに声をかける候補）</span><span class="wid"><span class="pt"></span>水色＝店泊（次の日も同じ部屋）。隣の日の水色とは行の下の線で、下の並びの日とは<i class="shstay" style="margin:0 3px">→</i>でつなぎます</span><span class="nar"><span class="pt"></span>水色＝店泊（次の日も同じ部屋）。<i class="shstay" style="margin:0 3px">→</i>は、時間のあと＝次の日へ続く・名前の前＝前の日から続く</span><span>行を押すと、その日のその段の名前と時間を直せます（シフト整形に書きます）</span></div>`;
+  const leg = `<div class="shleg"><span><i style="color:var(--red)">赤字</i>＝カット（シフトに入っていない人。空室が出たときに声をかける候補）</span><span class="wid"><span class="pt"></span>水色＝店泊（次の日も同じ部屋）。隣の日の水色とは、あいだが空いていれば行の下の線で、あいだにカットの人がいるときと下の並びの日とは<i class="shstay" style="margin:0 3px">→</i>でつなぎます</span><span class="nar"><span class="pt"></span>水色＝店泊（次の日も同じ部屋）。<i class="shstay" style="margin:0 3px">→</i>は、時間のあと＝次の日へ続く・名前の前＝前の日から続く</span><span>行を押すと、その日のその段の名前と時間を直せます（シフト整形に書きます）</span></div>`;
   return bkBar('shift')+err+segs+note+chips+dayHtml+weekHtml+leg;
 }
 function shOpen(d0, r){
@@ -7504,7 +7506,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:d3749a2ffe93';
+const BUILD = 'AOS_BUILD:d3457e856ea9';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
