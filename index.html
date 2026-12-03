@@ -3926,7 +3926,8 @@ const shBg = c => { const x=String(c||'').toLowerCase(); return /^#[0-9a-f]{6}$/
 const shSlots = (x, r) => [0,1,2].map(j=>({n:String(x.cells[r][2*j]??''), t:String(x.cells[r][2*j+1]??''), red:shRed((x.fc[r]||[])[2*j]), bg:shBg((x.bg[r]||[])[2*j])||shBg((x.bg[r]||[])[2*j+1])}));
 // 店泊（水色の塗り）：その日と次の日の、同じ段（＝同じ部屋）で同じ人の水色どうしを結ぶ（2026-12-03 社長「水色の人はルームに泊まる。次の日も同じ部屋に行くので、青色と青色はつなげる」）
 // つなぎは、前の日の時間のあとと次の日の名前の前の「→」の印（押さえると相手の日付）。2つの水色のあいだに線は引かない
-// （あいだの3列目＝カットの列は、カットの人がいても空いていても青くしない。社長 12-03「桜の部分は青くしなくていい」「3列目が空白の時も、3列目に青い線をまたがなくていい」）。
+// （あいだの3列目は、カットの人がいても空いていても青くしない。社長 12-03「桜の部分は青くしなくていい」「3列目が空白の時も、3列目に青い線をまたがなくていい」）。
+// カットかどうかは列では決めず、マスの文字の色（赤字）で見る。3列目は赤字（カット）のことが多いが、出勤の時間によっては1〜3列目とも出勤（黒）になる（社長 12-03）。
 // 赤字＝カットはシフトに入っていない人（空室が出たときに声をかける候補）なので、水色でも組にしない。
 const shAdd = (ymd,n) => { const q=shP(ymd); return new Date(Date.UTC(q[0],q[1]-1,q[2]+n)).toISOString().slice(0,10); };
 const shBlue = c => { const x=shBg(c); if(!x) return false; const [r,g,b]=[1,3,5].map(i=>parseInt(x.slice(i,i+2),16)/255), mx=Math.max(r,g,b), dl=mx-Math.min(r,g,b); if(dl<0.15) return false;
@@ -4003,8 +4004,8 @@ function shOpen(d0, r){
   render();
 }
 BK_MODAL.shedit = m => bkModalWrap(`${shMD(m.d)}（${shDow(m.d)}）${esc(m.areaName)}・${m.r+1}段目`,
-  `<div class="hint" style="margin-bottom:10px">スプシ「シフト整形」の「${esc(m.tab)}」に書きます。時間は 12-20・21.5-5 のように書きます。文字の色（赤字＝カット）と塗り（店泊）は変わりません（変えるときはスプシで）。</div>`+
-  [0,1,2].map(j=>`<div class="field"><label>${j<2?`${j+1}組目`:'3列目'}${m.red[j]?'<span class="shcuttag">赤字（カット）</span>':''}</label><div class="shpair">${bkIn('n'+j, m.draft['n'+j], '名前')}${bkIn('t'+j, m.draft['t'+j], '時間（12-20）')}</div></div>`).join('')+
+  `<div class="hint" style="margin-bottom:10px">スプシ「シフト整形」の「${esc(m.tab)}」に書きます。時間は 12-20・21.5-5 のように書きます。文字の色（赤字＝カット）と塗り（店泊）は変わりません。カットの人を出勤にする（赤字→黒）など、色を変えるときはスプシで。</div>`+
+  [0,1,2].map(j=>`<div class="field"><label>${j+1}列目${m.red[j]?'<span class="shcuttag">赤字（カット）</span>':''}</label><div class="shpair">${bkIn('n'+j, m.draft['n'+j], '名前')}${bkIn('t'+j, m.draft['t'+j], '時間（12-20）')}</div></div>`).join('')+
   (m.error?`<div class="bkbad">${esc(m.error)}</div>`:''),
   `<button type="button" class="btn" data-act="close">キャンセル</button><button type="button" class="btn pri" data-act="sh-save" ${m.saving?'disabled':''}>${m.saving?'保存中…':'スプシに保存'}</button>`);
 async function shSave(){
@@ -4045,7 +4046,7 @@ function shDemo(){
       fc.push(['#000000','#000000','#000000','#000000','#ff0000','#ff0000']);
       bg.push(Array(6).fill('#ffffff')); }
     return {d:add(m,i), cells, fc, bg}; });
-  // 店泊の見本：その日の2組目（夜）と、次の日の同じ段の1組目（朝）を同じ人・水色に。日曜の夜は来週の月曜へ（stay の第3引数）
+  // 店泊の見本：その日の2列目（夜）と、次の日の同じ段の1列目（朝）を同じ人・水色に。日曜の夜は来週の月曜へ（stay の第3引数）
   const BL='#4dd0e1', stay=(days, r, i, nx)=>{ const nm='泊'+'ABCDEFG'[i]+'見本', a=days[i], b=i<6 ? days[i+1] : nx && nx[0];
     a.cells[r][2]=nm; a.cells[r][3]=i%3===2?'14-2':'21-5'; a.bg[r][2]=a.bg[r][3]=BL;
     if(i===0){ a.cells[r][4]='見本候補'; a.cells[r][5]='12-22'; }   // あいだにカットの人（赤字）
@@ -7488,7 +7489,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:74214ac1c946';
+const BUILD = 'AOS_BUILD:f4dc388eefc4';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
