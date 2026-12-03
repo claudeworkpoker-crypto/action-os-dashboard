@@ -526,6 +526,11 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .gdtime{font-variant-numeric:tabular-nums;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--panel2);color:var(--text);white-space:nowrap}
 .gdtime.now{background:var(--green-soft);color:var(--green)}
 .gdtime.full{background:var(--red-soft);color:var(--red)}
+.gdempty{padding:14px;font-size:14px;color:var(--sub)}
+/* エリアの切り替え（スマホだけ。PC は横に並ぶので出さない）。スマホでは選んだエリアの1枚だけを出す（2026-12-03） */
+.vseg.gdseg{display:none}   /* .vseg（あとに書いてある inline-flex）に負けないよう2つ重ねる */
+.gdblock.none{display:none}
+@media (max-width:640px){ .vseg.gdseg{display:flex} .gdgrid .gdblock{display:none} .gdgrid .gdblock.on{display:block} }
 .sqcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 14px}
 .sqcard.low{border-color:color-mix(in srgb,var(--red) 40%,var(--line))}
 .sqmeta{font-size:13px;color:var(--sub);margin-top:2px}
@@ -3241,6 +3246,7 @@ function gdTick(){ if(S.tab==='guide' && document.visibilityState==='visible' &&
 setInterval(gdTick, 5000);
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && S.tab==='guide' && !GD.loading) gdLoad(); });
 // 時間の書き方で色を分ける：最短（すぐ案内できる）は緑、完売・満は赤、それ以外（13:30 など）はふつう
+const gdKey = (b,i) => String(b.area||'').trim() || ('#'+i);  // エリアの切り替えで使う名札（名前が無いときは並び順）
 const gdTone = t => /最短/.test(t) ? 'now' : /完売|満|🈵|×|休/.test(t) ? 'full' : '';
 function viewGuide(){
   if(!cpOn()) return `<div class="bkcard"><b>窓口につながっていません</b><div class="hint" style="margin-top:6px">クーポンと同じ窓口を使います。設定画面の「クーポン（アンケートの当選）」に URL と鍵を入れると使えます。</div><div style="margin-top:10px"><button class="btn sm pri" data-act="settings">設定画面を開く</button></div></div>`;
@@ -3248,11 +3254,15 @@ function viewGuide(){
   const bar = `<div class="gdbar"><span class="gdat">${GD.loading&&!GD.blocks?'受付台帳から読んでいます…':GD.at?`${new Date(GD.at).toTimeString().slice(0,5)} に読み込み（30秒ごとに自動で読み直し）`:''}</span><span class="sp"></span><button type="button" class="btn gdre ${GD.loading?'spin':''}" data-act="gd-reload" ${GD.loading?'disabled':''}>${icon('refresh')}今すぐ更新</button></div>`;
   if(GD.error && !GD.blocks) return bar+`<div class="bkcard" style="color:var(--red)">${esc(GD.error)}</div>`;
   if(!GD.blocks) return bar;
-  const blocks = GD.blocks.filter(b=>b.rows && b.rows.length).map(b=>`<section class="gdblock">
-      <div class="gdhd">${esc(b.area||'')}<span class="cnt">${b.rows.length}人</span></div>
-      <div class="gdlist">${b.rows.map(([n,t])=>`<div class="gdrow"><span class="gdname">${esc(n)}</span><span class="gdtime ${gdTone(t)}">${esc(t)}</span></div>`).join('')}</div>
-    </section>`).join('');
-  return bar+(GD.error?`<div class="bkcard" style="color:var(--red);margin-bottom:10px">読み直しに失敗しました（前に読んだ内容を出しています）：${esc(GD.error)}</div>`:'')
+  // スマホでは、上の切り替え（柏・北千住など）で選んだエリアの1枚だけを出す。選んだエリアは開いている間だけ覚える（最初は、人がいるいちばん上のエリア）
+  const all = GD.blocks.map((b,i)=>({b, k:gdKey(b,i), n:(b.rows||[]).length})), live = all.filter(x=>x.n);
+  const sel = all.some(x=>x.k===S.gdArea) ? S.gdArea : (live[0]||all[0]||{}).k;
+  const seg = live.length && all.length>1 ? `<div class="vseg supvseg gdseg" role="tablist" aria-label="エリア">${all.map(x=>`<button type="button" role="tab" class="${x.k===sel?'on':''}" data-act="gd-area" data-a="${esc(x.k)}" aria-selected="${x.k===sel}">${esc(x.b.area||'（名前なし）')}<i class="svn">${x.n}</i></button>`).join('')}</div>` : '';
+  const blocks = live.length ? all.map(x=>`<section class="gdblock${x.k===sel?' on':''}${x.n?'':' none'}">
+      <div class="gdhd">${esc(x.b.area||'')}<span class="cnt">${x.n}人</span></div>
+      ${x.n?`<div class="gdlist">${x.b.rows.map(([n,t])=>`<div class="gdrow"><span class="gdname">${esc(n)}</span><span class="gdtime ${gdTone(t)}">${esc(t)}</span></div>`).join('')}</div>`:'<div class="gdempty">今は案内できる人がいません</div>'}
+    </section>`).join('') : '';
+  return bar+seg+(GD.error?`<div class="bkcard" style="color:var(--red);margin-bottom:10px">読み直しに失敗しました（前に読んだ内容を出しています）：${esc(GD.error)}</div>`:'')
     +`<div class="gdgrid">${blocks||'<div class="empty">今は案内できる人がいません</div>'}</div>
     <div class="hint" style="margin-top:12px">受付台帳の「最短」シートの左の表（セラピストと、案内できるいちばん早い時間）を、そのまま見ているだけです（書き換えません）。受付システムが台帳を更新すると、30秒以内にここにも出ます。</div>`;
 }
@@ -6607,6 +6617,7 @@ document.addEventListener('click', async e=>{
     case 'cp-clear': { CP.q=''; CP.sItems=null; CP.sq=''; render(); cpRefocus(0); break; }
     case 'cp-reload': cpLoad(); break;
     case 'gd-reload': gdLoad(); break;
+    case 'gd-area': S.gdArea=el.dataset.a; render(); break;
     case 'sq-reset': SQ.q=''; SQ.ther=''; SQ.tq=''; SQ.low=false; render(); break;
     case 'memo-clear': S.memoQ=''; render(); break;
     case 'pw-clearq': PWD.q=''; render(); break;
@@ -7002,7 +7013,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:598b15144129';
+const BUILD = 'AOS_BUILD:9581f4e9accc';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
