@@ -273,6 +273,9 @@ body.navopen .fab{display:none}
 .dkc.full,.dklegend i.full{background:var(--red-soft);color:var(--red)}
 .dkc.none,.dklegend i.none{background:var(--panel2);color:var(--faint)}
 .dkwho{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.dkc[data-act]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+@media (hover:hover){.dkc[data-act]:hover{filter:brightness(1.08);box-shadow:inset 0 0 0 1px currentColor}}
+.dkc.man .c{font-weight:700}   /* 手で × にした日（店休日など）は「手動」と出す */
 /* PC（幅900px以上）では、カレンダーを枠いっぱいに広げ、マスと文字を大きくする（スマホは前のまま。2026-12-03） */
 @media (min-width:900px){
   .dkcal{max-width:none;gap:6px}
@@ -3738,7 +3741,7 @@ function mtSave(){
 // 埋まりの元は TimeTree「面接予定」のピンク＋✈️ の予定。取り込み用のパソコン（ボスの Mac・スタッフの Windows）が30分ごとに数えて、
 // BOK の「出稼ぎ空室」シートへ書く（スタッフは入力しない）。ここでは組数まで見せる（セラピストの画面は ○ 空き・△ あと1組・× 埋まり だけ）。
 // 「今すぐ取り込む」は、BOK に印を付けるだけ。取り込み用のパソコンが1分ごとの見回りで見つけて取り込む
-const DK = {req:null, msg:null};   // req：今すぐ取り込むの途中（at＝頼んだ時刻〔BOK の時計〕・t0＝押した時刻〔この端末の時計〕・note＝いまの様子）・msg：最後の結果
+const DK = {req:null, msg:null, closing:false};   // closing：手動の × の付け外しの途中・req：今すぐ取り込むの途中（at＝頼んだ時刻〔BOK の時計〕・t0＝押した時刻〔この端末の時計〕・note＝いまの様子）・msg：最後の結果
 const DK_STALE_MS = 2*60*60*1000;  // これより前の取り込みは赤く出す
 const DK_SEEN_MS = 5*60*1000;      // 取り込み用のパソコンがこれより長く見回りに来ていなければ注意を出す
 const DK_NOPC_MS = 3*60*1000;      // 今すぐ取り込むを押してから、これだけ待ってもパソコンが見に来なければ「動いていない」
@@ -3759,16 +3762,18 @@ function dkCalHtml(d){
   let h='';
   for(let m=new Date(f.getFullYear(), f.getMonth(), 1); m<=l; m=new Date(m.getFullYear(), m.getMonth()+1, 1)){
     const y=m.getFullYear(), mo=m.getMonth(), last=new Date(y, mo+1, 0).getDate(), cnt=[0,0,0];
+    let man=0;
     let cells=wd+'<div class="dkc blank"></div>'.repeat(m.getDay());
     for(let day=1; day<=last; day++){
       const k=ymd(new Date(y, mo, day)), x=by[k];
       if(!x){ cells+=`<div class="dkc out"><span class="n">${day}</span></div>`; continue; }
-      const st=x.s==null ? null : Number(x.s);
+      const st=x.s==null ? null : Number(x.s), c=!!x.c;   // c：手で × にした日（店休日など。BOK v8.05〜）
       if(st!=null) cnt[st]++;
-      const tip=`${mo+1}/${day} ${st==null?'まだ取り込んでいません':DK_LAB[st]+'（'+x.n+'組）'}`;
-      cells+=`<div class="dkc ${st==null?'none':DK_CLS[st]}${k===d.today?' today':''}" title="${esc(tip)}"><span class="n">${day}</span><span class="m">${st==null?'－':DK_MARK[st]}</span><span class="c">${x.n?esc(x.n)+'組':''}</span></div>`;
+      if(c) man++;
+      const tip=`${mo+1}/${day} ${c?'手で × にした日（押すと外せます）':(st==null?'まだ取り込んでいません':DK_LAB[st]+'（'+x.n+'組）')+'（押すと × にできます）'}`;
+      cells+=`<div class="dkc ${st==null?'none':DK_CLS[st]}${c?' man':''}${k===d.today?' today':''}" role="button" tabindex="0" data-act="dk-close" data-d="${k}" data-on="${c?0:1}" title="${esc(tip)}"><span class="n">${day}</span><span class="m">${st==null?'－':DK_MARK[st]}</span><span class="c">${c?'手動':x.n?esc(x.n)+'組':''}</span></div>`;
     }
-    h+=`<div class="dkmonth"><div class="dkmhd"><b>${y!==thisYear?y+'年':''}${mo+1}月</b><span>空き ${cnt[0]}日・あと1組 ${cnt[1]}日・埋まり ${cnt[2]}日</span></div><div class="dkcal">${cells}</div></div>`;
+    h+=`<div class="dkmonth"><div class="dkmhd"><b>${y!==thisYear?y+'年':''}${mo+1}月</b><span>空き ${cnt[0]}日・あと1組 ${cnt[1]}日・埋まり ${cnt[2]}日${man?`（うち手動 ${man}日）`:''}</span></div><div class="dkcal">${cells}</div></div>`;
   }
   return h;
 }
@@ -3787,14 +3792,34 @@ BK_VIEW.dekasegi = () => {
   const v=d.viewers||[];
   return bkBar('dekasegi')+top+req+
     `<div class="bkcard"><div class="dkmhd" style="margin-left:0"><b>${esc(d.area||'柏')}・今日から60日</b><span>TimeTree「面接予定」のピンク＋✈️ の予定の数</span></div>
-      <div class="dklegend"><span><i class="free">○</i>空き（0組）</span><span><i class="one">△</i>あと1組（1組）</span><span><i class="full">×</i>埋まり（${full}組以上）</span><span><i class="none">－</i>まだ取り込んでいない</span></div>
+      <div class="dklegend"><span><i class="free">○</i>空き（0組）</span><span><i class="one">△</i>あと1組（1組）</span><span><i class="full">×</i>埋まり（${full}組以上）</span><span><i class="none">－</i>まだ取り込んでいない</span><span><i class="full">×</i>手動（店休日など。日を押して付け外し）</span></div>
       ${dkCalHtml(d)}
-      <div class="hint">セラピストの画面には組数を出さず、○ 空き・△ あと1組・× 埋まり だけを見せます（下に「ご希望の日はスタッフにご連絡ください。」）。直すのは TimeTree の予定です（ここでは直せません）。</div></div>
+      <div class="hint">セラピストの画面には組数を出さず、○ 空き・△ あと1組・× 埋まり だけを見せます（下に「ご希望の日はスタッフにご連絡ください。」）。組数を直すのは TimeTree の予定です（ここでは直せません）。</div>
+      <div class="hint" style="margin-top:6px">店休日など、組数によらず × にしたい日は、その日を押すと × にできます（「手動」と出て、セラピストの画面にも × で出ます。TimeTree は変わりません）。もう一度押すと外れて、組数どおりに戻ります。</div></div>
     <div class="bkcard" style="margin-top:12px"><b>見られるセラピスト（${v.length}人）</b>
       <div class="dkwho">${v.length?v.map(n=>`<span class="bktag">${esc(n)}</span>`).join(''):'<span class="hint">まだいません</span>'}</div>
       <div class="hint" style="margin-top:8px">見せる人は、セラピストDB の名簿の詳細の「BOK」の枠で決めます（「出稼ぎ」を「出稼ぎ」に。出稼ぎでも見せない人は「出稼ぎの空き状況」を「見せない」に）。保存すると BOK に写ります。</div>
       ${rdOn()?'<div style="margin-top:10px"><button type="button" class="btn sm" data-act="bok-open" data-k="therapists">セラピストDB の名簿を開く</button></div>':''}</div>`;
 };
+// 日を押して、手で × にする・外す（店休日など）。BOK の dekasegi.closed（v8.05〜）。返ってきた一覧で描き直す
+function dkClose(d, on){
+  if(DK.closing || !/^\d{4}-\d{2}-\d{2}$/.test(d||'')) return;
+  const p=d.split('-').map(Number), lab=`${p[1]}/${p[2]}`;
+  const x=((bk('dekasegi').data||{}).days||[]).find(y=>y.d===d)||{};
+  const now = x.n==null ? 'まだ取り込んでいない日' : `${DK_LAB[x.n>=2?2:x.n>=1?1:0]}・${x.n}組`;
+  const html = on
+    ? `<p>${lab} を × にします（店休日など）。</p>${x.n>=2?'<p class="sub">今は TimeTree の組数でも × です。手で × にしておくと、組数が減っても × のままです。</p>':''}<p class="sub">セラピストの画面にも × で出ます。TimeTree の予定は変わりません。外すときは、もう一度この日を押します。</p>`
+    : `<p>${lab} の手動の × を外します。</p><p class="sub">外すと、TimeTree の組数どおり（${esc(now)}）に戻ります。セラピストの画面も同じです。</p>`;
+  bkConfirm({title: on?`${lab} を × にしますか？`:`${lab} の × を外しますか？`, ok: on?'× にする':'外す', html, run: async()=>{
+    DK.closing=true;
+    try{
+      const j=await bokCall('dekasegi.closed', {d, on});
+      const s=bk('dekasegi'); s.data=j; s.loadedAt=Date.now(); s.at=hmNow();
+      toast(on?`${lab} を × にしました`:`${lab} の × を外しました`);
+    }catch(e){ toast(/知らない action/.test(e.message)?'BOK がまだ新しい版（v8.05）になっていないため、付け外しできません':e.message, true); }
+    finally{ DK.closing=false; render(); }
+  }});
+}
 async function dkRequest(){
   if(DK.req) return;
   const r=DK.req={t0:Date.now(), at:0, note:'取り込みを頼んでいます…'}; DK.msg=null; render();
@@ -3822,7 +3847,8 @@ function dkDemo(){
     const q=new URLSearchParams(location.search).get('dk')||'', t=new Date(), now=Date.now();
     const ymd = x => `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`;
     const pat=[0,0,1,0,2,0,0,3,1,0,0,2,0,1];
-    const days=[]; for(let i=0;i<60;i++){ const n=q==='new'?null:pat[i%pat.length]; days.push({d:ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate()+i)), n, s:n==null?null:(n>=2?2:n>=1?1:0)}); }
+    const shut=new Set(['2026-12-31','2027-01-01','2027-01-02','2027-01-03']);   // BOK の最初の手動の ×（年末年始の店休日）と同じ
+    const days=[]; for(let i=0;i<60;i++){ const n=q==='new'?null:pat[i%pat.length], d=ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate()+i)), c=shut.has(d); days.push({d, n, s:c?2:n==null?null:(n>=2?2:n>=1?1:0), c}); }
     BOK_DEMO._dk={ok:true, ready:q!=='new', area:'柏', full:2, today:days[0].d, days,
       syncedAt: q==='new'?0 : q==='old'?now-3*3600000 : now-12*60000, requestedAt:0,
       seenAt: q==='old'||q==='nopc'?now-40*60000 : now-30000,
@@ -3832,11 +3858,12 @@ function dkDemo(){
   return BOK_DEMO._dk;
 }
 BOK_DEMO['dekasegi.list'] = () => clone({...dkDemo(), now:Date.now()});
+BOK_DEMO['dekasegi.closed'] = p => { const d=dkDemo(), x=d.days.find(y=>y.d===p.d); if(!x) return {ok:false, error:'今日から60日の中の日だけ付け外しできます：'+p.d}; x.c=!!p.on; x.s=x.c?2:x.n==null?null:(x.n>=2?2:x.n>=1?1:0); return clone({...d, now:Date.now()}); };
 BOK_DEMO['dekasegi.request'] = () => {
   const d=dkDemo(), at=Date.now(); d.requestedAt=at;
   if(!d.nopc){
     setTimeout(()=>{ d.seenAt=Date.now(); }, 8000);
-    setTimeout(()=>{ d.syncedAt=d.seenAt=Date.now(); d.error=''; d.errorAt=0; d.ready=true; d.days.forEach((x,i)=>{ if(x.n==null) x.n=0; if(i===3) x.n=1; x.s=x.n>=2?2:x.n>=1?1:0; }); }, 20000);
+    setTimeout(()=>{ d.syncedAt=d.seenAt=Date.now(); d.error=''; d.errorAt=0; d.ready=true; d.days.forEach((x,i)=>{ if(x.n==null) x.n=0; if(i===3) x.n=1; x.s=x.c?2:x.n>=2?2:x.n>=1?1:0; }); }, 20000);
   }
   return {ok:true, requestedAt:at, seenAt:d.seenAt, now:at};
 };
@@ -6871,6 +6898,7 @@ document.addEventListener('click', async e=>{
       S.bok=k; if(k!=='rv' && BK_LOAD[k] && rvOn()) BK_LOAD[k](); else render(); break; }  // 開くたびに BOK から読み直す（空室情報は10分の決まり）
     case 'bk-reload': { const f=BK_LOAD[el.dataset.k]; if(f) f(); break; }
     case 'dk-req': dkRequest(); break;
+    case 'dk-close': dkClose(el.dataset.d, el.dataset.on==='1'); break;
     case 'mt-set': { const dr=MT.draft; if(!dr) break; const k=el.dataset.key; dr.keys=dr.keys.filter(x=>x!==k); if(el.dataset.v==='1') dr.keys.push(k); render(); break; }
     case 'mt-save': mtSave(); break;
     case 'st-week': case 'st-rooms': case 'st-links': case 'st-tg': case 'st-hime': case 'st-logo': case 'st-pass': stAct(a, el); break;
@@ -7247,7 +7275,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:37a981177bc0';
+const BUILD = 'AOS_BUILD:53357c1220d9';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
