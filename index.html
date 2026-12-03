@@ -342,6 +342,13 @@ body.navopen .fab{display:none}
 .btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:7px 12px;font-size:14px}
 @media (hover:hover){.btn:hover{background:var(--panel2)}}
 .btn.sm{padding:4px 9px;font-size:13px;border-radius:8px}
+.ico{display:inline-block;vertical-align:-0.16em;flex:none}
+.ico.lead{margin-right:.32em}
+.ico.fill{fill:currentColor}
+.btn .ico{margin-right:5px}
+.icin{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:1px solid var(--line);border-radius:5px;vertical-align:-4px;margin:0 2px;color:var(--sub)}
+.icin .ico{margin:0}
+.ico.navst{color:var(--amber);vertical-align:-1px}
 .btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
 @media (hover:hover){.btn.pri:hover{filter:brightness(1.05)}}
 .btn.danger{color:var(--red)}
@@ -366,6 +373,13 @@ input[type=date].inp{-webkit-appearance:none;appearance:none;display:block;min-w
 input[type=date].inp::-webkit-date-and-time-value{text-align:left;margin:0}
 input[type=date].inp::-webkit-datetime-edit{padding:0}
 .inp:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
+/* 選ぶ欄（select）の下向きの印：OS の小さな三角（右の線に寄って切れて見えた）をやめ、丸の中の下向きの線（Lucide の chevron）にそろえる。印の色は明るい／暗いで変える。未定・要入力の欄は赤（2026-12-03 社長「右に切れてる・丸で囲うなどデザインっぽく」） */
+:root{--selchev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='12' fill='%23ecebe6'/%3E%3Cpolyline points='8 10.5 12 14.5 16 10.5' fill='none' stroke='%236b6a66' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--selchev-red:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='12' fill='%23f8dede'/%3E%3Cpolyline points='8 10.5 12 14.5 16 10.5' fill='none' stroke='%23d33f3f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+@media (prefers-color-scheme: dark){ :root{--selchev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='12' fill='%232e2f35'/%3E%3Cpolyline points='8 10.5 12 14.5 16 10.5' fill='none' stroke='%23b4b4ba' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--selchev-red:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='12' fill='%234a2a2d'/%3E%3Cpolyline points='8 10.5 12 14.5 16 10.5' fill='none' stroke='%23ff8a8a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")} }
+select.inp{-webkit-appearance:none;appearance:none;cursor:pointer;padding-right:42px !important;text-overflow:ellipsis;background-image:var(--selchev);background-repeat:no-repeat;background-position:right 9px center;background-size:22px 22px}
+select.inp:hover{border-color:color-mix(in srgb, var(--sub) 45%, var(--line))}
+select.inp:disabled{cursor:default;opacity:.6}
+select.btn{-webkit-appearance:none;appearance:none;cursor:pointer;padding-right:30px !important;background-image:var(--selchev);background-repeat:no-repeat;background-position:right 6px center;background-size:18px 18px}  /* ボタンの形の選ぶ欄（いつかやるの移す先など）も同じ印 */
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px;font-size:13px}
 .seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -589,7 +603,7 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .shptitle{font-size:15px;font-weight:600;flex:1;min-width:0}
 .shptitle b{margin-left:8px;color:var(--accent)}
 .shplay{display:grid;gap:14px}
-@media (min-width:900px){ .shplay{grid-template-columns:minmax(340px,0.9fr) minmax(0,1.3fr);align-items:start} .shplay .shpaper{position:sticky;top:12px} }
+@media (min-width:900px){ .shplay{grid-template-columns:minmax(340px,1.15fr) minmax(0,1fr);align-items:start} .shplay .shpaper{position:sticky;top:12px} }
 .shplist{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
 .shprow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);min-height:46px;box-sizing:border-box}
 .shprow:last-child{border-bottom:0}
@@ -603,8 +617,8 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .shpnone{color:var(--faint);font-size:12.5px}
 .shpnote{font-size:11.5px;color:var(--sub);margin-top:3px}
 .shpwarn{font-size:11.5px;color:var(--red);margin-top:3px;font-weight:600}
-.shpsel.inp{width:auto;min-width:108px;flex:none;padding:7px 8px;font-size:15px}
-.shpsel.none{color:var(--red);border-color:color-mix(in srgb, var(--red) 45%, var(--line))}
+.shpsel.inp{width:140px;flex:none;padding:7px 42px 7px 12px;font-size:15px}
+.shpsel.none{color:var(--red);border-color:color-mix(in srgb, var(--red) 45%, var(--line));background-image:var(--selchev-red)}
 .shphint{font-size:12px;color:var(--faint);margin:10px 2px 0;line-height:1.6}
 /* できあがりのルーム表（画面の見本。社長 12-03「時間が切れる・文字が大きい・チープ。シンプルで洗練された感じに」）
    印刷（#rwprint の rwPrintTable）は今までどおり。画面では金庫（円）の欄と柏の ¥ は出さない（どちらも印刷で手書きするための欄） */
@@ -612,8 +626,7 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .shpaper .phd{display:flex;align-items:baseline;gap:10px;margin:0 2px 12px}
 .shpaper .pt{font-size:15px;font-weight:600;letter-spacing:.02em}
 .shpaper .pd{font-size:13px;color:var(--sub)}
-.shpaper .pcols{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
-@container (max-width:520px){ .shpaper .pcols{grid-template-columns:1fr} }   /* 狭いときは北千住と柏を縦に並べる */
+.shpaper .pcols{display:grid;grid-template-columns:1fr;gap:12px;align-items:start}   /* 出すのは、いま割り当てている店の分だけ */
 .shpv{border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .shpv.k{--ac:#5b7ec2} .shpv.s{--ac:#4f9b6c}
 .shpv header{display:flex;align-items:center;gap:7px;padding:7px 10px;font-size:12.5px;font-weight:600;background:var(--panel2);border-bottom:1px solid var(--line)}
@@ -716,7 +729,7 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .pwbar .inp,.supsearch .inp{height:40px;padding-top:0;padding-bottom:0}
 .pwbar>.btn,.supsearch>.btn{height:40px;padding:0 14px;font-size:14px;border-radius:10px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex:none}
 .pwbar>.iconbtn{width:40px;height:40px;flex:none;border-radius:10px}
-.pwbar select.inp{width:auto;flex:none;max-width:240px;padding:0 34px 0 12px;-webkit-appearance:none;appearance:none;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9893' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:14px}
+.pwbar select.inp{width:auto;flex:none;max-width:240px;padding:0 42px 0 12px}
 .btn.tgl{color:var(--sub)}
 .btn.tgl svg{width:14px;height:14px}
 .btn.tgl.on{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--accent);font-weight:600}
@@ -979,6 +992,7 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .rdgrid .field{margin-bottom:10px}
 .rdgrid .field.wide{grid-column:1/-1}
 .rdf.need .inp{border-color:var(--red);background:var(--red-soft)}
+.rdf.need select.inp{background-image:var(--selchev-red)}
 .rdunit{display:flex;align-items:center;gap:6px}
 .rdunit span{color:var(--sub);font-size:13px;flex:none}
 .rdstars{display:flex;align-items:center;gap:2px;min-height:40px}
@@ -1193,7 +1207,7 @@ button.rwbd{cursor:pointer;width:100%;padding:4px 0}
 .rdqf .inp{height:40px;padding-top:0;padding-bottom:0}
 .rdqf .cpq{min-width:0;flex:none}
 .rdqrow{display:flex;gap:6px}
-.rdqrow select.inp{flex:1;min-width:0;-webkit-appearance:none;appearance:none;padding:0 34px 0 12px;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a9893' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:14px}
+.rdqrow select.inp{flex:1;min-width:0;padding:0 42px 0 12px}
 .rdqrow .iconbtn{width:40px;height:40px;flex:none;border-radius:10px}
 .rditem .rdmeta{display:flex;flex-wrap:wrap;gap:2px 14px}
 @media (max-width:640px){
@@ -1538,6 +1552,7 @@ body.modalopen .toast{bottom:calc(86px + env(safe-area-inset-bottom))}
 .bcell.na{background:var(--panel2);color:var(--faint);cursor:default}
 .brow{display:grid;grid-template-columns:80px minmax(0,1fr) minmax(0,1.3fr);gap:6px}
 .brow .inp{padding:8px 10px;font-size:15px}
+.brow select.inp{padding-right:34px !important;background-position:right 6px center}  /* 1文字（済・未・－）の狭い欄なので、印の余白を詰める */
 .btools{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
 .btools .bq{flex:1 1 200px;margin:0}
 .btools .inp{padding:7px 10px;font-size:15px}
@@ -1622,8 +1637,16 @@ const ICON = {
   chart:'<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
   clip:'<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><line x1="8" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="13" y2="15"/>',
   clock:'<circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/>',
+  printer:'<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
+  bed:'<path d="M2 4v16"/><path d="M2 8h18a2 2 0 0 1 2 2v10"/><path d="M2 17h20"/><path d="M6 8v9"/>',
+  alert:'<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  down:'<polyline points="6 9 12 15 18 9"/>',
   grip:'<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
 };
+// 文の中・ボタンの中に置く小さなアイコン（絵文字は使わない。2026-12-03 社長「絵文字みたいなチープなアイコンは使わない。フリーのアイコンで洗練された感じに」）
+// アイコンの形は Lucide（無料・ISC ライセンス。メニューの線画アイコン＝Feather の後継で、線の太さ・角の丸めが同じ）。
+// cls：'lead'＝後ろに文字が続く（少し空ける）・'fill'＝塗りつぶし（ピン留めの星など）
+const ico = (n, sz=14, cls='') => icon(n).replace('<svg', `<svg width="${sz}" height="${sz}" class="ico${cls?' '+cls:''}" aria-hidden="true" focusable="false"`);
 const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICON[n]}</svg>`;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -2179,7 +2202,7 @@ const RUN_ST = {
   closed:{label:'完了', cls:'', attn:false},
 };
 // ▶ の作業フォルダ：runs.json の workdir・aos_dir・proj_dir は、実行係の動いている PC（スタッフの PC）の場所。
-// ほかのパソコン（社長の Mac など）で ▶ を使うときは、設定画面の「この端末で ▶ を使う」で、その端末の場所を決める（この端末のブラウザにだけ保存）。
+// ほかのパソコン（社長の Mac など）で ▶ を使うときは、設定画面の「この端末で実行ボタンを使う」で、その端末の場所を決める（この端末のブラウザにだけ保存）。
 // 決めてあればそちらを使い、実行係の PC の場所は使わない。決めておらず、実行係の場所がこの端末の OS の形でないとき（Mac で C:\… など）は ▶ を止めて案内する（2026-11-28 社長）
 const devWork = () => safeGet(LS.devWork)||'', devAos = () => safeGet(LS.devAos)||'';
 const DEV_ID = (()=>{ let v=safeGet(LS.devId); if(!v){ v='d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); safeSet(LS.devId, v); } return v; })();
@@ -2432,7 +2455,7 @@ function viewRuns(){
       ${body}
       ${ctl}</div>`;
   };
-  return `<div class="runs">${list.length? list.map(card).join('') : `<div class="plain"><div class="empty">進行中のスレッドはありません。${IS_MAC_DESKTOP?'':'PC のダッシュボードで、'}タスクの右の ▶ から Claude のスレッドを立てられます。</div></div>`}
+  return `<div class="runs">${list.length? list.map(card).join('') : `<div class="plain"><div class="empty">進行中のスレッドはありません。${IS_MAC_DESKTOP?'':'PC のダッシュボードで、'}タスクの右の <span class="icin" title="実行ボタン">${ico('play',10)}</span> から Claude のスレッドを立てられます。</div></div>`}
     ${hist.length?`<div class="monthhd">最近の履歴</div><div class="plain">${hist.map(r=>`<div class="prow"><div class="t">${esc(r.task)}${r.parent?`<div class="hint">親タスク：${esc(r.parent)}</div>`:''}${r.closed_why?`<div class="hint">自動で閉じました（${esc(r.closed_why)}）</div>`:''}</div><div class="d">${RUN_ST[r.status].label}</div></div>`).join('')}</div>`:''}</div>`;
 }
 
@@ -3154,12 +3177,12 @@ function devRunField(){
   const w=devWork(), a=devAos(), ph=IS_WIN?'C:\\dev\\salon-os':'/Users/（名前）/dev/salon-os', pa=IS_WIN?'C:\\dev\\action-os':'/Users/（名前）/dev/staff-action-os';
   return `<form class="field" data-act="save-devrun" autocomplete="off"><label>この端末の場所</label>
     <div class="subl">
-      <div class="hint">作業フォルダ（▶ でスレッドを開く場所）</div>
+      <div class="hint">作業フォルダ（<span class="icin" title="実行ボタン">${ico('play',10)}</span> でスレッドを開く場所）</div>
       <input class="inp" name="work" value="${esc(w)}" placeholder="${esc(ph)}" autocapitalize="off" spellcheck="false">
       <div class="hint" style="margin-top:6px">Action OS（このリポジトリ）の手元の場所（終わったときの完了処理に使う）</div>
       <input class="inp" name="aos" value="${esc(a)}" placeholder="${esc(pa)}" autocapitalize="off" spellcheck="false">
       <div class="row" style="display:flex;gap:6px;justify-content:flex-end">${w?'<button type="button" class="btn sm danger" data-act="devrun-forget">この端末から消す</button>':''}<button class="btn sm pri">保存</button></div>
-    </div><div class="hint" style="margin-top:6px">実行係の動いている PC では空のままにしてください（実行係が記録した場所${S.workdir?`＝${esc(S.workdir)}`:''}を使います）。ほかのパソコンで ▶ を使うときだけ、そのパソコンの場所を入れます。この端末のブラウザにだけ保存されます。ほかの端末で開いたスレッドの進み具合は、実行の画面に出ません。</div></form>`;
+    </div><div class="hint" style="margin-top:6px">実行係の動いている PC では空のままにしてください（実行係が記録した場所${S.workdir?`＝${esc(S.workdir)}`:''}を使います）。ほかのパソコンで <span class="icin" title="実行ボタン">${ico('play',10)}</span> を使うときだけ、そのパソコンの場所を入れます。この端末のブラウザにだけ保存されます。ほかの端末で開いたスレッドの進み具合は、実行の画面に出ません。</div></form>`;
 }
 function cpField(){
   const c=cpConf();
@@ -4087,7 +4110,7 @@ function shpView(sh, cls){
 const shpDateJa = d => { const p=shP(d); return `${p[1]}月${p[2]}日（${shDow(d)}）`; };
 function viewShiftPlan(){
   const s=bk('shift'), d=s.data;
-  const head = tm => `<div class="shphead"><button type="button" class="btn sm" data-act="sh-plan-off">← 週間シフト</button><div class="shptitle">翌日のルーム割り当て${tm?`<b>${shMD(tm)}（${shDow(tm)}）</b>`:''}</div>${tm?'<button type="button" class="btn sm" data-act="sh-plan-print" title="できあがりのルーム表（北千住・柏）を A4 縦1枚で印刷">🖨 印刷</button>':''}</div>`;
+  const head = tm => `<div class="shphead"><button type="button" class="btn sm" data-act="sh-plan-off">${ico('back',14)}週間シフト</button><div class="shptitle">翌日のルーム割り当て${tm?`<b>${shMD(tm)}（${shDow(tm)}）</b>`:''}</div>${tm?'<button type="button" class="btn sm" data-act="sh-plan-print" title="できあがりのルーム表（北千住・柏）を A4 縦1枚で印刷">'+ico('printer',14)+'印刷</button>':''}</div>`;
   if(!d || !(d.areas||[]).length || !d.today){ const w=bkWait('shift'); return bkBar('shift')+head('')+(w||'<div class="plain"><div class="empty">週間シフトがありません</div></div>'); }
   if(rdOn() && RD.rows===null && !RD.loading && !RD.error) setTimeout(rdLoad,0);   // フルネームはセラピストDB（在籍）から
   const tm=shAdd(d.today,1), all=d.areas.map(a=>({a, P:shpPlan(a,tm), rooms:shpRooms(a)}));
@@ -4119,8 +4142,8 @@ function viewShiftPlan(){
     };
     const list = `<div class="shplist">${P.rows.map(rowH).join('')}</div>`;
     const sh = z => z.P.x && z.P.x.tab && z.rooms.length ? shpSheet(z.a, z.P, z.rooms) : null;
-    const kz=all.find(z=>z.a.k==='kita'), sz=all.find(z=>z.a.k==='kashiwa');
-    const paper = `<div class="shpaper"><div class="phd"><span class="pt">ルーム割</span><span class="pd">${esc(shpDateJa(tm))}</span></div><div class="pcols">${kz?shpView(sh(kz),'k'):''}${sz?shpView(sh(sz),'s'):''}</div><div class="pfoot">印刷すると、シフト整形の形の表（金庫（円）の欄・柏の ¥ 付き）になります。</div></div>`;
+    // 右（スマホは下）の表は、いま割り当てている店（上の切り替え）の分だけ。印刷は北千住・柏を並べる（2026-12-03 社長）
+    const paper = `<div class="shpaper"><div class="phd"><span class="pt">ルーム割</span><span class="pd">${esc(shpDateJa(tm))}</span></div><div class="pcols">${shpView(sh(cur), cur.a.k==='kashiwa'?'s':'k')}</div><div class="pfoot">印刷すると、北千住・柏を並べたシフト整形の形の表（金庫（円）の欄・柏の ¥ 付き）になります。</div></div>`;
     body = sum+issH+`<div class="shplay"><div>${list}</div>${paper}</div>`;
   }
   const hint = `<div class="shphint">週間シフトの翌日（${shMD(tm)}（${shDow(tm)}））の出勤の人（黒字）だけを段ごとに出します。赤字（カット）の人は出しません。段ごとに部屋を選ぶと、右（スマホは下）のルーム表ができあがります。名前は、セラピストDB で1人に決まればフルネームにします。割り当ては、置き場が決まるまで、この端末にだけ残ります。松の屋・送信表・BOK には書きません。</div>`;
@@ -4146,7 +4169,7 @@ function viewShift(){
   const {d, a, w, day}=c, ws=a.weeks||[];
   const err = s.error ? `<div class="bkbad">読み直せませんでした：${esc(s.error)}（前に読んだ中身を出しています）</div>` : '';
   const seg = (items) => `<div class="vseg sm" role="tablist">${items.map(([act,k,v,l,on])=>`<button type="button" role="tab" class="${on?'on':''}" data-act="${act}" data-${k}="${v}" aria-selected="${on}">${l}</button>`).join('')}</div>`;
-  const segs = `<div class="shsegs">${seg(d.areas.map(x=>['sh-area','a',x.k,esc(x.name),x.k===a.k]))}${ws.length>1?seg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk])):''}<button type="button" class="btn sm shplanb" data-act="sh-plan" title="週間シフトの翌日の分から、段ごとに部屋を割り当ててルーム表を作る">🏠 翌日のルーム割り当て</button></div>`;
+  const segs = `<div class="shsegs">${seg(d.areas.map(x=>['sh-area','a',x.k,esc(x.name),x.k===a.k]))}${ws.length>1?seg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk])):''}<button type="button" class="btn sm shplanb" data-act="sh-plan" title="週間シフトの翌日の分から、段ごとに部屋を割り当ててルーム表を作る">${ico('bed',15)}翌日のルーム割り当て</button></div>`;
   if(a.error) return bkBar('shift')+err+segs+`<div class="bkbad">${esc(a.error)}</div>`;
   if(!w) return bkBar('shift')+err+segs+'<div class="plain"><div class="empty">週間シフトがありません</div></div>';
   const stays=shStays(a);   // 店泊のつなぎ（→の印）
@@ -4592,8 +4615,8 @@ BK_VIEW.surveyImport = () => {
         ${it.matchMessage?`<div class="bkwarn" style="margin:6px 0 0">${esc(it.matchMessage)}。本人には登録できません（Telegram だけ送れます）。</div>`:''}
         ${SI.fails[it.row]?`<div class="bkbad" style="margin:6px 0 0">送れませんでした：${esc(SI.fails[it.row])}</div>`:''}
         <div class="sitog">
-          <button type="button" class="${pk.tg&&tgOk?'on':''}" data-act="si-tog" data-row="${it.row}" data-f="tg" ${!tgOk||busy?'disabled':''}>${pk.tg&&tgOk?'✓ ':''}送る（Telegram）</button>
-          <button type="button" class="${pk.app&&it.matchedName?'on':''}" data-act="si-tog" data-row="${it.row}" data-f="app" ${!it.matchedName||busy?'disabled':''}>${pk.app&&it.matchedName?'✓ ':''}本人にも送る</button>
+          <button type="button" class="${pk.tg&&tgOk?'on':''}" data-act="si-tog" data-row="${it.row}" data-f="tg" ${!tgOk||busy?'disabled':''}>${pk.tg&&tgOk?ico('check',13,'lead'):''}送る（Telegram）</button>
+          <button type="button" class="${pk.app&&it.matchedName?'on':''}" data-act="si-tog" data-row="${it.row}" data-f="app" ${!it.matchedName||busy?'disabled':''}>${pk.app&&it.matchedName?ico('check',13,'lead'):''}本人にも送る</button>
         </div>
         ${SI.editing[it.row]?`<textarea class="inp" data-siedit="${it.row}" rows="8" style="margin-top:8px">${esc(txt)}</textarea>`:`<div class="bkquote" style="margin:8px 0 0">${esc(txt)}</div>`}
         <div style="text-align:right;margin-top:6px"><button type="button" class="btn sm" data-act="si-edit" data-row="${it.row}" ${busy?'disabled':''}>${SI.editing[it.row]?'直し終わる':'本文を直す'}</button></div>
@@ -4627,7 +4650,7 @@ async function siSend(plan){
       const r=res.find(y=>Number(y.row)===Number(x.it.row)) || res[k] || {ok:false, error:'返事がありませんでした'};
       if(r.ok){
         delete SI.fails[x.it.row];
-        SI.prog.lines.push(`<span style="color:var(--green)">✓</span> ${nm(x)}（${esc((r.done||[]).join('・'))}）`);
+        SI.prog.lines.push(`<span style="color:var(--green)">${ico('check',13)}</span> ${nm(x)}（${esc((r.done||[]).join('・'))}）`);
         if(SI.mark){ d.items=(d.items||[]).filter(it=>it.row!==x.it.row); if(typeof d.total==='number') d.total=Math.max(0,d.total-1); }
         else if(SI.pick[x.it.row]) SI.pick[x.it.row]={tg:false, app:false};  // 色を塗らないときは一覧に残るので、二重に送らないようチェックを外す
       } else if(SI_ALREADY.test(r.error||'')){  // ほかの人がもう送った回答（BOK が色を見て止めた）。一覧から外す
@@ -5147,7 +5170,7 @@ function rdConfirmHtml(m){
   const title = isNew ? (ng?'受け入れNG に登録しますか？':'この内容で登録しますか？') : `「${who}」をこの内容で保存しますか？`;
   return `<div class="ov ovdim" data-act="close-ov"><form class="modal rdmodal" data-act="save-rd" autocomplete="off">
     <div class="mhd"><h2>${title}</h2></div>
-    ${warn.map(w=>`<div class="rdalert">⚠ ${w}</div>`).join('')}
+    ${warn.map(w=>`<div class="rdalert">${ico('alert',14,'lead')}${w}</div>`).join('')}
     <div class="rddiffs">${rows||'<div class="hint">（変える欄はありません）</div>'}</div>
     <div class="hint" style="margin-top:10px">${where}</div>
     ${m.saving?`<div class="rdnotice" style="margin-top:10px">${isNew?'登録':'保存'}しています…（最大90秒）</div>`:''}
@@ -5183,7 +5206,7 @@ BK_MODAL.rdp = m => {
   else if(m.loading && !isNew) body+='<div class="rdnotice">最新の内容を読み込んでいます…</div>';
   if(!isNew){
     body+=rdProfHtml(m);
-    if(rdIsBlank(r)) body+='<div class="rdalert pink">⚠ 条件が未入力です。BK本指名・BKフリー・指名料を入れて保存してください。入れるまで受付で担当として選べません。</div>';
+    if(rdIsBlank(r)) body+='<div class="rdalert pink">'+ico('alert',14,'lead')+'条件が未入力です。BK本指名・BKフリー・指名料を入れて保存してください。入れるまで受付で担当として選べません。</div>';
     body+=rdPaneTabs(m, [['cast','名簿'],['feat','特徴（ご案内用）'],['hist',`変更履歴${m.hist&&m.hist.length?` ${m.hist.length}`:''}`]]);
   }
   if(pane==='cast') RD_LAYOUT.forEach(g=>{ const ks=g.k.filter(k=>!(isNew && k==='status')); body+=`<section class="rdsec"><h3>${esc(g.t)}${g.s?`<small>${esc(g.s)}</small>`:''}</h3><div class="rdgrid">${ks.map(k=>rdFieldHtml(rdFdef(k), m, dis)).join('')}</div></section>`; });
@@ -5303,8 +5326,8 @@ function rdSyncHtml(){
   const sum = bad.length ? `<span class="rdsyst bad">${icon('x')}反映に失敗：${esc(bad.map(x=>x[1]).join('・'))}</span>`
     : done.length===RD_SYNC.length ? `<span class="rdsyst ok" title="受付・シフト収集・特徴DB・BOK">${icon('check')}4か所に反映済み</span>${last?`<span class="rdsyat">${esc(hm(last))}</span>`:''}`
     : '<span class="rdsyst">反映：まだ動いていない所があります</span>';
-  const chips=RD_SYNC.map(([k,l])=>{ const x=s[k]; return x ? `<span class="bktag ${x.ok?'green':'red'}" title="${esc(x.msg||'')}">${l}：${x.ok?'○':'× 失敗'} ${hm(x.at)}</span>` : `<span class="bktag">${l}：未実行</span>`; }).join('');
-  return `<div class="rdsync${bad.length?' bad':''}"><button type="button" class="rdsysum" data-act="rd-syncx" aria-expanded="${open}">${sum}<span class="rdcaret">${open?'▴':'▾'}</span></button><span class="sp"></span>
+  const chips=RD_SYNC.map(([k,l])=>{ const x=s[k]; return x ? `<span class="bktag ${x.ok?'green':'red'}" title="${esc(x.msg||'')}">${l}：${x.ok?ico('check',12):ico('x',12,'lead')+'失敗'} ${hm(x.at)}</span>` : `<span class="bktag">${l}：未実行</span>`; }).join('');
+  return `<div class="rdsync${bad.length?' bad':''}"><button type="button" class="rdsysum" data-act="rd-syncx" aria-expanded="${open}">${sum}<span class="rdcaret">${ico(open?'up':'down',14)}</span></button><span class="sp"></span>
       <button type="button" class="btn sm" data-act="rd-sync" ${RD.syncing?'disabled':''}>${RD.syncing?'反映中…（最大90秒）':'今すぐ反映'}</button></div>
     ${open?`<div class="rdsyncd">${chips}</div>`:''}${bad.length?`<div class="rderr">${bad.map(([k,l])=>`${l}：${esc(s[k].msg||'')}`).join('<br>')}</div>`:''}`;
 }
@@ -5355,7 +5378,7 @@ const rdBadge = n => rdInGuide(n) ? RD_GBADGE : rdIsMaterial(n) ? RD_MBADGE : ''
 const rdSafeUrl = u => /^https?:\/\//i.test(String(u||'').trim()) ? String(u).trim() : '';
 const rdAnStarN = v => Math.min(3, (String(v||'').match(/[☆★]/g)||[]).length);
 const rdAnStars = v => { const n=rdAnStarN(v); return n ? `<span class="rdstarw" title="おすすめ度 ${n}"><span class="rdstar">${'★'.repeat(n)}</span><span class="rdfaint">${'★'.repeat(3-n)}</span></span>` : ''; };
-const rdAnDone = r => String((r||{})['作り込み完了']||'').trim() ? '<span class="rddone">✔ 完成</span>' : '';
+const rdAnDone = r => String((r||{})['作り込み完了']||'').trim() ? '<span class="rddone">'+ico('check',12,'lead')+'完成</span>' : '';
 function rdAnSpec(r){ const p=[]; ['年齢','身長'].forEach(k=>{ if(r[k]) p.push(r[k]+RD_UNIT[k]); }); if(r['カップ']) p.push(r['カップ']+'カップ'); return p.join(' / '); }
 function rdAnImg(r){ const f=RD.an.fields.find(x=>x.type==='image'); return rdSafeUrl(f ? String(r[f.name]||'').split(/\s+/)[0] : ''); }
 const rdPho = (r, big) => { const u=rdAnImg(r); return `<span class="rdpho${big?' big':''}">${u?`<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<span>${esc(String(r['名前']||'？').slice(0,1))}</span></span>`; };
@@ -5388,7 +5411,7 @@ function rdAnFmt(f, v){
   if(f.type==='multi') return rdSplit(v).map(t=>`<span class="rdtag">${esc(t)}</span>`).join('');
   if(f.type==='url'){ const u=rdSafeUrl(v); return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`:esc(v); }
   if(f.name==='おすすめ度') return rdAnStars(v)||esc(v);
-  if(f.type==='check') return v?'<span class="rddone">✔ 完成</span>':'';
+  if(f.type==='check') return v?'<span class="rddone">'+ico('check',12,'lead')+'完成</span>':'';
   if(f.type==='number' && RD_UNIT[f.name]) return esc(v+RD_UNIT[f.name]);
   return esc(v);
 }
@@ -5512,7 +5535,7 @@ BK_MODAL.rdpdf = m => {
     </div>
     ${info}
     ${m.error?`<div class="rderr">${esc(m.error)}</div>`:''}
-    ${m.done?`<div class="rdhit no">✓ ${esc(m.done)}</div>`:''}
+    ${m.done?`<div class="rdhit no">${ico('check',14,'lead')}${esc(m.done)}</div>`:''}
     <div class="actions"><button type="button" class="btn" data-act="close">${m.done?'閉じる':'やめる'}</button><button type="button" class="btn pri" data-act="rd-pdfsave" ${p&&p.rows.length&&!m.saving&&!m.reading?'':'disabled'}>${m.saving?'保存しています…':'この内容で保存'}</button></div>
   </div></div>`;
 };
@@ -5544,8 +5567,8 @@ function rdViewNg(){
       <div class="rdqf rdqst"><span class="lb">状態</span><div class="rdqrow"><select class="inp" data-rds="nfst" aria-label="状態で絞る">${[['NG','NG の人'],['解除','解除した人'],['','すべて']].map(([v,l])=>`<option value="${v}" ${st===v?'selected':''}>${l}</option>`).join('')}</select>${rdReloadBtn(N)}</div></div>
     </div>`;
   const hit = (!searching ? '' : rows.length
-    ? `<div class="rdhit yes">⚠ 受け入れNGに当てはまる可能性がある人：${rows.length} 人${strong?`（うち強く一致 ${strong} 人）`:''}。一致した項目を確かめてください</div>`
-    : `<div class="rdhit no">✓ 受け入れNG${st?`（${esc(st)}）`:''}に当てはまる人はいません</div>`) +
+    ? `<div class="rdhit yes">${ico('alert',14,'lead')}受け入れNGに当てはまる可能性がある人：${rows.length} 人${strong?`（うち強く一致 ${strong} 人）`:''}。一致した項目を確かめてください</div>`
+    : `<div class="rdhit no">${ico('check',14,'lead')}受け入れNG${st?`（${esc(st)}）`:''}に当てはまる人はいません</div>`) +
     (other ? `<div class="rdhit other">状態が「${esc(st)}」以外の人にも ${other} 人当てはまります（状態を「すべて」にすると出ます）</div>` : '');
   const notice = N.notice ? `<div class="rdnotice">${N.notice} <button type="button" class="btn sm" data-act="rd-ngnotice-x">閉じる</button></div>` : '';
   const list=rows.map(({r,m})=>`<div class="rditem${searching&&rdNgStrong(m)?' strong':''}" role="button" tabindex="0" data-act="rd-ng" data-id="${esc(r.id)}"><div class="top"><span class="nm">${esc(r.honmei)}${r.kana?`<span class="rdsubn">（${esc(r.kana)}）</span>`:''}</span>${m.map(t=>`<span class="rdmt">${t}が一致</span>`).join('')}${st?'':`<span class="bktag ${r.st==='NG'?'red':''}">${esc(r.st||'—')}</span>`}</div>
@@ -5812,7 +5835,7 @@ function billsWarnHtml(){
   const w=billsWarnInfo(); if(!w || (!w.cur.n && !w.prev.n) || S.tab!=='notes') return '';
   // 1行だけ出す（2026-12-01 社長。スクロールしても止まるので、スマホで場所を取らないように）。知らせ全体を押すと公共料金の画面へ。内訳はマウスを乗せると出る
   const tip=[w.cur.n?`${billsMonthName(w.ym)}の未払い ${w.cur.n} 件（${billsBy(w.cur)}）`:'', w.prev.n?`${billsMonthName(w.pym)}の未払い ${w.prev.n} 件（${billsBy(w.prev)}）`:''].filter(Boolean).join('\n');
-  return `<div class="bwstick"><button type="button" class="bwarn bwone" data-act="tab" data-k="bills" title="${esc(tip)}"><span class="bwt">⚠ <b>未払いの公共料金があります。至急確認してください</b></span>${icon('chev')}</button></div>`;
+  return `<div class="bwstick"><button type="button" class="bwarn bwone" data-act="tab" data-k="bills" title="${esc(tip)}"><span class="bwt">${ico('alert',14,'lead')}<b>未払いの公共料金があります。至急確認してください</b></span>${icon('chev')}</button></div>`;
 }
 const billsFile = (fn,msg) => mutateFile('bills.md', t=>{ const d=parseBills(t); if(fn(d)===false) return false; return serializeBills(d); }, msg, BILLS_INIT);
 function billsOp(label, fn, msg){ enqueue(label, ()=>{ if(S.bills) fn(S.bills); }, ()=>billsFile(fn, msg)); }
@@ -5846,7 +5869,7 @@ function viewBills(){
   const rows=all.filter(r=>!q || billsNorm(r.name).includes(q)).filter(r=>!S.billsUn || unpaid(r)>0);
   const anyUn=r=>r.cells.some(x=>x.st==='未');
   const sorted=[...rows.filter(r=>unpaid(r)>0), ...rows.filter(r=>!unpaid(r))];   // 未払いのあるルームを上に（並びは名義の順のまま）
-  const w=billsWarnInfo(), prevNote = ym===cur && w.prev.n ? `<div class="bwarn"><div class="bwt">⚠ <b>${billsMonthName(w.pym)}の未払いが ${w.prev.n} 件残っています</b>（${billsBy(w.prev)}）</div><button type="button" class="btn sm" data-act="bills-month" data-ym="${w.pym}">${billsMonthName(w.pym)}を開く</button></div>` : '';
+  const w=billsWarnInfo(), prevNote = ym===cur && w.prev.n ? `<div class="bwarn"><div class="bwt">${ico('alert',14,'lead')}<b>${billsMonthName(w.pym)}の未払いが ${w.prev.n} 件残っています</b>（${billsBy(w.prev)}）</div><button type="button" class="btn sm" data-act="bills-month" data-ym="${w.pym}">${billsMonthName(w.pym)}を開く</button></div>` : '';
   const chips=`<div class="bmonths">${months.map(m=>`<button type="button" class="bchip ${m===ym?'on':''}" data-act="bills-month" data-ym="${m}">${billsMonthName(m)}${m===cur?'（今月）':''}</button>`).join('')}</div>`;
   const tools=`<div class="btools"><form class="bq" onsubmit="return false"><input class="inp" type="search" data-billsq value="${esc(S.billsQ||'')}" placeholder="ルーム名で探す" autocomplete="off" enterkeyhint="search"></form>
     <button type="button" class="bchip btog ${S.billsUn?'on':''}" data-act="bills-un">未払いだけ</button></div>
@@ -5857,7 +5880,7 @@ function viewBills(){
   const shown = filt.length ? `<div class="bshown">${rows.length} 室を表示（全 ${all.length} 室）・${esc(filt.join('・'))}</div>` : '';
   const note = d.months[ym] ? '' : `<div class="hint" style="margin:-4px 0 10px">${billsMonthName(ym)}の表はまだありません。どれかを押すと作られます（前の月で「－」のものは「－」のまま）。</div>`;
   const cell=(r,i)=>{ const x=r.cells[i], cls=x.st==='済'?'ok':x.st==='未'?'ng':'na', dim='';
-    const label = x.st==='済' ? `✓ 済${x.d?`<small>${+x.d.slice(0,2)}/${+x.d.slice(3)}</small>`:''}` : x.st==='休' ? `休み<small>${esc(billOffWhy(d, r.name, ym))}</small>` : esc(x.st);
+    const label = x.st==='済' ? `${ico('check',12,'lead')}済${x.d?`<small>${+x.d.slice(0,2)}/${+x.d.slice(3)}</small>`:''}` : x.st==='休' ? `休み<small>${esc(billOffWhy(d, r.name, ym))}</small>` : esc(x.st);
     return `<div class="bitem${dim}"><div class="bk">${BILL_KEYS[i]}</div><button type="button" class="bcell ${cls}" data-act="bills-tog" data-name="${esc(r.name)}" data-i="${i}" ${x.st==='－'||x.st==='休'?'disabled':''}>${label}</button></div>`; };
   // 払うものを選んだときは、そのボタンだけを出す（2026-11-30 社長）。「未払いだけ」のときは、未のボタンだけを出す
   const cards = sorted.length ? sorted.map(r=>{ const n=unpaid(r), st=kf>=0 ? r.cells[kf].st : '';
@@ -6068,7 +6091,7 @@ function rwBuild(id){
 
 function viewRw(){
   const v=rwView(), area=v[0], day=+v[1];
-  const tools=`<div class="rwtools"><button type="button" class="btn" data-act="rw-transfer" ${!RW.sheets||RW.loading?'disabled':''} title="翌々営業日の名前と時間を、翌営業日に写す">翌々→翌へ写す</button><button type="button" class="btn pri" data-act="rw-make" ${!RW.sheets||RW.loading?'disabled':''}>送信表を作る</button><button type="button" class="btn rwprb" data-act="rw-print" ${!RW.sheets||RW.loading?'disabled':''} title="明日（翌営業日）のルーム割を A4 で印刷">🖨 印刷</button><button type="button" class="btn rwclb" data-act="rw-claude" ${!RW.sheets||RW.loading?'disabled':''} title="明日出勤の人と確定連絡の文を、Claude に貼る形で出す">📋 Claude に貼る文</button></div>`;
+  const tools=`<div class="rwtools"><button type="button" class="btn" data-act="rw-transfer" ${!RW.sheets||RW.loading?'disabled':''} title="翌々営業日の名前と時間を、翌営業日に写す">翌々→翌へ写す</button><button type="button" class="btn pri" data-act="rw-make" ${!RW.sheets||RW.loading?'disabled':''}>送信表を作る</button><button type="button" class="btn rwprb" data-act="rw-print" ${!RW.sheets||RW.loading?'disabled':''} title="明日（翌営業日）のルーム割を A4 で印刷">${ico('printer',14)}印刷</button><button type="button" class="btn rwclb" data-act="rw-claude" ${!RW.sheets||RW.loading?'disabled':''} title="明日出勤の人と確定連絡の文を、Claude に貼る形で出す">${ico('copy',14)}Claude に貼る文</button></div>`;
   const top=`<div class="rwtop"><span class="rninfo">${RW.loading?'ルーム割を読んでいます…':RW.at?`${RW.at} に読んだ中身`:''}</span><button type="button" class="rnre ${RW.loading?'spin':''}" data-act="rw-reload" ${RW.loading?'disabled':''} title="ルーム割を読み直す" aria-label="ルーム割を読み直す">${icon('refresh')}</button></div>`;
   const d1=rwDate((rwSheet(area+'1')||{}).date), d2=rwDate((rwSheet(area+'2')||{}).date);
   const seg=(items)=>`<div class="vseg supvseg rwseg" role="tablist">${items.map(([k,l,on])=>`<button type="button" role="tab" class="${on?'on':''}" data-act="rw-v" data-v="${k}" aria-selected="${on}">${l}</button>`).join('')}</div>`;
@@ -6095,7 +6118,7 @@ function viewRw(){
       <td><input class="rwin" data-rwi="${key}:t" value="${esc(val.time)}" placeholder="21-4" autocomplete="off" inputmode="decimal" enterkeyhint="done" aria-label="${esc(room.room)} ${k+1}人目の時間"></td>
       <td class="rwj" data-rwj="${key}">${nm}${sv?'<div class="rwsv">保存中…</div>':''}</td>
       <td class="rwbc" data-rwb="${key}">${st?`<button type="button" class="rwbd ${st.ok?'ok':'ng'}" data-act="rw-open" data-k="${key}">${st.ok?'OK':'注意'}</button>`:''}</td></tr>`;
-    if(RW.open===key && st) tr+=`<tr class="rwx"><td colspan="4">${st.ok?`<div class="rwto">送る相手：${esc(st.name)}</div><div class="rwmsg">${esc(o.body)}</div>`:`<div class="rwng">${st.why.map(w=>'⚠ '+esc(w)).join('<br>')}</div>`}</td></tr>`;
+    if(RW.open===key && st) tr+=`<tr class="rwx"><td colspan="4">${st.ok?`<div class="rwto">送る相手：${esc(st.name)}</div><div class="rwmsg">${esc(o.body)}</div>`:`<div class="rwng">${st.why.map(w=>ico('alert',13,'lead')+esc(w)).join('<br>')}</div>`}</td></tr>`;
     return tr; }).join(''); }).join('');
   return tools+top+segs+err+same+src+sum+
     (sh.rooms.length?`<table class="rwt"><colgroup><col class="c1"><col class="c2"><col class="c3"><col><col class="c5"></colgroup><tbody>${rows}</tbody></table>`:'<div class="plain"><div class="empty">このシートにルームの枠が見つかりません（ルーム名のセルが、縦につながっていない）</div></div>')+
@@ -6175,7 +6198,7 @@ BK_MODAL.rwsend = m => {
   const d=rwDate((rwSheet('k1')||{}).date);
   if(m.error) return `<div class="ov" data-act="close-ov"><div class="modal"><h2>送る文を作れませんでした</h2><div class="bkbad">${esc(m.error)}</div><div class="actions"><button type="button" class="btn" data-act="close">閉じる</button></div></div></div>`;
   const card=x=>`<div class="rwcard"><div class="rwch"><span>${esc(x.room)}　${esc(x.name)}</span><span class="rwbd ok">OK</span></div><div class="rwmsg">${esc(x.body)}</div></div>`;
-  const badc=x=>`<div class="rwcard ng"><div class="rwch"><span>${esc(x.room)}　${esc(x.name)}</span><span class="rwbd ng">注意</span></div><div class="rwng">${x.why.map(w=>'⚠ '+esc(w)).join('<br>')}</div></div>`;
+  const badc=x=>`<div class="rwcard ng"><div class="rwch"><span>${esc(x.room)}　${esc(x.name)}</span><span class="rwbd ng">注意</span></div><div class="rwng">${x.why.map(w=>ico('alert',13,'lead')+esc(w)).join('<br>')}</div></div>`;
   const areas=a=>[...m.bad.filter(x=>x.area===a).map(badc), ...m.ok.filter(x=>x.area===a).map(card)].join('');
   return `<div class="ov" data-act="close-ov"><div class="modal rwsendm"><h2>送る文の確認（翌営業日${d?' '+d:''}）</h2>
     <div class="rwsum"><span class="rwbd ok">OK ${m.ok.length}人</span>${m.bad.length?`<span class="rwbd ng">注意 ${m.bad.length}人（送信表に書きません）</span>`:''}</div>
@@ -6722,14 +6745,14 @@ function supInspectModal(m){
   const extra=r ? supOpen(r).filter(x=>!d.items.some(i=>i.name===x.name)) : [];
   const row=(name, crit)=>{ const v=m.picks[name]||'ok', od=r && supOpen(r).some(x=>x.name===name && x.order);
     const q=(m.q||'').trim().toLowerCase();
-    return `<div class="insrow" data-name="${esc(name)}" ${q && !name.toLowerCase().includes(q)?'style="display:none"':''}><div class="insname">${crit?`<button type="button" class="pinbtn ${crit.pin?'on':''}" data-act="sup-pin" data-name="${esc(name)}" title="${crit.pin?'ピンを外す':'よく使う品目としてピン留め'}">${crit.pin?'★':'☆'}</button>`:''}${esc(name)}${od?' <span class="suplv blue">注文中</span>':''}</div>
+    return `<div class="insrow" data-name="${esc(name)}" ${q && !name.toLowerCase().includes(q)?'style="display:none"':''}><div class="insname">${crit?`<button type="button" class="pinbtn ${crit.pin?'on':''}" data-act="sup-pin" data-name="${esc(name)}" title="${crit.pin?'ピンを外す':'よく使う品目としてピン留め'}">${ico('star',15,crit.pin?'fill':'')}</button>`:''}${esc(name)}${od?' <span class="suplv blue">注文中</span>':''}</div>
       <div class="seg insseg">${[['urgent','至急',crit&&crit.urgent],['need','補充必要',crit&&crit.need],['ok','足りている',crit&&crit.ok]].map(([k,l,c])=>`<button type="button" class="${v===k?'on '+k:''}" data-act="ins-set" data-name="${esc(name)}" data-v="${k}">${l}${c?`<small>${esc(c)}</small>`:''}</button>`).join('')}</div></div>`; };
   return `<div class="ov" data-act="close-ov"><form class="modal" data-act="save-inspect">
     <h2>${esc(m.room)} の備品を点検</h2>
     <div class="hint" style="margin-bottom:10px">${roomArea(m.room)?esc(roomArea(m.room))+' ・ ':''}${r&&r.checked?`前回の点検 ${esc(mdw(r.checked))}`:'はじめての点検'}。いまの状態を選んで「保存」を押してください。</div>${RN.rows?`<div class="supwhobox">${rnWho(m.room,'line')}</div>`:''}
-    <input class="inp" data-insq placeholder="品目をさがす（☆を押すとピン留めして上に並びます）" value="${esc(m.q||'')}" autocomplete="off" style="margin-bottom:10px">
+    <input class="inp" data-insq placeholder="品目をさがす（星を押すとピン留めして上に並びます）" value="${esc(m.q||'')}" autocomplete="off" style="margin-bottom:10px">
     <div class="inslist">${[...d.items.filter(i=>i.pin), ...d.items.filter(i=>!i.pin)].map(i=>row(i.name, i)).join('')}${extra.map(x=>row(x.name, null)).join('')}</div>
-    <div class="field" style="margin-top:12px"><label>ほかに補充が要るもの（任意）</label><div class="row" style="display:flex;gap:6px"><input class="inp" name="other" placeholder="例：ハンガー" style="flex:1"><select class="inp" name="otherlv" style="flex:0 0 120px"><option value="need">補充必要</option><option value="urgent">至急</option></select></div></div>
+    <div class="field" style="margin-top:12px"><label>ほかに補充が要るもの（任意）</label><div class="row" style="display:flex;gap:6px"><input class="inp" name="other" placeholder="例：ハンガー" style="flex:1"><select class="inp" name="otherlv" style="flex:0 0 136px"><option value="need">補充必要</option><option value="urgent">至急</option></select></div></div>
     <div class="actions"><button type="button" class="btn" data-act="close">キャンセル</button><button class="btn pri">保存</button></div>
   </form></div>`;
 }
@@ -6821,7 +6844,7 @@ function viewNav(st){
     ${S.navEdit ? `<div class="dedit"><span>▲▼で並べ替え。まとまりの端を越えると隣のまとまりへ移ります（この端末に覚えます）</span><div class="dedbtn"><button type="button" class="btn sm" data-act="nav-reset">元に戻す</button><button type="button" class="btn sm pri" data-act="nav-edit">完了</button></div></div>`
       : `<form class="dsearch" onsubmit="return false"><input class="inp" data-navq placeholder="画面をさがす（例：清掃）" autocomplete="off" enterkeyhint="go"></form>`}
     <div class="dbody">${groups}<div class="empty dnone" style="display:none;padding:10px">見つかりません</div></div>
-    <div class="dfoot"><span class="hint">★ を付けた画面が上の帯に出ます（この端末に覚えます）</span><button class="iconbtn" data-act="settings" title="設定">${icon('gear')}</button></div>
+    <div class="dfoot"><span class="hint">${ico('star',12,'fill navst')} を付けた画面が上の帯に出ます（この端末に覚えます）</span><button class="iconbtn" data-act="settings" title="設定">${icon('gear')}</button></div>
   </aside>`;
 }
 // 上の帯：★の画面と、いま開いている画面。最後に「すべて」でメニューを開く
@@ -7043,8 +7066,8 @@ function viewModal(){
   if(m.type==='run' && !devWork() && S.workdir && !pathLooksHere(S.workdir)) return `<div class="ov" data-act="close-ov"><div class="modal">
     <h2>この端末の作業フォルダが決まっていません</h2>
     <div class="runtask">${esc(m.ref.text)}</div>
-    <div class="bkok"><p>▶ は、押したパソコンの Claude アプリに新しいスレッドを開きます。いま記録されている作業フォルダ（<b>${esc(S.workdir)}</b>）は実行係の動いている PC の場所で、この端末では開けません。</p>
-    <p>設定画面の「この端末」→「この端末で ▶ を使う」で、この端末の作業フォルダと Action OS の手元の場所を決めると使えます。</p></div>
+    <div class="bkok"><p><span class="icin" title="実行ボタン">${ico('play',10)}</span> は、押したパソコンの Claude アプリに新しいスレッドを開きます。いま記録されている作業フォルダ（<b>${esc(S.workdir)}</b>）は実行係の動いている PC の場所で、この端末では開けません。</p>
+    <p>設定画面の「この端末」→「この端末で実行ボタンを使う」で、この端末の作業フォルダと Action OS の手元の場所を決めると使えます。</p></div>
     <div class="actions"><button type="button" class="btn" data-act="close">閉じる</button><button type="button" class="btn pri" data-act="settings" data-sec="device">設定を開く</button></div>
   </div></div>`;
   if(m.type==='run') return `<div class="ov" data-act="close-ov"><form class="modal" data-act="run-start">
@@ -7054,7 +7077,7 @@ function viewModal(){
     <div class="field"><label>補足の指示（任意）</label><textarea class="inp" name="note" rows="3" placeholder="例：先月と同じ形式で。送る前に必ず見せて"></textarea></div>
     ${parentRunFor(m.ref)
       ? `<div class="hint">親タスクのスレッド「<b>${esc(threadName(parentRunFor(m.ref)))}</b>」が開きます。依頼文はコピー済みなので、そのスレッドで <b>${PASTE_KEY} → Enter</b> を押してください。親スレッドが経緯を踏まえた指示書を書き、このサブタスクの<b>子スレッド</b>を立てます（サイドバーで親の下に並び、区切りごとに親へ報告が届きます）。<br>子スレッドの中では <b>状況の確認 → 案の提案 → 進め方の確認 → 実行</b> の順に、相談しながら進めます。送信や公開の前には必ず確認が入ります。</div>`
-      : `<div class="hint">${m.ref.parent!==undefined?'親タスクのスレッドがまだ無いため、独立したスレッドで開きます（親タスクの文も一緒に渡し、作業はこのサブタスクの範囲にとどめるよう伝えます。親タスクの ▶ を先に押しておくと、親スレッドの下に立てられます）。<br>':''}Claude デスクトップアプリに、作業フォルダ（${esc(workName())}）で新しいスレッドが開きます（指示は入力済み。<b>Enter を押すと始まります</b>）。<br>スレッドの中で <b>状況の確認 → 案の提案 → 進め方の確認 → 実行</b> の順に、相談しながら進めます。送信や公開の前には必ず確認が入ります。</div>`}
+      : `<div class="hint">${m.ref.parent!==undefined?'親タスクのスレッドがまだ無いため、独立したスレッドで開きます（親タスクの文も一緒に渡し、作業はこのサブタスクの範囲にとどめるよう伝えます。親タスクの <span class="icin" title="実行ボタン">'+ico('play',10)+'</span> を先に押しておくと、親スレッドの下に立てられます）。<br>':''}Claude デスクトップアプリに、作業フォルダ（${esc(workName())}）で新しいスレッドが開きます（指示は入力済み。<b>Enter を押すと始まります</b>）。<br>スレッドの中で <b>状況の確認 → 案の提案 → 進め方の確認 → 実行</b> の順に、相談しながら進めます。送信や公開の前には必ず確認が入ります。</div>`}
     <div class="actions"><button type="button" class="btn" data-act="close">キャンセル</button><button class="btn pri">${icon('play').replace('<svg','<svg width="14" height="14"')} ${parentRunFor(m.ref)?'コピーして親スレッドを開く':'デスクトップアプリで開く'}</button></div>
   </form></div>`;
   if(m.type==='paste') return `<div class="ov" data-act="close-ov"><div class="modal">
@@ -7090,7 +7113,7 @@ function viewModal(){
     </div>
     <div class="field"><label>優先度</label><div class="seg">
       <button type="button" class="${!d.prio?'on':''}" data-act="set" data-f="prio" data-v="">通常</button>
-      <button type="button" class="${d.prio?'on':''}" data-act="set" data-f="prio" data-v="1">🔺 高</button></div></div>
+      <button type="button" class="${d.prio?'on':''}" data-act="set" data-f="prio" data-v="1">${ico('flag',13,'lead')}高</button></div></div>
     ${isEdit?moveField(m.ref, d):''}
     ${isEdit?`<div class="field"><label>サブタスク</label><div class="subl">
       ${d.subs.map((s,i)=>`<div class="row"><input class="inp" data-sub="${i}" value="${esc(s.text)}"><button type="button" class="iconbtn" data-act="sub-del" data-i="${i}" title="外す">${icon('x')}</button></div>`).join('')}
@@ -7127,13 +7150,13 @@ function settingsCards(){
     {sec:'task', t:'カテゴリ', d:'タスクの分け方（todo.md の見出し）。名前を変える・並べ替える・足す・消す', k:'カテゴリ 見出し 分類 インボックス 並べ替え 名前 削除 追加', body:catManager(), st:`<span class="bktag">${catNames().length}個</span>`},
     {sec:'task', t:'担当者', d:'タスクの「担当」の候補と、担当者での絞り込み', k:'担当者 担当 メンバー スタッフ 人 名前', body:memberManager(), st:`<span class="bktag">${S.members.length}人</span>`},
     {sec:'screen', t:'追加のタブ', d:'引き継ぎ・ノート・清掃・補充の画面を使うかどうか', k:'追加 タブ 引き継ぎ メモ ノート 清掃 ルーム 補充 備品 使う', body:extraTabsField(), st:`<span class="bktag">${tabsOn}/4 使用中</span>`},
-    {sec:'screen', t:'メニューの並び', d:'左のメニューの画面の並びと、上の帯に出す★', k:'メニュー 並び 並べ替え 順番 星 ★ 帯 ピン', body:`<div class="hint">メニューの上の鉛筆のボタンで、画面の並びを変えられます。★を付けた画面が上の帯に出ます（どちらもこの端末に覚えます）。</div><div style="margin-top:10px"><button type="button" class="btn sm" data-act="set-navedit">${icon('edit')}メニューを開いて並べ替える</button></div>`},
+    {sec:'screen', t:'メニューの並び', d:'左のメニューの画面の並びと、上の帯に出す画面（星）', k:'メニュー 並び 並べ替え 順番 星 ★ 帯 ピン', body:`<div class="hint">メニューの上の鉛筆のボタンで、画面の並びを変えられます。${ico('star',12,'fill navst')} を付けた画面が上の帯に出ます（どちらもこの端末に覚えます）。</div><div style="margin-top:10px"><button type="button" class="btn sm" data-act="set-navedit">${icon('edit')}メニューを開いて並べ替える</button></div>`},
     {sec:'link', t:'パスワード表', d:'Google スプレッドシートのパスワード表につなぐ', k:'パスワード 表 スプレッドシート 鍵 URL つなぐ 窓口', body:pwField(), st:st(!!pwConf().url)},
     {sec:'link', t:'クーポン・アンケート・ご案内状況', d:'アンケートの窓口につなぐ（クーポン・アンケート・ご案内状況の3つの画面で使う）', k:'クーポン アンケート ご案内状況 当選 窓口 鍵 URL つなぐ', body:cpField(), st:st(!!cpConf().url)},
     {sec:'link', t:'BOK（ささやき）', d:'BOK の管理画面の機能（お知らせ・空室情報・姫予約ログなど）につなぐ', k:'BOK ささやき 空室 姫予約 お知らせ アンケート管理 鍵 URL つなぐ 窓口', body:rvField(), st:st(!!rvConf().url)},
     {sec:'link', t:'セラピストDB', d:'名簿・特徴・受け入れNG・成績表の取り込みにつなぐ', k:'セラピスト DB 名簿 特徴 受け入れNG 成績 鍵 URL つなぐ 窓口', body:rdField(), st:st(!!rdConf().url)},
     {sec:'link', t:'ルーム割（松の屋）', d:'松の屋のルーム表（翌営業日・翌々営業日の北千住・柏）と送信表につなぐ', k:'ルーム割 ルーム表 松の屋 送信表 定型文 ルーム シート 北千住 柏 翌営業日 鍵 URL つなぐ 窓口', body:rwField(), st:st(!!rwConf().url)},
-    {sec:'device', t:'この端末で ▶ を使う', d:'▶ でスレッドを開く作業フォルダと、Action OS の手元の場所（この端末だけ）', k:'実行 ▶ スレッド 作業フォルダ フォルダ 場所 Mac パソコン この端末 Claude', body:devRunField(), st:devWork()?'<span class="bktag green">設定済み</span>':'<span class="bktag">実行係の PC の場所</span>'},
+    {sec:'device', t:'この端末で実行ボタンを使う', d:'実行ボタンでスレッドを開く作業フォルダと、Action OS の手元の場所（この端末だけ）', k:'実行 ▶ スレッド 作業フォルダ フォルダ 場所 Mac パソコン この端末 Claude', body:devRunField(), st:devWork()?'<span class="bktag green">設定済み</span>':'<span class="bktag">実行係の PC の場所</span>'},
     {sec:'device', t:'GitHub の接続', d:'この端末で使うリポジトリとトークン', k:'GitHub リポジトリ トークン 鍵 接続 この端末 ログアウト 消す', body:settingsForm(true), st:st(!!(S.be && S.be.kind==='github'))},
   ];
 }
@@ -7616,7 +7639,7 @@ document.addEventListener('submit', async e=>{
     if(w && !pathLooksHere(w)) return toast(IS_WIN?'この端末の場所（C:\\… の形）を入れてください':'この端末の場所（/ で始まる形）を入れてください',true);
     if(w && !ao) return toast('Action OS の手元の場所も入れてください',true);
     if(ao && !pathLooksHere(ao)) return toast('Action OS の手元の場所も、この端末の形で入れてください',true);
-    safeSet(LS.devWork, w||null); safeSet(LS.devAos, w?ao:null); S.modal=null; render(); toast(w?'この端末で ▶ を使えるようにしました':'この端末の場所を消しました（実行係の PC の場所を使います）'); return; }
+    safeSet(LS.devWork, w||null); safeSet(LS.devAos, w?ao:null); S.modal=null; render(); toast(w?'この端末で実行ボタンを使えるようにしました':'この端末の場所を消しました（実行係の PC の場所を使います）'); return; }
   if(a==='save-cpconf'){ const sp=splitUrlKey(f.url.value.trim(), f.key.value.trim()), url=sp.url;  // 「設定画面に貼る文字」（URL#鍵）もそのまま受け付ける
     const key=sp.key||safeGet(LS.cpKey)||'';
     if(url && !/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) return toast('Apps Script のウェブアプリの URL（https://script.google.com/…/exec）を入れてください',true);
@@ -7677,7 +7700,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:513cfe171ef0';
+const BUILD = 'AOS_BUILD:59b6f6048eb1';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
