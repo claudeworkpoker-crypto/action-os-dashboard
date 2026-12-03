@@ -247,6 +247,32 @@ body.navopen .fab{display:none}
 .hlrow{display:flex;gap:12px;flex-wrap:wrap;color:var(--sub);font-size:13px;margin-top:4px;align-items:center}
 .hlrow svg{width:13px;height:13px;vertical-align:-2px}
 .hltel{color:var(--accent);text-decoration:underline;font-size:14px}
+/* 出稼ぎの空き状況（柏・今日から60日。組数つきの月ごとのカレンダー） */
+.dkreq{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.dkreq .hint{flex:1;min-width:200px;margin:0}
+.dkreq .btn svg{width:15px;height:15px;vertical-align:-3px;margin-right:4px}
+.dkwait{font-size:13px;color:var(--accent);background:var(--accent-soft);border-radius:10px;padding:8px 12px;margin:0 0 12px;line-height:1.6}
+.dklegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--sub);margin:0 0 10px}
+.dklegend span{display:inline-flex;align-items:center;gap:5px}
+.dklegend i{font-style:normal;display:inline-flex;width:20px;height:20px;border-radius:6px;align-items:center;justify-content:center;font-weight:700}
+.dkmonth{margin-bottom:14px}
+.dkmhd{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;margin:0 0 6px 2px}
+.dkmhd b{font-size:15px}
+.dkmhd span{font-size:12px;color:var(--sub)}
+.dkcal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;max-width:560px}
+.dkwd{text-align:center;font-size:11.5px;color:var(--sub);padding:2px 0}
+.dkwd.sun{color:var(--red)}.dkwd.sat{color:var(--accent)}
+.dkc{border-radius:8px;min-height:50px;padding:4px 0 3px;text-align:center;line-height:1.15;background:var(--panel2)}
+.dkc .n{display:block;font-size:11px;color:var(--text)}
+.dkc .m{display:block;font-size:17px;font-weight:700;margin-top:1px}
+.dkc .c{display:block;font-size:10.5px;min-height:12px}
+.dkc.out,.dkc.blank{background:transparent}.dkc.out .n{color:var(--faint)}
+.dkc.today{outline:2px solid var(--accent);outline-offset:-2px}
+.dkc.free,.dklegend i.free{background:var(--green-soft);color:var(--green)}
+.dkc.one,.dklegend i.one{background:var(--amber-soft);color:var(--amber)}
+.dkc.full,.dklegend i.full{background:var(--red-soft);color:var(--red)}
+.dkc.none,.dklegend i.none{background:var(--panel2);color:var(--faint)}
+.dkwho{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .bkclick{cursor:pointer}
 @media (hover:hover){.bkclick:hover{border-color:var(--accent)}}
 .bkchk{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;margin-top:4px;font-size:14px;line-height:1.5}
@@ -1447,6 +1473,7 @@ const ICON = {
   plus:'<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
   refresh:'<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.5 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  plane:'<path d="M10.5 3.8c.4-.9 1.3-1 1.7-.1l.3 6.3 7.3 4.2c.4.2.6.6.6 1v1l-7.9-2.2-.3 4.4 2.3 1.8v1.3l-3.4-.9-3.4.9v-1.3l2.3-1.8-.3-4.4L2.3 16v-1c0-.4.2-.8.6-1l7.3-4.2.3-6z"/>',
   cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
   flag:'<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>',
   x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
@@ -3549,6 +3576,7 @@ const BOK_FEATURES = [
   {k:'news', s:'お知らせ', name:'お知らせ管理', desc:'セラピスト全員に出すお知らせ', ic:'bell'},
   {k:'personalNews', s:'個人お知らせ', name:'個人へのお知らせ', desc:'1人だけに届くお知らせ', ic:'mail'},
   {k:'rv', s:'空室情報', name:'ルーム空室情報の編集', desc:'北千住・柏などの曜日ごとの空き時間帯', ic:'cal'},
+  {k:'dekasegi', s:'出稼ぎ', name:'出稼ぎの空き状況', desc:'柏の今日から60日（TimeTree から自動で取り込み）', ic:'plane'},
   {k:'survey', s:'アンケート', name:'アンケート管理', desc:'お客様の声をセラピスト本人に届ける', ic:'msg'},
   {k:'surveyImport', s:'アンケート取込', name:'アンケート取り込み', desc:'集計表のまだ送っていない回答を送る', ic:'inbox'},
   {k:'himeLog', s:'姫予約ログ', name:'姫予約ログ', desc:'セラピストが取った予約の確認', ic:'phone'},
@@ -3691,6 +3719,112 @@ function mtSave(){
       MT.saving=false; render();
     }});
 }
+// ===== 【1.5】出稼ぎの空き状況（柏・今日から60日。名簿で「出稼ぎ」の印を付けた人だけが、BOK のマイページで見る） =====
+// 埋まりの元は TimeTree「面接予定」のピンク＋✈️ の予定。取り込み用のパソコン（ボスの Mac・スタッフの Windows）が30分ごとに数えて、
+// BOK の「出稼ぎ空室」シートへ書く（スタッフは入力しない）。ここでは組数まで見せる（セラピストの画面は ○ 空き・△ あと1組・× 埋まり だけ）。
+// 「今すぐ取り込む」は、BOK に印を付けるだけ。取り込み用のパソコンが1分ごとの見回りで見つけて取り込む
+const DK = {req:null, msg:null};   // req：今すぐ取り込むの途中（at＝頼んだ時刻〔BOK の時計〕・t0＝押した時刻〔この端末の時計〕・note＝いまの様子）・msg：最後の結果
+const DK_STALE_MS = 2*60*60*1000;  // これより前の取り込みは赤く出す
+const DK_SEEN_MS = 5*60*1000;      // 取り込み用のパソコンがこれより長く見回りに来ていなければ注意を出す
+const DK_NOPC_MS = 3*60*1000;      // 今すぐ取り込むを押してから、これだけ待ってもパソコンが見に来なければ「動いていない」
+const DK_GIVEUP_MS = 7*60*1000;    // これだけ待っても取り込めなければ、待つのをやめる
+const DK_POLL_MS = 15*1000;
+const DK_MARK = ['○','△','×'], DK_CLS = ['free','one','full'], DK_LAB = ['空き','あと1組','埋まり'];
+BK_LOAD.dekasegi = () => bkLoad('dekasegi','dekasegi.list');
+const dkTime = ms => ms ? new Date(ms).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}) : '';
+const dkAgo = (ms, now) => { const m=Math.max(0, Math.round((now-ms)/60000)); return m<1?'たった今':m<60?`${m}分前`:m<1440?`${Math.floor(m/60)}時間${m%60?m%60+'分':''}前`:`${Math.floor(m/1440)}日前`; };
+// 月ごとのカレンダー（今日より前・60日より後の日は、日付だけ薄く出す）
+function dkCalHtml(d){
+  const days=d.days||[]; if(!days.length) return '';
+  const toD = s => { const p=String(s).split('-').map(Number); return new Date(p[0], p[1]-1, p[2]); };
+  const ymd = x => `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`;
+  const by={}; days.forEach(x=>{ by[x.d]=x; });
+  const f=toD(days[0].d), l=toD(days[days.length-1].d), thisYear=toD(d.today||days[0].d).getFullYear();
+  const wd=['日','月','火','水','木','金','土'].map((w,i)=>`<div class="dkwd${i===0?' sun':i===6?' sat':''}">${w}</div>`).join('');
+  let h='';
+  for(let m=new Date(f.getFullYear(), f.getMonth(), 1); m<=l; m=new Date(m.getFullYear(), m.getMonth()+1, 1)){
+    const y=m.getFullYear(), mo=m.getMonth(), last=new Date(y, mo+1, 0).getDate(), cnt=[0,0,0];
+    let cells=wd+'<div class="dkc blank"></div>'.repeat(m.getDay());
+    for(let day=1; day<=last; day++){
+      const k=ymd(new Date(y, mo, day)), x=by[k];
+      if(!x){ cells+=`<div class="dkc out"><span class="n">${day}</span></div>`; continue; }
+      const st=x.s==null ? null : Number(x.s);
+      if(st!=null) cnt[st]++;
+      const tip=`${mo+1}/${day} ${st==null?'まだ取り込んでいません':DK_LAB[st]+'（'+x.n+'組）'}`;
+      cells+=`<div class="dkc ${st==null?'none':DK_CLS[st]}${k===d.today?' today':''}" title="${esc(tip)}"><span class="n">${day}</span><span class="m">${st==null?'－':DK_MARK[st]}</span><span class="c">${x.n?esc(x.n)+'組':''}</span></div>`;
+    }
+    h+=`<div class="dkmonth"><div class="dkmhd"><b>${y!==thisYear?y+'年':''}${mo+1}月</b><span>空き ${cnt[0]}日・あと1組 ${cnt[1]}日・埋まり ${cnt[2]}日</span></div><div class="dkcal">${cells}</div></div>`;
+  }
+  return h;
+}
+BK_VIEW.dekasegi = () => {
+  const w=bkWait('dekasegi'); if(w) return bkBar('dekasegi')+w;
+  const d=bk('dekasegi').data, now=d.now||Date.now(), full=d.full||2;
+  let top='';
+  if(!d.ready) top+='<div class="bkwarn">まだ一度も取り込んでいません。取り込み用のパソコン（TimeTree を読む仕組み）が動き始めると、ここに出ます。それまでは、セラピストの画面にもこのメニューは出ません。</div>';
+  else if(!d.syncedAt || now-d.syncedAt>DK_STALE_MS) top+=`<div class="bkbad"><b>古い情報です</b>：最後に取り込めたのは ${d.syncedAt?esc(dkTime(d.syncedAt))+'（'+dkAgo(d.syncedAt,now)+'）':'—'}。TimeTree と違っているかもしれません。</div>`;
+  else top+=`<div class="bkok-ok">最後の取り込み：${esc(dkTime(d.syncedAt))}（${dkAgo(d.syncedAt,now)}）。30分ごとに自動で取り込みます。</div>`;
+  if(d.error) top+=`<div class="bkbad"><b>取り込めませんでした</b>${d.errorAt?`（${esc(dkTime(d.errorAt))}）`:''}：${esc(d.error)}</div>`;
+  if(d.ready && (!d.seenAt || now-d.seenAt>DK_SEEN_MS)) top+=`<div class="bkwarn">取り込み用のパソコンが見回りに来ていません（最後 ${d.seenAt?esc(dkTime(d.seenAt))+'・'+dkAgo(d.seenAt,now):'—'}）。パソコンが眠っているか、取り込みが止まっています。</div>`;
+  const r=DK.req, msg=DK.msg;
+  const req = r ? `<div class="dkwait">${esc(r.note)}</div>`
+    : (msg?`<div class="${msg.bad?'bkbad':'bkok-ok'}">${esc(msg.text)}</div>`:'')+`<div class="dkreq"><button type="button" class="btn pri" data-act="dk-req">${icon('refresh')}今すぐ取り込む</button><span class="hint">TimeTree を直したあと、30分を待たずに映したいときに押します（1〜2分かかります）</span></div>`;
+  const v=d.viewers||[];
+  return bkBar('dekasegi')+top+req+
+    `<div class="bkcard"><div class="dkmhd" style="margin-left:0"><b>${esc(d.area||'柏')}・今日から60日</b><span>TimeTree「面接予定」のピンク＋✈️ の予定の数</span></div>
+      <div class="dklegend"><span><i class="free">○</i>空き（0組）</span><span><i class="one">△</i>あと1組（1組）</span><span><i class="full">×</i>埋まり（${full}組以上）</span><span><i class="none">－</i>まだ取り込んでいない</span></div>
+      ${dkCalHtml(d)}
+      <div class="hint">セラピストの画面には組数を出さず、○ 空き・△ あと1組・× 埋まり だけを見せます（下に「ご希望の日はスタッフにご連絡ください。」）。直すのは TimeTree の予定です（ここでは直せません）。</div></div>
+    <div class="bkcard" style="margin-top:12px"><b>見られるセラピスト（${v.length}人）</b>
+      <div class="dkwho">${v.length?v.map(n=>`<span class="bktag">${esc(n)}</span>`).join(''):'<span class="hint">まだいません</span>'}</div>
+      <div class="hint" style="margin-top:8px">見せる人は、セラピストDB の名簿の詳細の「BOK」の枠で決めます（「出稼ぎ」を「出稼ぎ」に。出稼ぎでも見せない人は「出稼ぎの空き状況」を「見せない」に）。保存すると BOK に写ります。</div>
+      ${rdOn()?'<div style="margin-top:10px"><button type="button" class="btn sm" data-act="bok-open" data-k="therapists">セラピストDB の名簿を開く</button></div>':''}</div>`;
+};
+async function dkRequest(){
+  if(DK.req) return;
+  const r=DK.req={t0:Date.now(), at:0, note:'取り込みを頼んでいます…'}; DK.msg=null; render();
+  try{ const j=await bokCall('dekasegi.request'); r.at=j.requestedAt||0; r.note='頼みました。取り込み用のパソコンが1分以内に見に来て、TimeTree から数え直します（1〜2分）…'; }
+  catch(e){ DK.req=null; toast(e.message,true); render(); return; }
+  render(); setTimeout(dkPoll, DK_POLL_MS);
+}
+async function dkPoll(){
+  const r=DK.req; if(!r) return;
+  let d=null; try{ d=await bokCall('dekasegi.list'); }catch(e){}
+  if(DK.req!==r) return;
+  if(d){ const s=bk('dekasegi'); s.data=d; s.loadedAt=Date.now(); s.at=hmNow(); }
+  const done = (bad, text) => { DK.req=null; DK.msg=bad?{bad, text}:null; toast(text, bad); render(); };   // うまくいったときは上の「最後の取り込み」が新しくなるので、知らせだけ
+  const el=Date.now()-r.t0;
+  if(d && d.syncedAt>=r.at) return done(false, `TimeTree から取り込みました（${dkTime(d.syncedAt)}）`);
+  if(d && d.error && d.errorAt>=r.at) return done(true, '取り込めませんでした：'+d.error);
+  if(d && d.seenAt>=r.at) r.note='取り込み用のパソコンが TimeTree を読んでいます…';
+  if(el>DK_NOPC_MS && d && !(d.seenAt>=r.at)) return done(true, '取り込み用のパソコンが動いていないため取り込めません。パソコンを起こしてから、もう一度押してください。');
+  if(el>DK_GIVEUP_MS) return done(true, 'まだ取り込めていません。少し待ってから「読み直す」を押してください。');
+  render(); setTimeout(dkPoll, DK_POLL_MS);
+}
+// デモの見本（?demo。?demo&dk=old｜err｜new｜nopc で、古い・取り込めない・まだ一度も無い・パソコンが来ない を見られる）
+function dkDemo(){
+  if(!BOK_DEMO._dk){
+    const q=new URLSearchParams(location.search).get('dk')||'', t=new Date(), now=Date.now();
+    const ymd = x => `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,'0')}-${String(x.getDate()).padStart(2,'0')}`;
+    const pat=[0,0,1,0,2,0,0,3,1,0,0,2,0,1];
+    const days=[]; for(let i=0;i<60;i++){ const n=q==='new'?null:pat[i%pat.length]; days.push({d:ymd(new Date(t.getFullYear(), t.getMonth(), t.getDate()+i)), n, s:n==null?null:(n>=2?2:n>=1?1:0)}); }
+    BOK_DEMO._dk={ok:true, ready:q!=='new', area:'柏', full:2, today:days[0].d, days,
+      syncedAt: q==='new'?0 : q==='old'?now-3*3600000 : now-12*60000, requestedAt:0,
+      seenAt: q==='old'||q==='nopc'?now-40*60000 : now-30000,
+      error: q==='err'?'TimeTree のログインが切れました。自動のログインもできませんでした（ログインできませんでした（メールかパスワードが変わった？））。見本の Windows で dekasegi_sync.py --login':'', errorAt: q==='err'?now-5*60000:0,
+      viewers:['見本A子','見本C奈'], nopc:q==='nopc'};
+  }
+  return BOK_DEMO._dk;
+}
+BOK_DEMO['dekasegi.list'] = () => clone({...dkDemo(), now:Date.now()});
+BOK_DEMO['dekasegi.request'] = () => {
+  const d=dkDemo(), at=Date.now(); d.requestedAt=at;
+  if(!d.nopc){
+    setTimeout(()=>{ d.seenAt=Date.now(); }, 8000);
+    setTimeout(()=>{ d.syncedAt=d.seenAt=Date.now(); d.error=''; d.errorAt=0; d.ready=true; d.days.forEach((x,i)=>{ if(x.n==null) x.n=0; if(i===3) x.n=1; x.s=x.n>=2?2:x.n>=1?1:0; }); }, 20000);
+  }
+  return {ok:true, requestedAt:at, seenAt:d.seenAt, now:at};
+};
 // ===== 【2】姫予約ログ（セラピストが取った予約。内勤が 未確認→対応中→確認済み と進める） =====
 // 読むだけでシートの電話番号を直すことがあるので、開いたときと「読み直す」のときだけ読む（自動では読まない）
 const HL = {filter:'open', saving:{}};
@@ -4351,7 +4485,7 @@ const RD_GROUPS = [
   {t:'送信', f:[['noShift','シフト催促','send']]},
   {t:'シフト', f:[['pri','シフト優先度','pri'],['memo','シフトのメモ','textarea']]},
   {t:'社内', f:[['tanto','担当内勤','text'],['honmei','本名','text'],['kana','仮名','text'],['debut','デビュー日','date'],['biko','備考','textarea']]},
-  {t:'BOK（シフト提出アプリ）', f:[['bokId','ログインID','text'],['bokPin','PIN','text'],['bokNoSurvey','アンケート','bool','送る|送らない'],['bokInterval','姫予約の間隔','min','20'],['bokHimeNg','姫予約','bool','できる|できない']]},
+  {t:'BOK（シフト提出アプリ）', f:[['bokId','ログインID','text'],['bokPin','PIN','text'],['bokNoSurvey','アンケート','bool','送る|送らない'],['bokInterval','姫予約の間隔','min','20'],['bokHimeNg','姫予約','bool','できる|できない'],['bokDekasegi','出稼ぎ','bool','在籍|出稼ぎ'],['bokDekasegiHide','出稼ぎの空き状況','bool','見せる|見せない']]},
 ];
 const RD_NEED = ['bkHon','bkFree','shimei'];   // 条件未入力の人で、空なら赤くする欄
 const RD_NG_GROUPS = [
@@ -4379,7 +4513,7 @@ function rdOutVal(type, k, val, m){
   return v;
 }
 function rdFieldHtml(f, m, dis){
-  const [k,label,type,ph0]=f, v=m.draft[k]??'', isNew=!m.id, D=dis?' disabled':'';
+  const [k,label,type,ph0]=f, v=m.draft[k]??'', isNew=!m.id, D=(dis || (k==='bokDekasegiHide' && !String(m.draft.bokDekasegi||'').trim()))?' disabled':'';
   const need = m.type==='rdp' && !isNew && rdIsBlank(m.row) && RD_NEED.includes(k) && !String(v).trim();
   const ph = need ? '未入力' : ph0 && (type==='pct'||type==='yen') ? '例 '+ph0 : (type==='bool'||type==='min' ? '' : ph0||'');
   let h;
@@ -4597,7 +4731,7 @@ const RD_LAYOUT = [
   {t:'条件', s:'受付の精算に使う', k:['bkHon','bkFree','shimei','tokubetsu','zappi','kotsu','hime']},
   {t:'最長コース', s:'LINE の下書きで案内してよい長さ', k:['maxFree','maxHon']},
   {t:'社内', k:['tanto','honmei','kana','debut','memo','biko']},
-  {t:'BOK', s:'シフト提出アプリ', k:['bokId','bokPin','bokNoSurvey','bokHimeNg','bokInterval']},
+  {t:'BOK', s:'シフト提出アプリ', k:['bokId','bokPin','bokNoSurvey','bokHimeNg','bokDekasegi','bokDekasegiHide','bokInterval']},
 ];
 const rdFdef = k => { for(const g of RD_GROUPS){ const f=g.f.find(x=>x[0]===k); if(f) return f; } return null; };
 // 上の写真と、ID・店舗などの見出し
@@ -5076,10 +5210,10 @@ let rdDemoDb = null;
 function rdDemoData(){
   if(rdDemoDb) return rdDemoDb;
   const now=Date.now(), ts=()=>String(Date.now()), iso=new Date(now-20*60*1000).toISOString();
-  const P=(id,name,o)=>({row:0, upd:String(now-86400000), shop:'北千住', name, bkHon:'60%', bkFree:'55%', shimei:'¥ 2,000', zappi:'¥ (1,000)', kotsu:'', hime:'¥ 1,000', tanto:'山田', honmei:'見本 花子', kana:'みほん', debut:'2026/4/1', biko:'', tokubetsu:'', noSeiseki:'', noShift:'', id, status:'在籍', changed:'2026/4/1', pri:'2', memo:'', castId:'', bokId:'abcd', bokPin:'1234', bokNoSurvey:'', bokInterval:'20', bokHimeNg:'', blankCond:false, ...o});
+  const P=(id,name,o)=>({row:0, upd:String(now-86400000), shop:'北千住', name, bkHon:'60%', bkFree:'55%', shimei:'¥ 2,000', zappi:'¥ (1,000)', kotsu:'', hime:'¥ 1,000', tanto:'山田', honmei:'見本 花子', kana:'みほん', debut:'2026/4/1', biko:'', tokubetsu:'', noSeiseki:'', noShift:'', id, status:'在籍', changed:'2026/4/1', pri:'2', memo:'', castId:'', bokId:'abcd', bokPin:'1234', bokNoSurvey:'', bokInterval:'20', bokHimeNg:'', bokDekasegi:'', bokDekasegiHide:'', blankCond:false, ...o});
   const rows=[
     P('S0001','見本あおい',{castId:'T0001', pri:'1', biko:'平日の昼が多め'}),
-    P('S0002','見本さくら',{shop:'柏', castId:'T0002', bkHon:'55%', tanto:'金子', bokPin:'0777', zappi:'変動'}),
+    P('S0002','見本さくら',{shop:'柏', castId:'T0002', bokDekasegi:'TRUE', bkHon:'55%', tanto:'金子', bokPin:'0777', zappi:'変動'}),
     P('S0003','見本みなと',{bkHon:'', bkFree:'', shimei:'', blankCond:true, debut:'2026/11/20', tanto:'', bokId:'', bokPin:''}),
     P('S0004','見本ゆい',{status:'休み中', castId:'T0004', pri:'3', shimei:'¥ 4,000'}),
     P('S0005','見本れな',{status:'退店', castId:'T0005', noShift:'送らない', pri:''}),
@@ -6721,6 +6855,7 @@ document.addEventListener('click', async e=>{
       if(k==='therapists' && rdOn()){ RD.sub='cast'; navGo('db'); toast('名前を押すと、詳細の「BOK」の枠で直せます'); break; }
       S.bok=k; if(k!=='rv' && BK_LOAD[k] && rvOn()) BK_LOAD[k](); else render(); break; }  // 開くたびに BOK から読み直す（空室情報は10分の決まり）
     case 'bk-reload': { const f=BK_LOAD[el.dataset.k]; if(f) f(); break; }
+    case 'dk-req': dkRequest(); break;
     case 'mt-set': { const dr=MT.draft; if(!dr) break; const k=el.dataset.key; dr.keys=dr.keys.filter(x=>x!==k); if(el.dataset.v==='1') dr.keys.push(k); render(); break; }
     case 'mt-save': mtSave(); break;
     case 'st-week': case 'st-rooms': case 'st-links': case 'st-tg': case 'st-hime': case 'st-logo': case 'st-pass': stAct(a, el); break;
@@ -6964,7 +7099,8 @@ document.addEventListener('change', e=>{
   if(e.target.matches('[data-rvi]')) rvLeave(e.target);
   if(e.target.matches('[data-rdpdf]')){ const f=e.target.files&&e.target.files[0]; if(f) rdPdfRead(f); }
   if(e.target.matches('[data-rdpdfmonth]') && S.modal && S.modal.type==='rdpdf'){ S.modal.month=e.target.value; }
-  if(e.target.matches('[data-bkf]') && S.modal && S.modal.draft){ const f=e.target.dataset.bkf; S.modal.draft[f] = e.target.type==='checkbox' ? e.target.checked : e.target.value; }
+  if(e.target.matches('[data-bkf]') && S.modal && S.modal.draft){ const f=e.target.dataset.bkf; S.modal.draft[f] = e.target.type==='checkbox' ? e.target.checked : e.target.value;
+    if(f==='bokDekasegi'){ const h=document.querySelector('[data-bkf="bokDekasegiHide"]'); if(h) h.disabled=!e.target.value; } }
   if(e.target.matches('[data-simark]')){ SI.mark=e.target.checked; render(); }
   if(e.target.matches('[data-stf]') && ST.dr) ST.dr[e.target.dataset.stf]=e.target.value;
   if(e.target.matches('[data-stlogo]') && e.target.files && e.target.files[0]) stLogoPick(e.target.files[0]);
@@ -7096,7 +7232,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:fc06c070e8c1';
+const BUILD = 'AOS_BUILD:819df6f3b100';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
