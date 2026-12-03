@@ -910,8 +910,7 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .rwtools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px} .rwtools .btn{min-width:0;justify-content:center;padding:11px 4px;white-space:nowrap;font-size:14px}   /* 2列×2段（2026-12-03 統括：Claude に貼る文を足した） */
 .rwtools .btn.rwclb{border:1.5px solid var(--amber);color:var(--amber);font-weight:700}
 .rwclpre{white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;font-size:13px;line-height:1.6;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel);max-height:46vh;overflow:auto;margin:8px 0}
-.rwcll{display:block;font-size:12px;color:var(--sub);margin:12px 0 4px}
-.rwclta{width:100%;box-sizing:border-box;min-height:140px;font:inherit;font-size:13px;line-height:1.6;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:inherit;resize:vertical}
+
 .rwsum{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px}
 .rwbd{display:inline-block;border:0;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;line-height:1.5;white-space:nowrap}
 .rwbd.ok{background:var(--green-soft);color:var(--green)} .rwbd.ng{background:var(--red-soft);color:var(--red)}
@@ -1439,7 +1438,7 @@ const catNames = () => S.sections.map(s=>s.name);
 const PALETTE = ['--c-p1','--c-p2','--c-p3','--c-p4','--c-p5','--c-p6','--c-p7'];
 const catColor = name => name===INBOX ? '--c-misc' : PALETTE[(catNames().filter(n=>n!==INBOX).indexOf(name)) % PALETTE.length] || '--c-misc';
 const WD = ['日','月','火','水','木','金','土'];
-const LS = {token:'aos.token', repo:'aos.repo', tab:'aos.tab', open:'aos.open', shut:'aos.shut', pwUrl:'aos.pwUrl', pwKey:'aos.pwKey', who:'aos.who', rvUrl:'aos.rvUrl', rvKey:'aos.rvKey', memoShut:'aos.memoShut', pins:'aos.pins', navPin:'aos.navPin', navLayout:'aos.navLayout', cpUrl:'aos.cpUrl', cpKey:'aos.cpKey', sqView:'aos.sqView', sqPer:'aos.sqPer', supV:'aos.supV', rwUrl:'aos.rwUrl', rwKey:'aos.rwKey', rwView:'aos.rwView', rwMsg:'aos.rwMsg', rdUrl:'aos.rdUrl', rdKey:'aos.rdKey', setSec:'aos.setSec', devWork:'aos.devWork', devAos:'aos.devAos', devId:'aos.devId'};
+const LS = {token:'aos.token', repo:'aos.repo', tab:'aos.tab', open:'aos.open', shut:'aos.shut', pwUrl:'aos.pwUrl', pwKey:'aos.pwKey', who:'aos.who', rvUrl:'aos.rvUrl', rvKey:'aos.rvKey', memoShut:'aos.memoShut', pins:'aos.pins', navPin:'aos.navPin', navLayout:'aos.navLayout', cpUrl:'aos.cpUrl', cpKey:'aos.cpKey', sqView:'aos.sqView', sqPer:'aos.sqPer', supV:'aos.supV', rwUrl:'aos.rwUrl', rwKey:'aos.rwKey', rwView:'aos.rwView', rdUrl:'aos.rdUrl', rdKey:'aos.rdKey', setSec:'aos.setSec', devWork:'aos.devWork', devAos:'aos.devAos', devId:'aos.devId'};
 const DEFAULT_REPO = 'claudeworkpoker-crypto/action-os';
 const BRANCH = 'main';
 
@@ -5390,7 +5389,7 @@ async function rwLoad(){
   if(RW.loading || !rwOn()) return; const gen=RW.gen;
   RW.loading=true; RW.error=''; rwRender();
   if(!rwDemo() && rdOn() && !RD.rows && !RD.loading) rdLoad().then(()=>rwRender());  // フルネームはセラピストDB（在籍）の名前から引く
-  try{ const j=await rwCall('load'); if(gen!==RW.gen) return; RW.sheets=j.sheets||[]; RW.templates=j.templates||{}; RW.at=hmNow(); RW.loadedAt=Date.now(); }
+  try{ const j=await rwCall('load'); if(gen!==RW.gen) return; RW.sheets=j.sheets||[]; RW.templates=j.templates||{}; RW.msg=typeof j.msg==='string'?j.msg:null; RW.at=hmNow(); RW.loadedAt=Date.now(); }
   catch(e){ if(gen===RW.gen) RW.error=e.message; }
   finally{ if(gen===RW.gen){ RW.loading=false; rwRender(); } }
 }
@@ -5601,7 +5600,7 @@ async function rwWriteSend(){
 }
 // ----- Claude に貼る文：明日（翌営業日）に出勤する人と確定連絡の文章を、Claude に貼って LINE で送ってもらう形で出す（2026-12-03 統括） -----
 // LINE は Action OS からは送らない（送る仕組みに外から呼べる口が無い）。コピーして Claude に貼ると、Claude が1人ずつ送る
-// 送る文章は端末に覚える（中の BOK のアプリの URL を、公開しているダッシュボードのコードに載せないため）
+// 送る文章は松の屋の「確定連絡」シートから窓口が読む（中の BOK のアプリの URL を、公開しているダッシュボードのコードに載せないため。2026-12-03 統括：A案）
 const RW_CL_LINE = 'ー'.repeat(20);   // 長さは何でもよい（2026-12-03 統括）。ーの続きは折り返せないので、スマホの幅に収まる長さにする
 function rwClaudeNow(){
   const names=[], bad=[];
@@ -5610,8 +5609,8 @@ function rwClaudeNow(){
       const w=rwWho(q), n=w&&w.n ? w.n : q;
       if(!(w&&w.n)) bad.push({room:room.room, name:q, many:w&&w.e==='many' ? w.c.length : 0});
       if(!names.includes(n)) names.push(n); })); });
-  const d=rwPrintDate((rwSheet('k1')||rwSheet('s1')||{}).date), msg=String(safeGet(LS.rwMsg)||'');
-  const text=`下記の文章を、送信先のセラピスト全員にLINEで1人ずつ送ってください（区切り線は送らない）。\n\n${RW_CL_LINE}\n${msg.trim()||'（送る文章がまだありません。下の欄に貼ってください）'}\n${RW_CL_LINE}\n\n送信先（${d?d+'出勤・':''}${names.length}人）\n\n${names.join('\n')}`;
+  const d=rwPrintDate((rwSheet('k1')||rwSheet('s1')||{}).date), msg=String(RW.msg||'');
+  const text=`下記の文章を、送信先のセラピスト全員にLINEで1人ずつ送ってください（区切り線は送らない）。\n\n${RW_CL_LINE}\n${msg.trim()||'（松の屋の「確定連絡」シートに文章がありません）'}\n${RW_CL_LINE}\n\n送信先（${d?d+'出勤・':''}${names.length}人）\n\n${names.join('\n')}`;
   return {names, bad, d, msg, text, ready:!!msg.trim() && names.length>0};
 }
 BK_MODAL.rwclaude = m => {
@@ -5621,20 +5620,12 @@ BK_MODAL.rwclaude = m => {
     : c.bad.length ? `<div class="bkbad">フルネームになっていない人が ${c.bad.length}人います：${c.bad.map(b=>`${esc(b.room)}「${esc(b.name)}」${b.many?`（${b.many}人います）`:'（名簿にいません）'}`).join('、')}。LINE の名前と合わずに届かないことがあるので、ルーム割の表で直してから開き直してください。</div>` : '';
   return `<div class="ov" data-act="close-ov"><div class="modal rwsendm"><h2>Claude に貼る文${c.d?`（${esc(c.d)}の確定連絡）`:''}</h2>
     <div class="hint">明日（翌営業日）のルーム表に入っている人を、北千住・柏の順に並べました。「コピー」を押して、そのまま Claude に貼ってください。LINE は Claude が送ります（Action OS からは送りません）。</div>
-    ${warn}${!c.names.length?'<div class="bkbad">翌営業日のルーム表に、名前が入っていません。</div>':''}${!c.msg.trim()?'<div class="rwnote red" id="rwclneed">最初に、下の欄に送る文章を貼ってください（この端末に覚えます）。</div>':''}
+    ${warn}${!c.names.length?'<div class="bkbad">翌営業日のルーム表に、名前が入っていません。</div>':''}${RW.msg==null?'<div class="rwnote red">ルーム割の窓口が古いままなので、確定連絡の文章を読めません。窓口の Apps Script で「デプロイを管理 → 編集 → 新バージョン」にしてから、⟳ で読み直してください。</div>':!c.msg.trim()?'<div class="rwnote red">松の屋の「確定連絡」シートの A列に、ルーム確定の連絡の文章を入れてから、⟳ で読み直してください。</div>':''}
     <div class="rwclpre" id="rwclpre">${esc(c.text)}</div>
     <div class="actions"><button type="button" class="btn" data-act="close">閉じる</button><button type="button" class="btn pri" data-act="rw-clcopy" ${c.ready?'':'disabled'}>コピー（送信先 ${c.names.length}人）</button></div>
-    <label class="rwcll" for="rwclta">送る文章（この端末に覚えます。直すと上の文にすぐ出ます）</label>
-    <textarea class="rwclta" id="rwclta" data-rwcl placeholder="ここに送る文章を貼ってください（お疲れ様です！明日のルームが確定いたしました！✨ …）">${esc(c.msg)}</textarea>
+    <div class="hint">送る文章は、松の屋の「確定連絡」シートから読んでいます。変えるときはシートを直して、⟳ で読み直してください。</div>
   </div></div>`;
 };
-// 文章を打っているあいだは画面を作り直さず、上の文とコピーのボタンだけ入れ替える
-function rwClInput(el){
-  safeSet(LS.rwMsg, el.value);
-  const c=rwClaudeNow(), pre=document.getElementById('rwclpre'), b=document.querySelector('[data-act="rw-clcopy"]');
-  if(pre) pre.textContent=c.text; if(b) b.disabled=!c.ready;
-  const need=document.getElementById('rwclneed'); if(need) need.style.display=c.msg.trim()?'none':'';
-}
 function rwClCopy(){
   const c=rwClaudeNow(); if(!c.ready) return;
   let ok=copyNow(c.text);
@@ -5714,7 +5705,7 @@ function rwDemoData(){
 }
 function rwDemoBackend(action, p){
   const db=rwDemoData();
-  if(action==='load') return {ok:true, sheets:clone(db.sheets), templates:clone(db.templates)};
+  if(action==='load') return {ok:true, sheets:clone(db.sheets), templates:clone(db.templates), msg:'お疲れ様です！\n明日のルームが確定いたしました！✨\n\n（ここに BOK のアプリの URL）\n\nアプリから詳細確認できますのでご確認よろしくお願いいたします💪'};
   if(action==='save'){
     const sh=db.sheets.find(x=>x.id===p.sheet); if(!sh) return {ok:false, error:'知らないシートです'};
     const f=rwSlot(sh, Number(p.row)); if(!f) return {ok:false, conflict:true, error:'その枠がシートに見つかりません', sheet:clone(sh)};
@@ -6293,7 +6284,7 @@ function scrollBack(snap){
 // 画面はまるごと作り直すので、状態に写していない欄の文字・フォーカス・カーソルは、そのままだと消える（裏の読み直しや後読みで、打っている途中に起きていた）。
 // 作り直す前に「描いたときの値（defaultValue）から変わっている欄」と「フォーカスのある欄」を覚え、作り直したあと、同じ欄の描いた値が前と同じなら
 // （＝状態の側は変わっていない）打ちかけの値を戻す。状態の側が変わっていたら（保存した・読み直した）新しい値を使う。別窓の中は同じ窓のときだけ
-const FOCUS_ATTRS = ['data-rwi','data-rwcl','data-rvi','data-rvhi','data-bkf','data-rdq','data-rdtag','data-rdnum','data-pwq','data-cpq','data-sqq','data-sqtq','data-svq','data-supq','data-memoq','data-navq','data-setq','data-insq','data-stf','data-stroom','data-stradd','data-siedit','data-catname','data-newsub','data-mtmsg','data-rdpdfmonth'];
+const FOCUS_ATTRS = ['data-rwi','data-rvi','data-rvhi','data-bkf','data-rdq','data-rdtag','data-rdnum','data-pwq','data-cpq','data-sqq','data-sqtq','data-svq','data-supq','data-memoq','data-navq','data-setq','data-insq','data-stf','data-stroom','data-stradd','data-siedit','data-catname','data-newsub','data-mtmsg','data-rdpdfmonth'];
 function inKey(el){
   if(!el || !el.matches || !el.matches('input,textarea')) return '';
   const pre = el.closest('.ov') ? '.ov ' : '#app ';
@@ -6848,7 +6839,6 @@ const supSearch = el => { S.supQ=el.value; const pos=el.selectionStart; render()
 const insSearch = el => { if(S.modal) S.modal.q=el.value; const q=el.value.trim().toLowerCase(); document.querySelectorAll('.insrow').forEach(r=>{ r.style.display = !q || r.dataset.name.toLowerCase().includes(q) ? '' : 'none'; }); };
 document.addEventListener('input', e=>{
   if(e.target.matches('[data-rwi]')) rwInput(e.target);   // ルーム割の表：打ちかけと、判定（OK・注意）だけ入れ替える
-  if(e.target.matches('[data-rwcl]')) rwClInput(e.target);   // ルーム割の「Claude に貼る文」の送る文章
   if(e.target.matches('[data-rdnum]') && !e.isComposing) rdCleanNum(e.target);  // セラピストDB の数字の欄：半角にそろえる（下の data-bkf より先に）
   if(e.target.matches('[data-rdq]') && !e.isComposing) rdQ(e.target);
   if(e.target.matches('[data-billsq]') && !e.isComposing) billsSearch(e.target);
@@ -7077,7 +7067,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:a249553dc7b0';
+const BUILD = 'AOS_BUILD:d8b97df91a00';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
