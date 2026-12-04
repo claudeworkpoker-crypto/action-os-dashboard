@@ -597,7 +597,47 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .shdays button.on b{color:#fff}
 .shdays button.miss{opacity:.45}
 .shdays button.past:not(.on){opacity:.32}
-/* 翌日のルーム割り当て（週間シフト → 翌日のルーム表。2026-12-03 社長） */
+/* 部屋割り（週間シフト → 松の屋のルーム表。2026-12-04） */
+.rwtools.rp3{grid-template-columns:repeat(3,1fr)}
+@media (max-width:480px){ .rwtools.rp3 .btn{font-size:12.5px;padding:11px 2px} .rwtools.rp3 .ico{display:none} }
+.rpch{display:inline-block;font-size:11px;line-height:1.5;font-weight:600;padding:0 6px;border-radius:5px;margin:2px 4px 0 0;white-space:nowrap;letter-spacing:0}
+.rpch.fx{background:var(--accent-soft);color:var(--accent)} .rpch.hp{background:var(--amber-soft);color:var(--amber)} .rpch.ng{background:var(--red-soft);color:var(--red)}
+.rpch.ok{background:var(--green-soft);color:var(--green)} .rpch.st{background:var(--panel2);color:var(--sub);border:1px solid var(--line)} .rpch.cut{border:1px solid var(--red);color:var(--red)}
+.rphead .sp{flex:1}
+/* 1週間：シフト整形と同じ並びの黒い1枚の表（今野さん 12-04「背景を黒色に」「この画面から編集できるように」）。どの画面の幅でも1週間まるごと出し、狭いときは横に動かす */
+.rpwk{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+.rpsh{display:grid;grid-template-columns:1fr 1fr;min-width:700px;background:#0e0f11;color:#f1f0ec;border:1px solid #6b6e76;color-scheme:dark}
+.rpsh table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11.5px;line-height:1;font-variant-numeric:tabular-nums}
+.rpsh td{height:20px;padding:0 3px;border:1px solid #383a41;white-space:nowrap;overflow:hidden}
+.rpsh td.t{letter-spacing:-.02em}
+.rpsh th{padding:0;border:1px solid #6b6e76;font-weight:600;font-size:13.5px;background:#1b1d21}
+.rpsh th>*{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:27px;border:0;background:none;color:inherit;font:inherit;padding:0}
+.rpsh th button,.rpsh td[data-act]{cursor:pointer} .rpsh th.today{background:#1c2f55;color:#a9c8ff}
+@media (hover:hover){ .rpsh th button:hover{background:#2a2d33} .rpsh td[data-act]:hover,.rpsh td.rm:hover{box-shadow:inset 0 0 0 2px #6b9bff} }
+.rpsh th i{font-style:normal;font-size:11px;font-weight:600;line-height:17px;padding:0 6px;border-radius:4px;background:#34363d;color:#c9c8c2}
+.rpsh th i.ok{background:#1f4a2c;color:#a5e6b5} .rpsh th i.hp{background:#4d3a10;color:#ffd98a} .rpsh th i.ng{background:#d93a32;color:#fff}
+.rpsh col.c{width:13%} .rpsh .rm{position:relative;text-align:center;font-weight:600;background:#17304d;color:#a9d1ff;border-right-color:#6b6e76}
+.rpsh .rm.e{background:none} .rpsh .rm.no{background:#3d2f10;color:#ffcf75;font-weight:400} .rpsh .rm.bad{background:#d93a32;color:#fff}
+.rpsh .rm select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px} .rpsh .rm:focus-within{box-shadow:inset 0 0 0 2px #6b9bff}
+.rpsh .cut{color:#ff6f69} .rpsh .pt{color:#101010} .rpsh .pt.cut{color:#b80000} .rpsh .past{opacity:.38} .rpsh .miss td{background:#17181b}
+.rplg{display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px 14px;padding:12px;font-size:12px;line-height:20px}
+.rplg b{display:inline-block;font-weight:600;padding:0 6px;margin-right:5px} .rplg div{flex:1 1 100%;color:#c9c8c2}
+@media (min-width:1000px){ .rpsh table{font-size:13px} .rpsh td{height:23px;padding:0 5px} }
+.rphead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.rpdsel.inp{width:auto;min-width:170px;font-size:15px}
+.rpban{display:flex;align-items:center;gap:8px;border-radius:10px;padding:10px 12px;margin:0 0 10px;font-size:14px;font-weight:600;line-height:1.5}
+.rpban svg{flex:none} .rpban.ok{background:var(--green-soft);color:var(--green)} .rpban.ng{background:var(--red-soft);color:var(--red)}
+.rprow{display:grid;grid-template-columns:30px minmax(0,1fr) 172px;gap:10px;align-items:start;padding:10px;border-bottom:1px solid var(--line)}
+.rprow:last-child{border-bottom:0} .rprow.empty .rpbody{opacity:.5}
+.rpno{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:none;color:var(--faint);font:inherit;font-size:13px;padding:2px 0;cursor:pointer;min-height:36px}
+.rpslots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rps{font-size:13.5px;line-height:1.4;min-width:0} .rps b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .rps .t{color:var(--sub);font-size:12.5px;font-variant-numeric:tabular-nums}
+.rps.cut b,.rps.cut .t{color:var(--red);font-weight:400} .rps .rpch{white-space:normal}
+.rpsel.inp{width:100%;font-size:14px;padding:8px 30px 8px 10px} .rpsel.none{border-color:color-mix(in srgb,var(--red) 45%,var(--line))} .rpsel.bad{border-color:var(--red);color:var(--red);background-color:var(--red-soft)}
+.rpwho.inp{width:100%;font-size:12.5px;padding:5px 24px 5px 8px;margin-top:4px;border-color:var(--red)}
+.rpmsg{font-size:13px;line-height:1.5;margin-top:6px;border-radius:8px;padding:5px 9px} .rpmsg.ng{background:var(--red-soft);color:var(--red);font-weight:600} .rpmsg.hp{background:var(--amber-soft);color:var(--amber)}
+@media (min-width:900px){ .shplay.rplay{grid-template-columns:minmax(0,1.9fr) minmax(220px,1fr)} }
+@media (max-width:640px){ .rprow{grid-template-columns:26px minmax(0,1fr);gap:6px 8px} .rpr{grid-column:2} .rphead .btn.pri{flex:1 1 100%;justify-content:center} }
 .shplanb{margin-left:auto}
 .shphead{display:flex;align-items:center;gap:10px;margin:0 0 12px;flex-wrap:wrap}
 .shptitle{font-size:15px;font-weight:600;flex:1;min-width:0}
@@ -4031,7 +4071,7 @@ BOK_DEMO['dekasegi.request'] = () => {
 // BOK がそこから出し、直すときもそこへ書く。シフト整形が来週になっていれば「来週」も出す。
 // 直せるのは名前と時間の文字だけ（赤字＝カット・水色の塗り＝店泊はスプシのまま。色を変えるときはスプシで）。
 // 開いたとき・画面に戻ったとき・開いている間は5分ごとに読み直す（スプシで直した中身も映る）
-const SH = {area:'kita', wk:0, d:'', plan:false};   // plan：翌日のルーム割り当ての画面を出しているか   // area：北千住（kita）・柏（kashiwa）／wk：0＝今週・1＝来週／d：スマホで選んだ日
+const SH = {area:'kita', wk:0, d:''};   // area：北千住（kita）・柏（kashiwa）／wk：0＝今週・1＝来週／d：スマホで選んだ日
 const SH_EVERY_MS = 5*60*1000;
 BK_LOAD.shift = () => bkLoad('shift','shift.week').then(()=>{ const s=bk('shift'); if(/知らない action/.test(s.error)){ s.error='BOK がまだ新しい版（v8.06）になっていないため、週間シフトを読めません。BOK を公開し直すと使えます。'; render(); } });
 const shLoad = () => BK_LOAD.shift();
@@ -4091,121 +4131,13 @@ function shDayTbl(x, a, today, stays, label){
     return `<td class="n${cls}"${sty} data-shk="${k}|n">${tin}${esc(o.n)}</td><td class="t${cls}"${sty} data-shk="${k}|t">${esc(o.t)}${tout}</td>`;
   }).join('')}</tr>`).join('')}</tbody></table>`;
 }
-// ===== 翌日のルーム割り当て（週間シフト → 翌日のルーム表。2026-12-03 社長） =====
-// 週間シフトの翌日（営業日の今日の次の日）の分だけを出し、段（行）ごとに部屋を選ぶと、ルーム割の印刷と同じ形のルーム表ができあがる。
-// - 出すのは出勤（黒字）の人だけ。赤字＝カットの人は翌日出勤しないので一切出さない（社長 12-03）。
-// - 段ごとに部屋を選ぶ（社長 12-03）。1つの部屋は1つの段だけ（ほかの段で使っている部屋を選ぶと、そちらから移して知らせる）。
-// - 初めて開いたときは、前の日から店泊でつながる段だけ、前の日と同じ部屋を入れておく（社長 12-03）。ほかの段は未定。
-// - 部屋の一覧と並びは、清掃の表（rooms.md）のその地域の部屋。
-// - 割り当て（どの段をどの部屋にしたか）は、置き場が決まるまで、この端末のブラウザにだけ残す（社長 12-03「松の屋に統合するのか、
-//   新規で作るのかは別途。とりあえず UI の話だけ」）。名前・時間は残さず、毎回週間シフトから読む（週間シフトを直せば表も変わる）。
-// - 松の屋・送信表・BOK の配信・受付には、読みも書きもしない（社長 12-03「他の仕組みに干渉しない部分だけ」）。
-const SHP_LS = 'aos.shPlan';
-const SHP_DEMO_ROOMS = {'北千住':['A201','A402','A604','B304','C302','C504','D105','E301','E403','F402','F403','G1002'], '柏':['西102','西301','東802','東805']};
-function shpAll(){ try{ const o=JSON.parse(localStorage.getItem(SHP_LS)||'{}'); return o && typeof o==='object' ? o : {}; }catch{ return {}; } }
-function shpSaved(d, ak){ const x=(shpAll()[d]||{})[ak]; return x && typeof x==='object' ? x : null; }
-function shpSave(d, ak, map){ const all=shpAll(); (all[d]=all[d]||{})[ak]=map; const out={}; Object.keys(all).sort().slice(-31).forEach(k=>{ out[k]=all[k]; }); safeSet(SHP_LS, JSON.stringify(out)); }   // 直近31日分だけ残す
-function shpRooms(a){ const r=(S.rooms||[]).filter(x=>x.area===a.name).map(x=>x.name); return r.length ? r : (S.be && S.be.kind==='demo' ? (SHP_DEMO_ROOMS[a.name]||[]) : []); }
-function shpDayOf(a, d){ for(const w of (a.weeks||[])){ const x=w.days.find(y=>y.d===d); if(x) return x; } return null; }
-const shpFull = n => { const s=String(n||'').trim(); const w=s ? rwWho(s) : null; return w && w.n ? w.n : s; };   // セラピストDB（在籍）で1人に決まればフルネーム
-// その地域のその日の段（出勤の人だけ）と割り当て。map：段（0〜）→ 部屋
-function shpPlan(a, d){
-  const x=shpDayOf(a, d), saved=shpSaved(d, a.k);
-  if(!x || !x.tab) return {x, rows:[], map:{}, saved:!!saved};
-  const stays=shStays(a), prevMap=shpSaved(shAdd(d,-1), a.k)||{};
-  const rows=x.cells.map((_,r)=>{
-    const ppl=shSlots(x,r).map((o,j)=>({...o, j, st:stays[`${d}|${r}|${j}`]||{}})).filter(o=>(o.n.trim()||o.t.trim()) && !o.red);   // 赤字＝カットは出さない
-    const stay=ppl.some(o=>o.st.from);
-    return {r, ppl, stay, prevRoom: stay ? String(prevMap[r]||'') : ''};
-  });
-  let map;
-  if(saved) map={...saved};
-  else { map={}; rows.forEach(w=>{ if(w.stay && w.prevRoom) map[w.r]=w.prevRoom; }); }   // 初めて：店泊の段だけ前の日と同じ部屋
-  return {x, rows, map, saved:!!saved};
-}
-// できあがりのルーム表（rwPrintTable に渡す形：部屋ごとに3枠）。部屋の並びは清掃の表のまま。空いた部屋は空欄
-function shpSheet(a, P, rooms){
-  const by={}; Object.keys(P.map).forEach(k=>{ const w=P.rows[+k], room=P.map[k]; if(w && w.ppl.length && room) by[room]=w; });
-  return {area:a.name, rooms: rooms.map(room=>{ const w=by[room]; return {room, slots:[0,1,2].map(k=>{ const o=w && w.ppl[k]; return o ? {name:shpFull(o.n), time:o.t.trim()} : {name:'', time:''}; })}; })};
-}
-function shpIssues(P, rooms){
-  const on=P.rows.filter(w=>w.ppl.length);
-  return {
-    none: on.filter(w=>!P.map[w.r]),
-    lost: on.filter(w=>P.map[w.r] && !rooms.includes(P.map[w.r])),
-    moved: on.filter(w=>w.stay && w.prevRoom && P.map[w.r] && P.map[w.r]!==w.prevRoom),
-  };
-}
-// できあがりのルーム表の画面の見本：地域ごとに、部屋と、入る人（名前・時間）。空いた部屋は「空き」
-function shpView(sh, cls){
-  if(!sh) return '';
-  const n=sh.rooms.filter(r=>r.slots.some(x=>x.name||x.time)).length;
-  return `<section class="shpv ${cls}"><header><i></i>${esc(sh.area)}<span>${n}/${sh.rooms.length}室</span></header>${sh.rooms.map(r=>{ const ppl=r.slots.filter(x=>x.name||x.time);
-    return `<div class="shpvr${ppl.length?'':' em'}"><div class="rm">${esc(r.room)}</div><div class="pp">${ppl.length ? ppl.map(x=>`<div class="p"><span class="n">${esc(x.name)}</span><span class="t">${esc(x.time)}</span></div>`).join('') : '<div class="p none">空き</div>'}</div></div>`; }).join('')}</section>`;
-}
-const shpDateJa = d => { const p=shP(d); return `${p[1]}月${p[2]}日（${shDow(d)}）`; };
-function viewShiftPlan(){
-  const s=bk('shift'), d=s.data;
-  const head = tm => `<div class="shphead"><button type="button" class="btn sm" data-act="sh-plan-off">${ico('back',14)}週間シフト</button><div class="shptitle">翌日のルーム割り当て${tm?`<b>${shMD(tm)}（${shDow(tm)}）</b>`:''}</div>${tm?'<button type="button" class="btn sm" data-act="sh-plan-print" title="できあがりのルーム表（北千住・柏）を A4 縦1枚で印刷">'+ico('printer',14)+'印刷</button>':''}</div>`;
-  if(!d || !(d.areas||[]).length || !d.today){ const w=bkWait('shift'); return bkBar('shift')+head('')+(w||'<div class="plain"><div class="empty">週間シフトがありません</div></div>'); }
-  if(rdOn() && RD.rows===null && !RD.loading && !RD.error) setTimeout(rdLoad,0);   // フルネームはセラピストDB（在籍）から
-  const tm=shAdd(d.today,1), all=d.areas.map(a=>({a, P:shpPlan(a,tm), rooms:shpRooms(a)}));
-  const cur=all.find(z=>z.a.k===SH.area) || all[0], {a, P, rooms}=cur;
-  const err = s.error ? `<div class="bkbad">読み直せませんでした：${esc(s.error)}（前に読んだ中身を出しています）</div>` : '';
-  const seg = `<div class="shsegs"><div class="vseg sm" role="tablist">${all.map(z=>{ const n=z.P.x&&z.P.x.tab ? shpIssues(z.P,z.rooms).none.length : 0; return `<button type="button" role="tab" class="${z===cur?'on':''}" data-act="sh-area" data-a="${z.a.k}" aria-selected="${z===cur}">${esc(z.a.name)}${n?`<span style="color:var(--red);margin-left:5px">未定${n}</span>`:''}</button>`; }).join('')}</div></div>`;
-  let body;
-  if(a.error) body=`<div class="bkbad">${esc(a.error)}</div>`;
-  else if(!P.x) body=`<div class="bkwarn">翌日（${shMD(tm)}（${shDow(tm)}））の週間シフトがまだありません。${shDow(tm)==='月'?'来週の分は、金曜にシフト整形が書き換わったあとに出ます。':''}</div>`;
-  else if(!P.x.tab) body=`<div class="bkwarn">翌日（${shMD(tm)}（${shDow(tm)}））は、シフト整形にありません。</div>`;
-  else if(!rooms.length) body=`<div class="bkwarn">清掃の表（ルームの清掃）に「${esc(a.name)}」の部屋がありません。部屋の一覧は清掃の表から出します。</div>`;
-  else {
-    const I=shpIssues(P, rooms), used={};
-    Object.keys(P.map).forEach(k=>{ const w=P.rows[+k]; if(w && w.ppl.length && P.map[k]) used[P.map[k]]=+k+1; });
-    const iss=[];
-    if(I.none.length) iss.push(`部屋が決まっていない段：${I.none.map(w=>`${w.r+1}段`).join('・')}`);
-    if(I.moved.length) iss.push(`店泊なのに前の日と違う部屋：${I.moved.map(w=>`${w.r+1}段（前の日は ${w.prevRoom}）`).join('・')}`);
-    if(I.lost.length) iss.push(`清掃の表に無い部屋：${I.lost.map(w=>`${w.r+1}段の ${P.map[w.r]}`).join('・')}`);
-    const on=P.rows.filter(w=>w.ppl.length), nPpl=on.reduce((n,w)=>n+w.ppl.length,0);
-    const sum = `<div class="bknote">${esc(a.name)}：出勤 ${nPpl}人・${on.length}段 ／ 部屋 ${on.length-I.none.length}/${rooms.length}室</div>`;
-    const issH = iss.length ? `<div class="bkwarn">${iss.map(esc).join('<br>')}</div>` : (on.length ? `<div class="bknote" style="color:var(--green,#1f8a4c)">すべての段に部屋が決まりました。</div>` : '');
-    const rowH = w => {
-      const ppl = w.ppl.length ? w.ppl.map(o=>`<span class="shpp">${o.st.from?'<i class="shstay in" title="店泊：前の日から同じ部屋">→</i>':''}<b>${esc(o.n.trim())}</b><span class="t">${esc(o.t.trim())}</span>${o.st.to?'<i class="shstay out" title="店泊：次の日も同じ部屋">→</i>':''}</span>`).join('') : '<span class="shpnone">出勤なし</span>';
-      const c=P.map[w.r]||'';
-      const sel = w.ppl.length ? `<select class="inp shpsel${c?'':' none'}" data-shp-a="${a.k}" data-shp-r="${w.r}" aria-label="${w.r+1}段の部屋"><option value="">未定</option>${rooms.map(room=>`<option value="${esc(room)}"${room===c?' selected':''}>${esc(room)}${used[room] && used[room]!==w.r+1?`（${used[room]}段）`:''}</option>`).join('')}${c && !rooms.includes(c)?`<option value="${esc(c)}" selected>${esc(c)}（一覧に無い）</option>`:''}</select>` : '';
-      const note = !w.stay ? '' : !w.prevRoom ? '<div class="shpnote">店泊：前の日の部屋は、この端末に残っていません</div>'
-        : c===w.prevRoom ? `<div class="shpnote">店泊：前の日と同じ ${esc(w.prevRoom)}</div>` : `<div class="shpwarn">店泊：前の日は ${esc(w.prevRoom)}</div>`;
-      return `<div class="shprow${w.ppl.length?'':' empty'}"><div class="shpno">${w.r+1}</div><div class="shpbody"><div class="shpppl">${ppl}</div>${note}</div>${sel}</div>`;
-    };
-    const list = `<div class="shplist">${P.rows.map(rowH).join('')}</div>`;
-    const sh = z => z.P.x && z.P.x.tab && z.rooms.length ? shpSheet(z.a, z.P, z.rooms) : null;
-    // 右（スマホは下）の表は、いま割り当てている店（上の切り替え）の分だけ。印刷は北千住・柏を並べる（2026-12-03 社長）
-    const paper = `<div class="shpaper"><div class="phd"><span class="pt">ルーム割</span><span class="pd">${esc(shpDateJa(tm))}</span></div><div class="pcols">${shpView(sh(cur), cur.a.k==='kashiwa'?'s':'k')}</div><div class="pfoot">印刷すると、北千住・柏を並べたシフト整形の形の表（金庫（円）の欄・柏の ¥ 付き）になります。</div></div>`;
-    body = sum+issH+`<div class="shplay"><div>${list}</div>${paper}</div>`;
-  }
-  const hint = `<div class="shphint">週間シフトの翌日（${shMD(tm)}（${shDow(tm)}））の出勤の人（黒字）だけを段ごとに出します。赤字（カット）の人は出しません。段ごとに部屋を選ぶと、右（スマホは下）のルーム表ができあがります。名前は、セラピストDB で1人に決まればフルネームにします。割り当ては、置き場が決まるまで、この端末にだけ残ります。松の屋・送信表・BOK には書きません。</div>`;
-  return bkBar('shift')+err+head(tm)+seg+body+hint;
-}
-// 段の部屋を選んだとき：ほかの段で使っている部屋なら、そちらから移す
-function shpPick(ak, r, room){
-  const d=bk('shift').data; if(!d || !d.today) return; const a=(d.areas||[]).find(x=>x.k===ak); if(!a) return;
-  const tm=shAdd(d.today,1), P=shpPlan(a, tm), map={...P.map}; let msg='';
-  if(room){ Object.keys(map).forEach(k=>{ if(+k!==r && map[k]===room){ const w=P.rows[+k]; if(w && w.ppl.length) msg=`${room} を ${+k+1}段から移しました（${+k+1}段は未定です）`; delete map[k]; } }); map[r]=room; }
-  else delete map[r];
-  shpSave(tm, ak, map); render(); if(msg) toast(msg);
-}
-function shpPrint(){
-  const d=bk('shift').data; if(!d || !d.today) return;
-  const tm=shAdd(d.today,1), sh=k=>{ const a=(d.areas||[]).find(x=>x.k===k); if(!a) return null; const P=shpPlan(a,tm), rooms=shpRooms(a); return P.x && P.x.tab && rooms.length ? shpSheet(a,P,rooms) : null; };
-  rwPrintOut(shpDateJa(tm), sh('kita'), sh('kashiwa'));
-}
 function viewShift(){
-  if(SH.plan) return viewShiftPlan();
   const s=bk('shift'), c=shCur();
   if(!c){ const w=bkWait('shift'); return bkBar('shift')+(w||'<div class="plain"><div class="empty">週間シフトがありません</div></div>'); }
   const {d, a, w, day}=c, ws=a.weeks||[];
   const err = s.error ? `<div class="bkbad">読み直せませんでした：${esc(s.error)}（前に読んだ中身を出しています）</div>` : '';
   const seg = (items) => `<div class="vseg sm" role="tablist">${items.map(([act,k,v,l,on])=>`<button type="button" role="tab" class="${on?'on':''}" data-act="${act}" data-${k}="${v}" aria-selected="${on}">${l}</button>`).join('')}</div>`;
-  const segs = `<div class="shsegs">${seg(d.areas.map(x=>['sh-area','a',x.k,esc(x.name),x.k===a.k]))}${ws.length>1?seg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk])):''}<button type="button" class="btn sm shplanb" data-act="sh-plan" title="週間シフトの翌日の分から、段ごとに部屋を割り当ててルーム表を作る">${ico('bed',15)}翌日のルーム割り当て</button></div>`;
+  const segs = `<div class="shsegs">${seg(d.areas.map(x=>['sh-area','a',x.k,esc(x.name),x.k===a.k]))}${ws.length>1?seg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk])):''}${rwOn()?`<button type="button" class="btn sm shplanb" data-act="rw-day" data-d="" title="週間シフトから、明日の部屋割りを作る">${ico('bed',15)}部屋割り</button>`:''}</div>`;
   if(a.error) return bkBar('shift')+err+segs+`<div class="bkbad">${esc(a.error)}</div>`;
   if(!w) return bkBar('shift')+err+segs+'<div class="plain"><div class="empty">週間シフトがありません</div></div>';
   const stays=shStays(a);   // 店泊のつなぎ（→の印）
@@ -4266,7 +4198,7 @@ async function shSave(){
     if(S.modal===m) render(); else toast(m.error, true);
   }
 }
-setInterval(()=>{ const s=bk('shift'); if(S.tab==='shift' && rvOn() && document.visibilityState==='visible' && !S.modal && !s.loading && Date.now()-(s.loadedAt||0)>=SH_EVERY_MS-500) shLoad(); }, 30000);
+setInterval(()=>{ const s=bk('shift'); if((S.tab==='shift' || S.tab==='rw' && RP.view!=='hand' && !RP.saving) && rvOn() && document.visibilityState==='visible' && !S.modal && !s.loading && Date.now()-(s.loadedAt||0)>=SH_EVERY_MS-500){ if(S.tab==='rw') rpLoadAll(); else shLoad(); } }, 30000);
 document.addEventListener('visibilitychange', ()=>{ const s=bk('shift'); if(document.visibilityState==='visible' && S.tab==='shift' && rvOn() && !S.modal && !s.loading && Date.now()-(s.loadedAt||0)>60000) shLoad(); });
 // デモの見本（名前はすべて見本）。BOK_DEMO._shAfter＝true で「金曜の書き換えのあと」（今の週は _前週・来週あり）の形
 function shDemo(){
@@ -4274,17 +4206,17 @@ function shDemo(){
   const today=new Date(Date.now()+9*3600000-7*3600000).toISOString().slice(0,10);
   const p=shP(today), dow=(new Date(Date.UTC(p[0],p[1]-1,p[2])).getUTCDay()+6)%7;
   const add=(ymd,n)=>{ const q=shP(ymd); return new Date(Date.UTC(q[0],q[1]-1,q[2]+n)).toISOString().slice(0,10); };
-  const mon=add(today,-dow), names=['見本A子','見本B美','見本C奈','見本D香','山田まり','佐藤花子','見本E','見本F','見本G','見本H'], times=['10-20','12-20','13-21','15-21','21-5','22-4','20-5','18-0'];
+  const mon=add(today,-dow), names=RW_DEMO_SHIFT, T=[['10-16','12-18','11-17','13-19'],['21-4','19.5-2','20-5','20-0'],['12-22','14-20','15-21','12-18']];
   const mk=(rooms, seed, m)=>[...Array(7)].map((_,i)=>{ const cells=[], fc=[], bg=[];
-    for(let r=0;r<rooms;r++){ const k=(seed+i*3+r*7)%names.length, on=(r+i+seed)%5!==4;
-      cells.push(on?[names[k],times[(k+r)%4],names[(k+3)%names.length],times[4+(k+i)%4], r===1&&i%2?names[(k+5)%names.length]:'', r===1&&i%2?'14-18':'']:['','','','','','']);
+    for(let r=0;r<rooms;r++){ const on=(r+i+seed)%6!==4, nm=j=>names[(seed*7+i*5+r*3+j)%names.length], c3=r%3===1 || r%4===0;
+      cells.push(on?[nm(0),T[0][(r+i)%4],nm(1),T[1][(r+i)%4],c3?nm(2):'',c3?T[2][(r+i)%4]:'']:['','','','','','']);
       fc.push(['#000000','#000000','#000000','#000000','#ff0000','#ff0000']);
       bg.push(Array(6).fill('#ffffff')); }
     return {d:add(m,i), cells, fc, bg}; });
   // 店泊の見本：その日の2列目（夜）と、次の日の同じ段の1列目（朝）を同じ人・水色に。日曜の夜は来週の月曜へ（stay の第3引数）
-  const BL='#4dd0e1', stay=(days, r, i, nx)=>{ const nm='泊'+'ABCDEFG'[i]+'見本', a=days[i], b=i<6 ? days[i+1] : nx && nx[0];
+  const BL='#4dd0e1', stay=(days, r, i, nx)=>{ const nm='泊'+'ABCDEFG'[i], a=days[i], b=i<6 ? days[i+1] : nx && nx[0];
     a.cells[r][2]=nm; a.cells[r][3]=i%3===2?'14-2':'21-5'; a.bg[r][2]=a.bg[r][3]=BL;
-    if(i===0){ a.cells[r][4]='見本候補'; a.cells[r][5]='12-22'; }   // あいだにカットの人（赤字）
+    if(i===0){ a.cells[r][4]='一条'; a.cells[r][5]='12-22'; }   // あいだにカットの人（赤字）
     if(b){ b.cells[r][0]=nm; b.cells[r][1]='10-16'; b.bg[r][0]=b.bg[r][1]=BL; } };
   const stays=(days, rooms, nx)=>{ (rooms>4 ? [[2,0],[2,2],[7,3],[2,6]] : [[1,1],[1,6]]).forEach(([r,i])=>stay(days, r, i, i===6 ? nx : null)); return days; };
   const nk=mk(12,5,add(mon,7)), nks=mk(4,6,add(mon,7));
@@ -6074,11 +6006,10 @@ function billsAct(a, el){
 const rwConf = () => ({url:safeGet(LS.rwUrl)||'', key:safeGet(LS.rwKey)||''});
 const rwDemo = () => !!(S.be && S.be.kind==='demo' && !rwConf().url);
 const rwOn = () => !!(S.be && (S.be.kind==='demo' || rwConf().url));
-const RW_SHEETS = [['k1','北千住',1],['k2','北千住',2],['s1','柏',1],['s2','柏',2]];
-const RW = {gen:0, sheets:null, templates:{}, loading:false, error:'', at:'', loadedAt:0, dr:{}, saving:{}, open:''};
-const rwView = () => { const v=safeGet(LS.rwView); return RW_SHEETS.some(s=>s[0]===v) ? v : 'k1'; };
+const RW = {gen:0, sheets:null, plan:null, templates:{}, loading:false, error:'', at:'', loadedAt:0, dr:{}, saving:{}, open:''};
+const rwView = () => SH.area==='kashiwa' ? 's1' : 'k1';   // 手で直す画面の表（翌営業日のルーム表だけ）
 const rwRender = () => { if(S.tab==='rw' && !S.modal) render(); };
-function rwReset(){ RW.gen++; Object.assign(RW, {sheets:null, templates:{}, loading:false, error:'', at:'', loadedAt:0, dr:{}, saving:{}, open:''}); if(S.modal && /^rw/.test(S.modal.type||'')) S.modal=null; }
+function rwReset(){ RW.gen++; Object.assign(RW, {sheets:null, plan:null, templates:{}, loading:false, error:'', at:'', loadedAt:0, dr:{}, saving:{}, open:''}); if(S.modal && /^rw/.test(S.modal.type||'')) S.modal=null; }
 async function rwCall(action, payload={}, timeoutMs=60000){
   let j;
   if(rwDemo()){
@@ -6108,7 +6039,7 @@ async function rwLoad(){
   if(RW.loading || !rwOn()) return; const gen=RW.gen;
   RW.loading=true; RW.error=''; rwRender();
   if(!rwDemo() && rdOn() && !RD.rows && !RD.loading) rdLoad().then(()=>rwRender());  // フルネームはセラピストDB（在籍）の名前から引く
-  try{ const j=await rwCall('load'); if(gen!==RW.gen) return; RW.sheets=j.sheets||[]; RW.templates=j.templates||{}; RW.msg=typeof j.msg==='string'?j.msg:null; RW.at=hmNow(); RW.loadedAt=Date.now(); }
+  try{ const j=await rwCall('load'); if(gen!==RW.gen) return; RW.sheets=j.sheets||[]; RW.templates=j.templates||{}; RW.msg=typeof j.msg==='string'?j.msg:null; RW.plan=j.plan||null; RW.at=hmNow(); RW.loadedAt=Date.now(); }
   catch(e){ if(gen===RW.gen) RW.error=e.message; }
   finally{ if(gen===RW.gen){ RW.loading=false; rwRender(); } }
 }
@@ -6131,7 +6062,9 @@ const rwHH = m => m<0 ? '' : String(Math.floor(m/60)).padStart(2,'0')+':'+String
 function rwDate(v){ const m=/(\d{4})年(\d{1,2})月(\d{1,2})日/.exec(v||''); if(!m) return ''; const d=new Date(+m[1], +m[2]-1, +m[3]); return `${+m[2]}/${+m[3]}(${'日月火水木金土'[d.getDay()]})`; }
 // ----- 名前：苗字からフルネームにする -----
 // 照らす名簿：セラピストDB の在籍の人（BOK の配信も在籍の名前と1文字も違わずに一致しないと届かないため）。セラピストDB につないでいない端末では照らせない（注意にする）
-const RW_DEMO_NAMES = ['朝霧ひな','朝霧ゆい','白雪みお','花園りか','月影さら','星野まい','桃瀬あん','若葉のの','紅葉さき','霞みこ','藤波れい','雪村ゆき','水城かな','黒崎りん','神崎えま','望月あや','葉山なな','小鳥遊みゆ','綾瀬もも','七瀬れな'];
+const RW_DEMO_NAMES = ['朝霧ひな','朝霧ゆい','白雪みお','花園りか','月影さら','星野まい','桃瀬あん','若葉のの','紅葉さき','霞みこ','藤波れい','雪村ゆき','水城かな','黒崎りん','神崎えま','望月あや','葉山なな','小鳥遊みゆ','綾瀬もも','七瀬れな',
+  '青葉りこ','秋月のあ','泉まゆ','一条さな','宇佐美ゆう','榎本えり','大空みく','柏木しの','川澄ねね','如月るい','桐谷れお','小春あき','桜庭うた','椎名ゆめ','杉浦かほ','瀬戸みな','高嶺あい','千歳らん','椿ほの','寺島りお','泊A子','泊B子','泊C子','泊D子','泊E子','泊F子','泊G子'];
+const RW_DEMO_SHIFT = ['朝霧','白雪','花園','月影','星野','桃瀬','若葉','紅葉','霞','藤波','雪村','水城','黒崎','神崎','望月','葉山','小鳥遊','綾瀬','七瀬','青葉','秋月','泉','一条','宇佐美','榎本','大空','柏木','川澄','如月','桐谷','小春','桜庭','椎名','杉浦','瀬戸','高嶺','千歳','椿','寺島','体験'];
 function rwDict(){
   if(rwDemo()) return RW_DEMO_NAMES;
   if(rdOn() && RD.rows) return RD.rows.filter(r=>r.status==='在籍').map(r=>String(r.name||'').trim()).filter(Boolean);
@@ -6194,21 +6127,317 @@ function rwBuild(id){
   return out;
 }
 
+// ===== 部屋割り（週間シフト → 松の屋のルーム表。2026-12-04 今野さん：今までのルーム割をやめて、週間シフトから作る形にする） =====
+// 「ルーム割」の画面は3つ：「1週間」（シフト整形と同じ形の表に、段ごとの部屋を足したもの）・「部屋割り」（1日分。段ごとに部屋を選ぶ）・「手で直す」（ルーム表の枠を手で打つ。今までの画面）
+// - 名前と時間は、毎回週間シフトから読む。赤字＝カットの人も赤字で出す（休みが出たときに声をかけるため。2026-12-04）。ルーム表には書かない
+// - 固定ルーム・NGルームに反する部屋は登録できない。希望ルームはなるべく合わせる（合わなくても登録できる。2026-12-04）。条件はセラピストDB（特徴DB）から読み、読めていないあいだは登録できない
+// - 「確定」で、どの段をどの部屋にしたかを松の屋の「ルーム割り当て」に残す（どの端末でも同じ）。翌営業日の分は、同時にルーム表の名前と時間も書く（段の1〜3列目＝部屋の1〜3枠）。
+//   受付の取り込み・送信表・BOK の配信・印刷は、今までどおりルーム表を使う
+// - 確定する前の選びかけは、この端末のブラウザにだけ残す
+const RP = {view:'week', d:'', saving:false};
+const RP_LS = 'aos.rpDraft';
+const rpSid = a => a.k==='kashiwa' ? 's' : 'k';   // 週間シフトの店 → 松の屋の店
+const rpRefresh = () => { if(S.tab==='rw' && !S.modal) render(); };
+function shpDayOf(a, d){ for(const w of (a.weeks||[])){ const x=w.days.find(y=>y.d===d); if(x) return x; } return null; }
+const rpToday = () => (bk('shift').data||{}).today || '';
+const rpTm = () => { const t=rpToday(); return t ? shAdd(t,1) : ''; };
+const rpMD = d => `${shMD(d)}（${shDow(d)}）`;
+const shpDateJa = d => { const p=shP(d); return `${p[1]}月${p[2]}日（${shDow(d)}）`; };
+// 部屋の一覧と並びは、松の屋のルーム表のその店の部屋（読めていなければ清掃の表）
+function rpRooms(a){ const sh=rwSheet(rpSid(a)+'1'); if(sh && !sh.missing && sh.rooms.length) return sh.rooms.map(r=>r.room); return (S.rooms||[]).filter(x=>x.area===a.name).map(x=>x.name); }
+// ----- セラピストの条件（固定・希望・NG） -----
+// 'ok'＝読めた／'wait'＝読んでいる／'none'＝セラピストDB につないでいない／'err'＝読めなかった
+function rpCondSt(){ if(rwDemo()) return 'ok'; if(!rdOn()) return 'none'; if(RD.rows && RD.an.rows) return 'ok'; return RD.error||RD.an.error ? 'err' : 'wait'; }
+function rpCondLoad(force){
+  if(rwDemo() || !rdOn()) return;
+  const old=s=>force || s.rows===null || s.stale || Date.now()-s.loadedAt>10*60*1000;
+  if(old(RD) && !RD.loading) rdLoad().then(rpRefresh);
+  if(old(RD.an) && !RD.an.loading) rdAnLoad().then(rpRefresh);
+}
+const RP_DEMO_COND = {花園りか:{固定ルーム:'F403'}, 月影さら:{NGルーム:'D105, E301'}, 星野まい:{希望ルーム:'C504'}, 若葉のの:{NGルーム:'B304'}, 霞みこ:{固定ルーム:'D105'}, 藤波れい:{希望ルーム:'G1002', NGルーム:'A201, A402, A604'}, 雪村ゆき:{NGルーム:'西102'}};
+function rpCondOf(name){
+  const k=rwNorm(name), r = rwDemo() ? RP_DEMO_COND[name] : (RD.an.rows||[]).find(x=>x._st!=='退店' && rwNorm(x['名前'])===k);
+  return r ? {fix:rdSplit(r['固定ルーム']), want:rdSplit(r['希望ルーム']), ng:rdSplit(r['NGルーム'])} : null;
+}
+// 週間シフトの名前（苗字だけ）→ セラピストDB の人。pick：同じ苗字の人が何人もいるときに選んだ人
+function rpWho(q, pick){
+  const s=shNm(q); if(!s) return {n:'', e:'empty', c:[]};
+  if(pick) return {n:pick};
+  const w=rwWho(s); if(w && w.n) return {n:w.n};
+  if(w && w.e==='many') return {n:s, e:'many', c:w.c};
+  // 在籍にいなければ、休み中の人から探す（条件を確かめるため）
+  const k=rwNorm(s), rest=rwDemo() ? [] : (RD.rows||[]).filter(r=>r.status==='休み中').map(r=>String(r.name||'').trim()).filter(n=>rwNorm(n).startsWith(k));
+  if(rest.length===1) return {n:rest[0], e:'rest'};
+  return {n:s, e:'none', c:rest};
+}
+// ----- 割り当て（段 0〜 → 部屋） -----
+function rpDrafts(){ try{ const o=JSON.parse(localStorage.getItem(RP_LS)||'{}'); return o && typeof o==='object' ? o : {}; }catch{ return {}; } }
+function rpSaved(d, a){ const p=((RW.plan||{})[d]||{})[a.name]; if(!p) return null; const map={}; Object.keys(p.rooms||{}).forEach(k=>{ map[+k-1]=p.rooms[k]; }); return {at:p.at||'', map}; }
+// 選びかけ。ほかの人が先に確定していたら使わない（確定した中身を出す）
+function rpDraft(d, a){ const x=(rpDrafts()[d]||{})[a.k]; if(!x || !x.map) return null; if(!RW.plan) return x; const s=rpSaved(d,a); return String(x.base||'')===(s?s.at:'') ? x : null; }
+function rpPut(d, a, map, who){
+  const all=rpDrafts(), s=rpSaved(d,a);
+  if(map) (all[d]=all[d]||{})[a.k]={map, who:who||{}, base:s?s.at:''}; else if(all[d]) delete all[d][a.k];
+  const out={}; Object.keys(all).sort().slice(-14).forEach(k=>{ out[k]=all[k]; }); safeSet(RP_LS, JSON.stringify(out));
+}
+// その人がその部屋に入れるか。この店の部屋でない条件は見ない（北千住の固定ルームがある人が、柏に出る日など）
+function rpBad(p, room, rooms){
+  if(!p.cond) return '';
+  const fix=p.cond.fix.filter(x=>rooms.includes(x));
+  if(p.cond.ng.includes(room)) return 'ng';
+  if(fix.length && !fix.includes(room)) return 'fix';
+  return '';
+}
+const rpCan = (w, room, rooms) => w.ppl.every(p=>!rpBad(p, room, rooms));
+const rpWants = (w, room) => w.ppl.filter(p=>p.cond && p.cond.want.includes(room)).length;
+// その店のその日の段と割り当て。rows：段ごとの人（all＝カットも・ppl＝出勤だけ）
+function rpPlan(a, d){
+  const x=shpDayOf(a, d), rooms=rpRooms(a), saved=rpSaved(d,a), draft=rpDraft(d,a);
+  if(!x || !x.tab) return {x, rows:[], map:{}, rooms, saved, draft};
+  const stays=shStays(a), y=shAdd(d,-1), prev=((rpDraft(y,a)||rpSaved(y,a))||{}).map||{}, who=(draft&&draft.who)||{}, tbl=d===rpTm() ? rwSheet(rpSid(a)+'1') : null;
+  const base=(draft||saved||{}).map||{};
+  const rows=x.cells.map((_,r)=>{
+    const all=shSlots(x,r).map((o,j)=>({...o, j, st:stays[`${d}|${r}|${j}`]||{}})).filter(o=>o.n.trim()||o.t.trim());
+    all.forEach(o=>{
+      o.who=rpWho(o.n, who[rpWhoKey(o,r)]);
+      // 同じ苗字が何人もいて、この日の分を確定してルーム表に書いてあるなら、そこに書いた人とみなす（確定の前のルーム表は、前の日の中身なので見ない）
+      if(o.who.e==='many' && tbl && saved && saved.map[r]){ const rm=tbl.rooms.find(z=>z.room===saved.map[r]), nm=rm && rm.slots[o.j] && rm.slots[o.j].name; if(nm && o.who.c.includes(nm)) o.who={n:nm}; }
+      o.cond = o.who.e==='many' || o.who.e==='none' || o.who.e==='empty' ? null : rpCondOf(o.who.n); o.p=rwParse(o.t);
+    });
+    const ppl=all.filter(o=>!o.red), stay=ppl.some(o=>o.st.from);
+    return {r, all, ppl, stay, prevRoom: stay ? String(prev[r]||'') : ''};
+  });
+  let map;
+  if(draft||saved){ map={}; Object.keys(base).forEach(k=>{ if(rows[k] && rows[k].ppl.length) map[k]=base[k]; }); }   // 出勤の人がいなくなった段の部屋は空ける
+  else if(d>rpToday()) map=rpFirst(rows, rooms); else map={};
+  return {x, rows, map, rooms, saved, draft};
+}
+const rpWhoKey = (o,r) => `${shNm(o.n)}|${r}|${o.j}`;   // 週間シフトの人が変わったら、選んだ人は使わない
+// 初めて開いたとき：固定 → 店泊（前の日と同じ部屋） → 希望 の順に、入れる部屋を先に入れる。残りは人が選ぶ（「残りを自動で入れる」もある）
+function rpFirst(rows, rooms){
+  const map={}, used=new Set(), on=rows.filter(w=>w.ppl.length);
+  const put=(w, list)=>{ if(map[w.r]) return; const room=list.find(x=>rooms.includes(x) && !used.has(x) && rpCan(w,x,rooms)); if(room){ map[w.r]=room; used.add(room); } };
+  const pick=k=>w=>put(w, w.ppl.flatMap(p=>p.cond ? p.cond[k] : []));
+  on.forEach(pick('fix')); on.forEach(w=>{ if(w.prevRoom) put(w, [w.prevRoom]); }); on.forEach(pick('want'));
+  return map;
+}
+// まだ選んでいない段に、空いている部屋を入れる。固定・NG に当たらず、入れられる段がいちばん多く、希望と店泊がなるべく合う組み合わせを選ぶ
+function rpFill(P){
+  const map={...P.map}, used=new Set(Object.values(map)), free=P.rooms.filter(x=>!used.has(x)).slice(0,14), todo=P.rows.filter(w=>w.ppl.length && !map[w.r]);
+  let dp=new Map([[0,{c:0, m:{}}]]);
+  todo.forEach(w=>{
+    const nx=new Map(), keep=(k,c,m)=>{ const o=nx.get(k); if(!o || c<o.c) nx.set(k,{c,m}); };
+    dp.forEach((v,mask)=>{
+      keep(mask, v.c+1000, v.m);
+      free.forEach((room,i)=>{ if(mask>>i&1 || !rpCan(w,room,P.rooms)) return; keep(mask|1<<i, v.c-10*rpWants(w,room)-(w.prevRoom===room?50:0)+Math.abs(P.rooms.indexOf(room)-w.r)*0.01, {...v.m, [w.r]:room}); });
+    });
+    dp=nx;
+  });
+  let best=null; dp.forEach(v=>{ if(!best || v.c<best.c) best=v; });
+  const got=best ? best.m : {}; Object.assign(map, got);
+  return {map, n:Object.keys(got).length, left:todo.length-Object.keys(got).length};
+}
+// 段ごとの確かめ。bad＝登録できない訳・note＝知らせるだけ・plain＝薄い説明
+function rpCheck(P, w){
+  const room=P.map[w.r]||'', bad=[], note=[], plain=[], used={}; if(!w.ppl.length) return {room, bad, note, plain, none:false};
+  Object.keys(P.map).forEach(k=>{ used[P.map[k]]=+k; });
+  w.ppl.forEach(p=>{
+    if(p.who.e==='many') bad.push(`「${p.n.trim()}」で始まる人が ${p.who.c.length}人います。だれかを選んでください`);
+    else if(p.who.e==='none') note.push(`「${p.n.trim()}」はセラピストDB の在籍の人にいないので、固定・NG を確かめられません`);
+    else if(p.who.e==='rest') note.push(`${p.who.n} は、セラピストDB で「休み中」です`);
+    else if(p.who.e==='empty') bad.push('名前が入っていない枠があります');
+    if(!p.p) bad.push(`${p.n.trim()||'名前なし'} の時間${p.t.trim()?`「${p.t.trim()}」が読めません`:'が入っていません'}`);
+  });
+  for(let i=0;i<w.ppl.length;i++) for(let k=i+1;k<w.ppl.length;k++){ const x=w.ppl[i], y=w.ppl[k]; if(x.p && y.p && x.p[0]<y.p[1] && y.p[0]<x.p[1]) note.push(`時間が重なっています：${x.who.n} ${x.t.trim()} と ${y.who.n} ${y.t.trim()}`); }
+  const can=P.rooms.filter(x=>rpCan(w,x,P.rooms));
+  if(!can.length) bad.push('固定と NG のため、この段に入れる部屋がありません。週間シフトで、人を別の段に分けてください');
+  if(!room) return {room, bad, note, plain, none:true};
+  if(!P.rooms.includes(room)) bad.push(`${room} は、松の屋のルーム表にありません`);
+  w.ppl.forEach(p=>{
+    const b=rpBad(p, room, P.rooms);
+    if(b==='ng') bad.push(`NG です　${p.who.n} は ${room} に入れません`);
+    if(b==='fix') bad.push(`固定です　${p.who.n} は ${p.cond.fix.filter(x=>P.rooms.includes(x)).join('・')} にしか入れません`);
+    const want=p.cond ? p.cond.want.filter(x=>P.rooms.includes(x)) : [];
+    if(want.length && !want.includes(room)){
+      const open=want.filter(x=>used[x]===undefined && rpCan(w,x,P.rooms));
+      note.push(open.length ? `${p.who.n} の希望の ${open.join('・')} が空いています` : `${p.who.n} の希望は ${want.join('・')}（${want.map(x=>used[x]!==undefined ? `${used[x]+1}段が使用中` : '同じ段の人の条件に合いません')[0]}）`);
+    }
+  });
+  if(w.stay && w.prevRoom && room!==w.prevRoom) note.push(`店泊なのに、前の日の ${w.prevRoom} と違います`);
+  return {room, bad, note, plain, none:false};
+}
+// ルーム表に書く形：その店の部屋を全部。段の1〜3列目を、部屋の1〜3枠に入れる（使わない部屋と、カットの枠は空）
+function rpTable(a, P){
+  const by={}; Object.keys(P.map).forEach(k=>{ if(P.rows[k] && P.rows[k].ppl.length) by[P.map[k]]=P.rows[k]; });
+  return {area:a.name, rooms:P.rooms.map(room=>{ const w=by[room]; return {room, slots:[0,1,2].map(j=>{ const o=w && w.ppl.find(p=>p.j===j); return o ? {name:o.who.n, time:rwCleanTime(o.t)} : {name:'', time:''}; })}; })};
+}
+// 今のルーム表と違う枠
+function rpDiff(a, P){
+  const sh=rwSheet(rpSid(a)+'1'), T=rpTable(a,P), out=[]; if(!sh || sh.missing) return out;
+  sh.rooms.forEach(r=>{ const t=T.rooms.find(x=>x.room===r.room); r.slots.forEach((x,i)=>{ const y=(t && t.slots[i])||{name:'',time:''}; if(x.name!==y.name || x.time!==y.time) out.push({room:r.room, was:[x.name,x.time].filter(Boolean).join(' '), now:[y.name,y.time].filter(Boolean).join(' ')}); }); });
+  return out;
+}
+// 日の状態：[文字, 見た目, くわしく]
+function rpState(a, d, P){
+  const t=rpToday(); if(!P.x || !P.x.tab) return null;
+  if(d<=t) return P.saved ? ['済','st'] : null;
+  if(P.draft) return ['作成中','hp'];
+  const any=P.rows.some(w=>w.ppl.length);
+  if(d===rpTm()){ if(!P.saved && (any || rpDiff(a,P).length)) return ['まだ','st']; return rpDiff(a,P).length ? ['ルーム表と違う','ng'] : ['登録済み','ok']; }
+  return P.saved ? ['部屋は決定','ok'] : any ? ['まだ','st'] : null;
+}
+// 明日のルーム表が、確定した部屋割りのとおりになっていない店（送信表・印刷・Claude に貼る文の前に知らせる）
+function rpStale(){
+  const d=rpTm(), s=bk('shift').data; if(!d || !s || !RW.sheets || !RW.plan) return [];
+  return (s.areas||[]).map(a=>{ const P=rpPlan(a,d), st=rpState(a,d,P); return st && st[1]!=='ok' ? {a, st:st[0]} : null; }).filter(Boolean);
+}
+const rpStaleHtml = () => { const l=rpStale(); return l.length ? `<div class="bkbad">${ico('alert',13,'lead')}明日（${rpMD(rpTm())}）の部屋割りが、ルーム表に入っていない店があります：${l.map(x=>`${esc(x.a.name)}（${esc(x.st)}）`).join('・')}。ルーム表に残っている前の中身で出てしまうことがあるので、先に「部屋割り」で確定してください（「手で直す」で直したあとの「ルーム表と違う」なら、このままで大丈夫です）。</div>` : ''; };
+const rpChips = p => { const c=p.cond; if(!c) return ''; const f=(k,l,cls)=>c[k].length ? `<span class="rpch ${cls}">${l} ${esc(c[k].join('・'))}</span>` : ''; return f('fix','固定','fx')+f('want','希望','hp')+f('ng','NG','ng'); };
+
+// ----- 画面：1週間（シフト整形と同じ形の表に、部屋の欄を足したもの） -----
+const rpUsed = P => { const u={}; Object.keys(P.map).forEach(k=>{ u[P.map[k]]=+k+1; }); return u; };
+// 部屋の選択肢（固定・希望・NG と、ほかの段で使っているかを添える）
+function rpOpts(P, w, c, used){
+  const opt=room=>{ const wh=w.ppl.find(p=>rpBad(p,room,P.rooms)), t=[]; if(wh) t.push(rpBad(wh,room,P.rooms)==='ng'?'NG':'固定と違う'); else { if(w.ppl.some(p=>p.cond && p.cond.fix.includes(room))) t.push('固定'); if(rpWants(w,room)) t.push('希望'); } if(used[room] && used[room]!==w.r+1) t.push(used[room]+'段'); return `<option value="${esc(room)}"${room===c.room?' selected':''}>${esc(room)}${t.length?`（${t.join('・')}）`:''}</option>`; };
+  return `<option value="">選ぶ</option>${P.rooms.map(opt).join('')}${c.room && !P.rooms.includes(c.room)?`<option value="${esc(c.room)}" selected>${esc(c.room)}（一覧に無い）</option>`:''}`;
+}
+function rpWeekTbl(x, a, today){
+  const P=rpPlan(a,x.d), next=x.d>today, used=rpUsed(P), C=x.tab ? P.rows.map(w=>next ? rpCheck(P,w) : {room:P.map[w.r]||'', bad:[]}) : [];
+  const bad=C.flatMap(c=>c.bad), st=bad.length ? [bad.some(t=>/^(NG |固定)です/.test(t))?'NG あり':'直す所あり','ng'] : rpState(a,x.d,P);
+  const hd=`${rpMD(x.d)}${x.d===today?' 今日':''}${st?`<i class="${st[1]}">${esc(st[0])}</i>`:''}`;
+  const th=`<colgroup><col class="c"></colgroup><thead><tr><th colspan="7" class="${x.d===today?'today':''}">${x.tab && next ? `<button type="button" data-act="rw-day" data-d="${x.d}" title="${rpMD(x.d)}の部屋割りを開く">${hd}</button>` : `<span>${hd}</span>`}</th></tr></thead>`;
+  if(!x.tab) return `<table class="miss">${th}<tbody>${`<tr><td class="rm e"></td>${'<td></td>'.repeat(6)}</tr>`.repeat(a.rooms)}</tbody></table>`;
+  return `<table class="${x.d<today?'past':''}">${th}<tbody>${P.rows.map(w=>{
+    const c=C[w.r], on=w.ppl.length, cls=!on?'e':c.bad.length?'bad':c.room?'':next?'no':'e', tip=c.bad.length?` title="${esc(c.bad.join('\n'))}"`:'';
+    const sel=on && next ? `<select data-rp-r="${w.r}" data-rp-d="${x.d}" aria-label="${rpMD(x.d)}${w.r+1}段の部屋"${tip}>${rpOpts(P,w,c,used)}</select>` : '';
+    return `<tr><td class="rm ${cls}">${on ? esc(c.room)||(next?'未':'') : ''}${sel}</td>${shSlots(x,w.r).map(o=>{
+      const k=`${o.bg?' pt':''}${o.red?' cut':''}`, at=`data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"${o.bg?` style="background:${o.bg}"`:''}`;
+      return `<td class="n${k}" ${at}>${esc(o.n)}</td><td class="t${k}" ${at}>${esc(o.t)}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table>`;
+}
+function rpWeek(c){
+  const {d, a, w}=c, ws=a.weeks||[];
+  const wk=ws.length>1 ? `<div class="shsegs">${rpSeg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk]))}</div>` : '';
+  const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）<br>日付を押す：その日の部屋割りを開いて、確定する</div></div>`;
+  return `${wk}<div class="rpwk"><div class="rpsh">${w.days.map(x=>rpWeekTbl(x,a,d.today)).join('')}${lg}</div></div>`;
+}
+const rpSeg = items => `<div class="vseg sm" role="tablist">${items.map(([act,k,v,l,on])=>`<button type="button" role="tab" class="${on?'on':''}" data-act="${act}" data-${k}="${v}" aria-selected="${on}">${l}</button>`).join('')}</div>`;
+
+// ----- 画面：部屋割り（1日分） -----
+function rpDays(a){ const t=rpToday(), out=[]; (a.weeks||[]).forEach(w=>w.days.forEach(x=>{ if(x.tab && x.d>t && !out.includes(x.d)) out.push(x.d); })); return out.sort(); }
+const rpDayNow = a => { const ds=rpDays(a); return ds.includes(RP.d) ? RP.d : ds[0]||''; };
+// 登録できるか。stop＝登録できない訳
+function rpGate(P){
+  const on=P.rows.filter(w=>w.ppl.length), C=P.rows.map(w=>rpCheck(P,w)), stop=[], st=rpCondSt();
+  const bad=C.filter(c=>c.bad.length).length, none=C.filter(c=>c.none).length;
+  if(st==='wait') stop.push('セラピストDB から固定・希望・NG を読んでいます…');
+  if(st==='none') stop.push('この端末はセラピストDB につながっていないので、固定・NG を確かめられません（設定画面の「セラピストDB」でつないでください）');
+  if(st==='err') stop.push('セラピストDB から固定・NG を読めませんでした（「読み直す」を押してください）');
+  if(!P.rooms.length) stop.push('松の屋のルーム表の部屋を読めていません');
+  if(RW.sheets && !RW.plan) stop.push('松の屋の窓口が古いままなので、確定できません');
+  if(bad) stop.push(`直すところがある段 ${bad}つ`);
+  if(none) stop.push(`部屋を選んでいない段 ${none}つ`);
+  const dup={}; on.forEach(w=>w.ppl.forEach(p=>{ if(p.who.n) (dup[p.who.n]=dup[p.who.n]||[]).push(w.r+1); }));
+  return {on, C, stop, none, notes:C.reduce((n,c)=>n+c.note.length,0), dup:Object.entries(dup).filter(([,v])=>v.length>1)};
+}
+function rpDay(a){
+  const ds=rpDays(a), d=rpDayNow(a), tm=rpTm();
+  if(!d) return `<div class="bkwarn">明日からの週間シフトが、まだありません。来週の分は、金曜にシフト整形が書き換わったあとに出ます。</div>`;
+  const P=rpPlan(a,d), G=rpGate(P), used=rpUsed(P), ok=!G.stop.length, isTm=d===tm, diff=isTm ? rpDiff(a,P) : [];
+  const same=!P.draft && P.saved && !diff.length;   // もう確定したとおりになっている
+  const day=`<select class="inp rpdsel" data-rp-day aria-label="日">${ds.map(x=>`<option value="${x}"${x===d?' selected':''}>${rpMD(x)}${x===tm?' 明日':''}</option>`).join('')}</select>`;
+  const save=RP.saving ? '書いています…' : isTm ? `${esc(a.name)}を確定してルーム表に書く` : `${esc(a.name)}の部屋を確定する`;
+  const head=`<div class="rphead">${day}<span class="sp"></span>${G.none && rpCondSt()==='ok' ? `<button type="button" class="btn" data-act="rw-fill" title="固定・NG に当たらない部屋を、選んでいない段に入れる">残りを自動で入れる</button>`:''}${P.draft?`<button type="button" class="btn" data-act="rw-undo" title="まだ確定していない選びかけを消して、前の中身に戻す">選びかけを消す</button>`:''}<button type="button" class="btn pri" data-act="rw-fix" ${ok && !same && !RP.saving?'':'disabled'}>${save}</button></div>`;
+  const ban = same ? `<div class="rpban ok">${ico('check',15)}${isTm?'ルーム表に書いてあります':'部屋は決まっています。前の日になったら、もう一度開いてルーム表に書いてください'}</div>`
+    : ok ? `<div class="rpban ok">${ico('check',15)}登録できます${G.notes?`（知らせ ${G.notes}件）`:''}${P.saved && !P.draft && diff.length?`。確定したあとにシフトかルーム表が変わっています（${diff.length}か所）`:''}</div>`
+    : `<div class="rpban ng">${ico('alert',15)}登録できません　${G.stop.map(esc).join('・')}</div>`;
+  const dup=G.dup.length ? `<div class="bkwarn">同じ人が2つの段にいます：${G.dup.map(([n,v])=>`${esc(n)}（${v.join('・')}段）`).join('、')}</div>` : '';
+  const row=w=>{
+    const c=G.C[w.r];
+    const who=p=>p.who.e==='many' ? `<select class="inp rpwho" data-rp-who="${esc(rpWhoKey(p,w.r))}" aria-label="${esc(p.n)}はだれか"><option value="">だれ？</option>${p.who.c.map(n=>`<option>${esc(n)}</option>`).join('')}</select>` : '';
+    const slot=j=>{ const p=w.all.find(o=>o.j===j); if(!p) return '<div class="rps"></div>';
+      return `<div class="rps${p.red?' cut':''}"><b>${p.st.from?'<i class="shstay in" title="店泊：前の日から同じ部屋">→</i>':''}${esc(p.who.n||p.n)}</b><span class="t">${esc(p.t.trim())}${p.st.to?'<i class="shstay out" title="店泊：次の日も同じ部屋">→</i>':''}</span><div>${p.red?'<span class="rpch cut">カット</span>':''}${rpChips(p)}</div>${p.red?'':who(p)}</div>`; };
+    const msg=c.bad.map(t=>`<div class="rpmsg ng">${ico('alert',13,'lead')}${esc(t)}</div>`).join('')+c.note.map(t=>`<div class="rpmsg hp">${esc(t)}</div>`).join('');
+    const sel=w.ppl.length ? `<select class="inp rpsel${c.bad.length?' bad':c.room?'':' none'}" data-rp-r="${w.r}" aria-label="${w.r+1}段の部屋">${rpOpts(P,w,c,used)}</select>` : '<span class="shpnone">出勤なし</span>';
+    return `<div class="rprow${w.all.length?'':' empty'}"><button type="button" class="rpno" data-act="sh-edit" data-d="${d}" data-r="${w.r}" title="${w.r+1}段目の名前・時間・カットを直す（シフト整形に書きます）">${w.r+1}${ico('edit',12)}</button><div class="rpbody"><div class="rpslots">${[0,1,2].map(slot).join('')}</div>${msg}</div><div class="rpr">${sel}</div></div>`;
+  };
+  const paper=`<div class="shpaper"><div class="phd"><span class="pt">${isTm?'ルーム表に書く中身':'できあがり'}</span><span class="pd">${esc(shpDateJa(d))}</span></div><div class="pcols">${shpView(rpTable(a,P), a.k==='kashiwa'?'s':'k')}</div></div>`;
+  return head+ban+dup+`<div class="shplay rplay"><div class="shplist">${P.rows.map(row).join('')}</div>${paper}</div>`+
+    `<div class="shphint">名前と時間は週間シフト（シフト整形）から出しています。段の番号を押すと、その段の名前・時間・カットを直せます。赤字（カット）の人は、ルーム表には書きません。固定と NG に反する部屋は登録できません。</div>`;
+}
+// できあがりの見本：部屋と、入る人（名前・時間）。空いた部屋は「空き」
+function shpView(sh, cls){
+  const n=sh.rooms.filter(r=>r.slots.some(x=>x.name||x.time)).length;
+  return `<section class="shpv ${cls}"><header><i></i>${esc(sh.area)}<span>${n}/${sh.rooms.length}室</span></header>${sh.rooms.map(r=>{ const ppl=r.slots.filter(x=>x.name||x.time);
+    return `<div class="shpvr${ppl.length?'':' em'}"><div class="rm">${esc(r.room)}</div><div class="pp">${ppl.length ? ppl.map(x=>`<div class="p"><span class="n">${esc(x.name)}</span><span class="t">${esc(x.time)}</span></div>`).join('') : '<div class="p none">空き</div>'}</div></div>`; }).join('')}</section>`;
+}
+function rpWkOf(d){ const a=rpArea(); const i=a ? (a.weeks||[]).findIndex(w=>w.days.some(x=>x.d===d && x.tab)) : -1; if(i>=0) SH.wk=i; }
+const rpArea = () => { const d=bk('shift').data; return d && (d.areas||[]).length ? d.areas.find(x=>x.k===SH.area)||d.areas[0] : null; };
+// 部屋を選んだとき：ほかの段で使っている部屋なら、そちらから移す
+function rpPick(r, room, day){
+  const a=rpArea(); if(!a) return; const d=day||rpDayNow(a), P=rpPlan(a,d), map={...P.map}; let msg='';
+  if(room) Object.keys(map).forEach(k=>{ if(+k!==r && map[k]===room){ msg=`${room} を ${+k+1}段から移しました（${+k+1}段は、部屋を選び直してください）`; delete map[k]; } });
+  if(room) map[r]=room; else delete map[r];
+  rpPut(d, a, map, P.draft && P.draft.who); render();
+  const ng=day && room ? (()=>{ const N=rpPlan(a,d); return rpCheck(N,N.rows[r]).bad[0]; })() : '';   // 1週間の表では、訳を知らせで出す
+  if(ng) toast(ng, true); else if(msg) toast(msg);
+}
+function rpPickWho(key, name){ const a=rpArea(); if(!a || !name) return; const d=rpDayNow(a), P=rpPlan(a,d); rpPut(d, a, P.map, {...(P.draft && P.draft.who||{}), [key]:name}); render(); }
+function rpFillDo(){ const a=rpArea(); if(!a) return; const d=rpDayNow(a), P=rpPlan(a,d), f=rpFill(P); rpPut(d, a, f.map, P.draft && P.draft.who); render(); toast(f.left ? `${f.n}段に入れました。${f.left}段は、入れられる部屋がありませんでした` : `${f.n}段に部屋を入れました`, !!f.left); }
+function rpFixAsk(){
+  const a=rpArea(); if(!a || RP.saving) return; const d=rpDayNow(a), P=rpPlan(a,d); if(rpGate(P).stop.length) return;
+  const isTm=d===rpTm(), diff=isTm ? rpDiff(a,P) : [], lose=diff.filter(x=>x.was);
+  if(!isTm || !lose.length) return rpFix(a,d);
+  bkConfirm({title:`${a.name}のルーム表を、${rpMD(d)}の分に書きかえますか？`, ok:'書きかえる',
+    html:`<p>松の屋の「ルーム表」の${esc(a.name)}に今入っている ${lose.length}枠が、この部屋割りの中身に変わります。</p><div class="rwdiff">${diff.slice(0,8).map(x=>`<div><span class="rwdl">${esc(x.room)}</span>${esc(x.was||'空き')} → ${esc(x.now||'空き')}</div>`).join('')}${diff.length>8?`<div class="sub">ほか ${diff.length-8}か所</div>`:''}</div>`, run:()=>rpFix(a,d)});
+}
+async function rpFix(a, d){
+  const P=rpPlan(a,d); if(RP.saving || rpGate(P).stop.length) return;
+  const isTm=d===rpTm(), sid=rpSid(a), rooms={}, gen=RW.gen; Object.keys(P.map).forEach(k=>{ rooms[+k+1]=P.map[k]; });
+  const T=rpTable(a,P), sh=rwSheet(sid+'1');
+  const table=isTm ? sh.rooms.map(r=>({room:r.room, slots:r.slots.map((_,i)=>(T.rooms.find(x=>x.room===r.room)||{slots:[]}).slots[i]||{name:'',time:''}), was:r.slots.map(x=>({name:x.name, time:x.time}))})) : null;
+  RP.saving=true; render();
+  const take=j=>{ if(j.sheets) RW.sheets=j.sheets; if(j.plan) RW.plan=j.plan; RW.at=hmNow(); };
+  try{
+    const j=await rwCall('planSave', {area:sid, d, rooms, base:P.saved?P.saved.at:'', table}, 90000); if(gen!==RW.gen) return;
+    take(j); rpPut(d,a,null); toast(isTm ? `ルーム表に書きました（${a.name}・${j.count}人分）` : `${rpMD(d)}の${a.name}の部屋を確定しました`);
+  }catch(e){
+    if(gen!==RW.gen) return;
+    if(e.unknown){   // 書けたか分からない：読み直して確かめる
+      toast('返事が届かなかったので、書けたかどうかを読み直して確かめています…'); await rwLoad();
+      const s=rpSaved(d,a), done=!RW.error && s && s.at!==(P.saved?P.saved.at:'') && JSON.stringify(s.map)===JSON.stringify(P.map);
+      if(done) rpPut(d,a,null);
+      toast(RW.error ? '読み直せませんでした。少し待ってから「読み直す」を押して、確かめてください' : done ? '書けていました' : '書けていませんでした。もう一度「確定」を押してください', !done);
+    } else { if(e.res) take(e.res); toast(e.message+(e.conflict?'。最新の中身を読み直したので、確かめてください':''), true); }
+  }finally{ RP.saving=false; if(!S.modal) render(); }
+}
+// 「ルーム割」を開いたとき・読み直すとき
+function rpLoadAll(force){ rwLoad(); if(rvOn() && !bk('shift').loading) shLoad(); rpCondLoad(force); }
 function viewRw(){
-  const v=rwView(), area=v[0], day=+v[1];
-  const tools=`<div class="rwtools"><button type="button" class="btn" data-act="rw-transfer" ${!RW.sheets||RW.loading?'disabled':''} title="翌々営業日の名前と時間を、翌営業日に写す">翌々→翌へ写す</button><button type="button" class="btn pri" data-act="rw-make" ${!RW.sheets||RW.loading?'disabled':''}>送信表を作る</button><button type="button" class="btn rwprb" data-act="rw-print" ${!RW.sheets||RW.loading?'disabled':''} title="明日（翌営業日）のルーム割を A4 で印刷">${ico('printer',14)}印刷</button><button type="button" class="btn rwclb" data-act="rw-claude" ${!RW.sheets||RW.loading?'disabled':''} title="明日出勤の人と確定連絡の文を、Claude に貼る形で出す">${ico('copy',14)}Claude に貼る文</button></div>`;
-  const top=`<div class="rwtop"><span class="rninfo">${RW.loading?'ルーム割を読んでいます…':RW.at?`${RW.at} に読んだ中身`:''}</span><button type="button" class="rnre ${RW.loading?'spin':''}" data-act="rw-reload" ${RW.loading?'disabled':''} title="ルーム割を読み直す" aria-label="ルーム割を読み直す">${icon('refresh')}</button></div>`;
-  const d1=rwDate((rwSheet(area+'1')||{}).date), d2=rwDate((rwSheet(area+'2')||{}).date);
-  const seg=(items)=>`<div class="vseg supvseg rwseg" role="tablist">${items.map(([k,l,on])=>`<button type="button" role="tab" class="${on?'on':''}" data-act="rw-v" data-v="${k}" aria-selected="${on}">${l}</button>`).join('')}</div>`;
-  const segs=seg([[`${area}1`,`翌営業日${d1?' '+d1:''}`,day===1],[`${area}2`,`翌々営業日${d2?' '+d2:''}`,day===2]])+seg([[`k${day}`,'北千住',area==='k'],[`s${day}`,'柏',area==='s']]);   // 上が日、下が地域（2026-12-03 社長）
+  const dis=!RW.sheets||RW.loading?'disabled':'';
+  const tools=`<div class="rwtools rp3"><button type="button" class="btn" data-act="rw-make" ${dis} title="明日のルーム表から、送る文を作る">送信表を作る</button><button type="button" class="btn rwclb" data-act="rw-claude" ${dis} title="明日出勤の人と確定連絡の文を、Claude に貼る形で出す">${ico('copy',14)}Claude に貼る文</button><button type="button" class="btn rwprb" data-act="rw-print" ${dis} title="明日のルーム割を A4 で印刷">${ico('printer',14)}印刷</button></div>`;
+  const s=bk('shift'), busy=RW.loading||s.loading, top=`<div class="rwtop"><span class="rninfo">${busy?'週間シフトとルーム表を読んでいます…':s.at||RW.at?`${s.at||RW.at} に読んだ中身`:''}</span><button type="button" class="rnre ${busy?'spin':''}" data-act="rw-reload" ${busy?'disabled':''} title="読み直す" aria-label="読み直す">${icon('refresh')}</button></div>`;
+  const areas=((s.data||{}).areas||[]).length ? s.data.areas.map(x=>[x.k,x.name]) : [['kita','北千住'],['kashiwa','柏']];
+  const segs=`<div class="shsegs">${rpSeg([['rw-tab','v','week','1週間',RP.view==='week'],['rw-tab','v','day','部屋割り',RP.view==='day'],['rw-tab','v','hand','手で直す',RP.view==='hand']])}${rpSeg(areas.map(([k,n])=>['sh-area','a',k,esc(n),k===SH.area]))}</div>`;
+  const pre=top+tools+segs;
+  if(RP.view==='hand') return pre+viewRwHand();
+  if(!rvOn()) return pre+'<div class="bkwarn">この端末は BOK につながっていないので、週間シフトを読めません。設定画面の「BOK（ささやき）につなぐ」でつないでください。急ぎのときは「手で直す」でルーム表を直せます。</div>';
+  const err=(RW.error?`<div class="bkbad">松の屋を読めませんでした：${esc(RW.error)}</div>`:'')+(s.error && s.data?`<div class="bkbad">週間シフトを読み直せませんでした：${esc(s.error)}（前に読んだ中身を出しています）</div>`:'');
+  const c=shCur(); if(!c || !c.w) return pre+err+(bkWait('shift')||'<div class="plain"><div class="empty">週間シフトがありません</div></div>');
+  if(c.a.error) return pre+err+`<div class="bkbad">${esc(c.a.error)}</div>`;
+  if(!RW.sheets && !RW.error) return pre+'<div class="empty" style="padding:24px 4px">松の屋のルーム表を読んでいます…</div>';
+  return pre+err+(RP.view==='day' ? rpDay(c.a) : rpWeek(c));
+}
+
+// ----- 画面：手で直す（ルーム表の枠を手で打つ。急ぎの直し用。固定・NG の確かめは掛からない） -----
+function viewRwHand(){
+  const v=rwView();
   if(!RW.sheets){
     const body = RW.error ? `<div class="bkcard"><b>ルーム割を読めませんでした</b><div class="hint" style="margin-top:6px">${esc(RW.error)}</div><div style="margin-top:10px"><button type="button" class="btn sm pri" data-act="rw-reload">もう一度読む</button></div></div>` : '<div class="empty" style="padding:24px 4px">ルーム割を読んでいます…</div>';
-    return tools+top+segs+body;
+    return body;
   }
   const sh=rwSheet(v);
   const err = RW.error ? `<div class="bkbad">${esc(RW.error)}（前に読んだ中身を出しています）</div>` : '';
-  if(!sh || sh.missing) return tools+top+segs+err+`<div class="plain"><div class="empty">シート「${esc(sh?sh.name:'')}」が松の屋に見つかりません。シートの名前が変わっていないか確かめてください。</div></div>`;
-  const same = d1 && d1===d2 ? `<div class="rwnote">翌営業日と翌々営業日のシートの日付が同じ（${d1}）です。翌々営業日のシートの日付の式を確かめてください（=TODAY()+2 で翌々日になります）。</div>` : '';
+  if(!sh || sh.missing) return err+`<div class="plain"><div class="empty">シート「${esc(sh?sh.name:'')}」が松の屋に見つかりません。シートの名前が変わっていないか確かめてください。</div></div>`;
   const src = rwDictSrc()==='wait' ? '<div class="rwnote">セラピストDB の名簿を読んでいます…（読み終わると、フルネームと OK・注意が出ます）</div>' : rwDictSrc()==='none' ? `<div class="rwnote red">この端末はセラピストDB ${rdOn()?'の名簿を読めませんでした':'につながっていません'}。フルネームにできないので、全員「注意」になります。${rdOn()?'セラピストDB の画面で読み直してください。':'設定画面で「セラピストDB」につないでください。'}</div>` : '';
   const B=rwBuild(v); let okN=0, ngN=0; Object.values(B).forEach(o=>o.st.ok?okN++:ngN++);
   const sum=(okN||ngN)?`<div class="rwsum"><span class="rwbd ok">OK ${okN}人</span>${ngN?`<span class="rwbd ng">注意 ${ngN}人</span>`:''}</div>`:'';
@@ -6225,7 +6454,7 @@ function viewRw(){
       <td class="rwbc" data-rwb="${key}">${st?`<button type="button" class="rwbd ${st.ok?'ok':'ng'}" data-act="rw-open" data-k="${key}">${st.ok?'OK':'注意'}</button>`:''}</td></tr>`;
     if(RW.open===key && st) tr+=`<tr class="rwx"><td colspan="4">${st.ok?`<div class="rwto">送る相手：${esc(st.name)}</div><div class="rwmsg">${esc(o.body)}</div>`:`<div class="rwng">${st.why.map(w=>ico('alert',13,'lead')+esc(w)).join('<br>')}</div>`}</td></tr>`;
     return tr; }).join(''); }).join('');
-  return tools+top+segs+err+same+src+sum+
+  return `<div class="rwnote">明日${rpTm()?`（${rpMD(rpTm())}）`:''}のルーム表を、急ぎで直すときの画面です。ここで直した分には、固定・NG の確かめは掛かりません。</div>`+err+src+sum+
     (sh.rooms.length?`<table class="rwt"><colgroup><col class="c1"><col class="c2"><col class="c3"><col><col class="c5"></colgroup><tbody>${rows}</tbody></table>`:'<div class="plain"><div class="empty">このシートにルームの枠が見つかりません（ルーム名のセルが、縦につながっていない）</div></div>')+
     `<div class="hint" style="margin-top:10px">苗字と時間（例：21-4・11.5-20）を打って、次の欄へ移るか Enter を押すと、その枠だけがシートに書かれます（名前が1人に決まれば、フルネームにして書きます）。罫線・色・日付には触りません。</div>`;
 }
@@ -6240,7 +6469,7 @@ function rwInput(el){
 function rwSyncRow(id){
   // 同じ部屋の早め・延長も変わるので、見えている判定の欄はまとめて作り直す（入力欄には触らない）
   const sh=rwSheet(id); if(!sh || S.tab!=='rw') return;
-  const html=viewRw(), tmp=document.createElement('div'); tmp.innerHTML=html;
+  const html=viewRwHand(), tmp=document.createElement('div'); tmp.innerHTML=html;
   tmp.querySelectorAll('[data-rwj],[data-rwb]').forEach(n=>{ const sel=n.dataset.rwj!==undefined?`[data-rwj="${n.dataset.rwj}"]`:`[data-rwb="${n.dataset.rwb}"]`; const cur=document.querySelector(sel); if(cur) cur.innerHTML=n.innerHTML; });
   const s=tmp.querySelector('.rwsum'), cs=document.querySelector('.rwsum'); if(s && cs) cs.innerHTML=s.innerHTML;
 }
@@ -6273,22 +6502,8 @@ document.addEventListener('keydown', e=>{ if(e.key!=='Enter' || e.isComposing ||
   e.preventDefault(); const el=e.target, [id,row,kind]=el.dataset.rwi.split(':');
   if(kind==='n'){ const t=document.querySelector(`[data-rwi="${id}:${row}:t"]`); if(t){ t.focus(); t.select(); return; } }
   el.blur(); rwCommit(rwKey(id,+row)); });
-document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden'){ rwCommitAll(); return; } if(S.tab==='rw' && rwOn() && !S.modal && !Object.keys(RW.dr).length && !Object.keys(RW.saving).length) rwLoad(); });
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden'){ rwCommitAll(); return; } if(S.tab==='rw' && rwOn() && !S.modal && !Object.keys(RW.dr).length && !Object.keys(RW.saving).length) rpLoadAll(); });
 
-// ----- 翌々→翌営業日へ写す -----
-function rwTransferAsk(){
-  rwCommitAll();
-  const d1=rwDate((rwSheet('k1')||{}).date), d2=rwDate((rwSheet('k2')||{}).date);
-  bkConfirm({title:'翌々営業日の分を、翌営業日に写しますか？', ok:'写す', danger:true,
-    html:`<p>「翌々営業日」${d2?`（${d2}）`:''}の名前と時間を、北千住・柏とも「ルーム表（翌営業日）」${d1?`（${d1}）`:''}に写して、翌々営業日を空にします。</p><p class="sub">今「ルーム表」に入っている名前と時間は、翌々営業日の内容で上書きされます（ルーム名で合わせて写します）。</p>`,
-    run: rwTransfer});
-}
-async function rwTransfer(){
-  await rwWaitSaved(); const gen=RW.gen;
-  toast('写しています…');
-  try{ const j=await rwCall('transfer', {}, 90000); if(gen!==RW.gen) return; RW.sheets=j.sheets||RW.sheets; RW.dr={}; RW.at=hmNow(); render(); toast(`翌々営業日の分を、翌営業日に写しました（${j.moved||0}人分）`); }
-  catch(e){ if(gen!==RW.gen) return; toast(e.unknown ? `${e.message}。写せたかどうか分からないので、読み直します` : e.message, true); if(e.unknown) rwLoad(); }
-}
 // ----- 送信表を作る：翌営業日（北千住・柏）の全員分の送る文を見せてから、OK の人だけ送信表に書く -----
 async function rwMake(){
   rwCommitAll(); await rwWaitSaved();
@@ -6306,7 +6521,7 @@ BK_MODAL.rwsend = m => {
   const badc=x=>`<div class="rwcard ng"><div class="rwch"><span>${esc(x.room)}　${esc(x.name)}</span><span class="rwbd ng">注意</span></div><div class="rwng">${x.why.map(w=>ico('alert',13,'lead')+esc(w)).join('<br>')}</div></div>`;
   const areas=a=>[...m.bad.filter(x=>x.area===a).map(badc), ...m.ok.filter(x=>x.area===a).map(card)].join('');
   return `<div class="ov" data-act="close-ov"><div class="modal rwsendm"><h2>送る文の確認（翌営業日${d?' '+d:''}）</h2>
-    <div class="rwsum"><span class="rwbd ok">OK ${m.ok.length}人</span>${m.bad.length?`<span class="rwbd ng">注意 ${m.bad.length}人（送信表に書きません）</span>`:''}</div>
+    ${rpStaleHtml()}<div class="rwsum"><span class="rwbd ok">OK ${m.ok.length}人</span>${m.bad.length?`<span class="rwbd ng">注意 ${m.bad.length}人（送信表に書きません）</span>`:''}</div>
     ${['北千住','柏'].map(a=>{ const h=areas(a); return h?`<div class="monthhd">${a}</div>${h}`:''; }).join('')||'<div class="plain"><div class="empty">翌営業日のルーム表に、名前と時間が入っていません</div></div>'}
     <div class="hint" style="margin-top:6px">「送信表に書く」を押すと、松の屋の「送信表」を、この ${m.ok.length}人分で作り直します（前の中身は消えます）。BOK の「本日のルーム配信」と LINE で送るときは、この送信表を使います。</div>
     <div class="actions"><button type="button" class="btn" data-act="close">やめる</button><button type="button" class="btn pri" data-act="rw-write" ${m.saving||!m.ok.length?'disabled':''}>${m.saving?'書いています…':`送信表に書く（${m.ok.length}人分）`}</button></div></div></div>`;
@@ -6339,7 +6554,7 @@ BK_MODAL.rwclaude = m => {
     : c.bad.length ? `<div class="bkbad">フルネームになっていない人が ${c.bad.length}人います：${c.bad.map(b=>`${esc(b.room)}「${esc(b.name)}」${b.many?`（${b.many}人います）`:'（名簿にいません）'}`).join('、')}。LINE の名前と合わずに届かないことがあるので、ルーム割の表で直してから開き直してください。</div>` : '';
   return `<div class="ov" data-act="close-ov"><div class="modal rwsendm"><h2>Claude に貼る文${c.d?`（${esc(c.d)}の確定連絡）`:''}</h2>
     <div class="hint">明日（翌営業日）のルーム表に入っている人を、北千住・柏の順に並べました。「コピー」を押して、そのまま Claude に貼ってください。LINE は Claude が送ります（Action OS からは送りません）。</div>
-    ${warn}${!c.names.length?'<div class="bkbad">翌営業日のルーム表に、名前が入っていません。</div>':''}${RW.msg==null?'<div class="rwnote red">ルーム割の窓口が古いままなので、確定連絡の文章を読めません。窓口の Apps Script で「デプロイを管理 → 編集 → 新バージョン」にしてから、⟳ で読み直してください。</div>':!c.msg.trim()?'<div class="rwnote red">松の屋の「確定連絡」シートの A列に、ルーム確定の連絡の文章を入れてから、⟳ で読み直してください。</div>':''}
+    ${rpStaleHtml()}${warn}${!c.names.length?'<div class="bkbad">翌営業日のルーム表に、名前が入っていません。</div>':''}${RW.msg==null?'<div class="rwnote red">ルーム割の窓口が古いままなので、確定連絡の文章を読めません。窓口の Apps Script で「デプロイを管理 → 編集 → 新バージョン」にしてから、⟳ で読み直してください。</div>':!c.msg.trim()?'<div class="rwnote red">松の屋の「確定連絡」シートの A列に、ルーム確定の連絡の文章を入れてから、⟳ で読み直してください。</div>':''}
     <div class="rwclpre" id="rwclpre">${esc(c.text)}</div>
     <div class="actions"><button type="button" class="btn" data-act="close">閉じる</button><button type="button" class="btn pri" data-act="rw-clcopy" ${c.ready?'':'disabled'}>コピー（送信先 ${c.names.length}人）</button></div>
     <div class="hint">送る文章は、松の屋の「確定連絡」シートから読んでいます。変えるときはシートを直して、⟳ で読み直してください。</div>
@@ -6362,8 +6577,9 @@ function rwPrintTable(sh, area){
   // 右端の「金庫（円）」は、その人が金庫に入れた額を手で書く欄（2026-12-02 社長：A案）。「円」はどの行にも、はっきり出す（同日 社長：薄くて見えない・柏に付いていなかった）
   return `<table class="p${area}"><colgroup><col class="p1"><col class="p2"><col class="p3"><col></colgroup><tr><th class="area" colspan="4">${esc(sh.area)}</th></tr><tr><th class="sub">ルーム</th><th class="sub">名前</th><th class="sub">時間</th><th class="sub">金庫（円）</th></tr>${sh.rooms.map(r=>r.slots.map((x,k)=>`<tr class="${k===0?'g':''}${!x.name&&!x.time?' em':''}">${k===0?`<td class="rm" rowspan="${r.slots.length}">${yen?`<div class="rmb" style="--n:${r.slots.length}"><span class="pyen">¥</span>${esc(r.room)}</div>`:esc(r.room)}</td>`:''}<td class="nm">${esc(x.name)}</td><td class="tm">${esc(x.time)}</td><td class="yen">円</td></tr>`).join('')).join('')}</table>`;
 }
-async function rwPrint(){
+async function rwPrint(ok){
   if(!RW.sheets) return;
+  if(!ok && rpStale().length) return bkConfirm({title:'このまま印刷しますか？', ok:'印刷する', html:rpStaleHtml(), run:()=>rwPrint(true)});
   rwCommitAll(); await rwWaitSaved();
   const k=rwSheet('k1'), sh=rwSheet('s1');
   return rwPrintOut(rwPrintDate((k||sh||{}).date), k, sh);
@@ -6385,10 +6601,13 @@ async function rwPrintOut(d, k, sh){
 }
 function rwAct(a, el){
   switch(a){
-    case 'rw-v': rwCommitAll(); safeSet(LS.rwView, el.dataset.v); RW.open=''; render(); break;
-    case 'rw-reload': if(Object.keys(RW.dr).length || Object.keys(RW.saving).length){ rwCommitAll(); toast('書いている枠があるので、書き終わってから読み直してください'); break; } rwLoad(); break;
+    case 'rw-tab': rwCommitAll(); RP.view=el.dataset.v; RW.open=''; render(); break;
+    case 'rw-day': { RP.view='day'; RP.d=el.dataset.d||rpTm(); rpWkOf(RP.d); if(S.tab!=='rw') navGo('rw'); else render(); window.scrollTo(0,0); break; }
+    case 'rw-fill': rpFillDo(); break;
+    case 'rw-undo': { const a=rpArea(); if(a){ rpPut(rpDayNow(a), a, null); render(); } break; }
+    case 'rw-fix': rpFixAsk(); break;
+    case 'rw-reload': if(Object.keys(RW.dr).length || Object.keys(RW.saving).length){ rwCommitAll(); toast('書いている枠があるので、書き終わってから読み直してください'); break; } rpLoadAll(true); break;
     case 'rw-open': RW.open = RW.open===el.dataset.k ? '' : el.dataset.k; render(); break;
-    case 'rw-transfer': rwTransferAsk(); break;
     case 'rw-make': rwMake(); break;
     case 'rw-print': rwPrint(); break;
     case 'rw-claude': rwCommitAll(); S.modal={type:'rwclaude'}; render(); break;
@@ -6405,7 +6624,7 @@ function rwField(){
       <input class="inp" name="key" type="password" placeholder="${c.key?'鍵は保存済み（変える時だけ入力）':'鍵（窓口で rwSetup を実行したときのログに出たもの）'}" autocomplete="off">
       <div class="row" style="display:flex;gap:6px;justify-content:flex-end">${c.url?'<button type="button" class="btn sm danger" data-act="rw-forget">この端末から消す</button>':''}<button class="btn sm pri">保存</button></div>
       ${keyBox('rw')}
-    </div><div class="hint" style="margin-top:6px">URL と鍵を入れた端末のメニューの「運用」に「ルーム割」が出て、松の屋のルーム表（翌営業日・翌々営業日の北千住・柏）を直したり、送信表を作ったりできます。フルネームは、セラピストDB の在籍の名前から探すので、この端末を「セラピストDB」にもつないでおいてください。設置のしかたは SETUP.md の「ルーム割（松の屋）をつなぐ」。URL と鍵は、この端末のブラウザにだけ保存されます。</div></form><hr style="border:0;border-top:1px solid var(--line);margin:18px 0">`;
+    </div><div class="hint" style="margin-top:6px">URL と鍵を入れた端末のメニューの「運用」に「ルーム割」が出て、週間シフトから部屋割りを作って松の屋のルーム表に書いたり、送信表を作ったりできます（週間シフトを読むので「BOK（ささやき）」にもつないでおいてください）。フルネームは、セラピストDB の在籍の名前から探すので、この端末を「セラピストDB」にもつないでおいてください。設置のしかたは SETUP.md の「ルーム割（松の屋）をつなぐ」。URL と鍵は、この端末のブラウザにだけ保存されます。</div></form><hr style="border:0;border-top:1px solid var(--line);margin:18px 0">`;
 }
 
 // ----- デモ（?demo で、接続先が未設定のとき）の見本。名前はすべて見本 -----
@@ -6415,20 +6634,22 @@ function rwDemoData(){
   const E=['',''];
   const mk=(id, area, day, date, rooms)=>({id, area, day, name:day===1?'ルーム表':'翌々営業日', missing:false, date,
     rooms: rooms.map(([room, slots], i)=>({room, row:2+i*3, slots:slots.map((x,k)=>({row:2+i*3+k, name:x[0], time:x[1]}))}))});
+  const more=n=>n.map(x=>[x,[E,E,E]]);
   const sheets = [
-    mk('k1','北千住',1,'2026年12月3日木曜日',[['A201',[['朝霧ひな','10-20'],['白雪','21-4'],E]],['A402',[['朝霧','11-20'],['花園りか','21-4'],E]],['A604',[['月影さら','12-20'],['霧島','21-4'],E]],['B304',[['星野まい','10-221'],['桃瀬あん','21-5'],E]],['C302',[['若葉のの','14-20'],['紅葉さき','21-3'],E]]]),
+    mk('k1','北千住',1,'2026年12月3日木曜日',[['A201',[['朝霧ひな','10-20'],['白雪','21-4'],E]],['A402',[['朝霧','11-20'],['花園りか','21-4'],E]],['A604',[['月影さら','12-20'],['霧島','21-4'],E]],['B304',[['星野まい','10-221'],['桃瀬あん','21-5'],E]],['C302',[['若葉のの','14-20'],['紅葉さき','21-3'],E]], ...more(['C504','D105','E301','E403','F402','F403','G1002'])]),
     mk('s1','柏',1,'2026年12月3日木曜日',[['西102',[E,['霞みこ','14-4'],E]],['西301',[E,['藤波れい','14-2'],E]],['東802',[['雪村ゆき','13-20'],['水城かな','21-3'],E]],['東805',[['黒崎りん','13-20'],['神崎えま','21-4'],E]]]),
     mk('k2','北千住',2,'2026年12月4日金曜日',[['A201',[['望月あや','10-13'],['葉山なな','14-21'],['小鳥遊みゆ','22-4']]],['A402',[['綾瀬もも','10-14'],['七瀬れな','15-20'],E]],['A604',[E,E,E]],['B304',[['星野まい','13-20'],E,E]],['C302',[E,E,E]]]),
     mk('s2','柏',2,'2026年12月4日金曜日',[['西102',[E,['霞みこ','14-4'],E]],['西301',[E,E,E]],['東802',[['雪村ゆき','13-20'],E,E]],['東805',[E,E,E]]]),
   ];
   const T=(area,room)=>`【${area}${room}】\n明日ルーム情報\n{出勤時間}\n（ここにルームの住所・地図・鍵の案内が入ります）\n入室時間　→ {出勤時間の30分前}※{早め案内}\n※早く入室する場合は連絡ください\n退出時間　→ {勤務時間の30分後}※{延長案内}\n🔴🔴お願いと注意事項🔴🔴\n・ルーム内は⚠️完全禁煙⚠️です。`;
-  const templates={}; ['A201','A402','A604','B304','C302'].forEach(r=>templates[r]=T('北千住',r)); ['西102','西301','東802'].forEach(r=>templates[r]=T('柏',r));   // 東805 は定型文なし（注意の見本）
-  rwDemoDb = {sheets, templates, send:[]};
+  const templates={}; ['A201','A402','A604','B304','C302'].forEach(r=>templates[r]=T('北千住',r)); ['西102','西301','東802'].forEach(r=>templates[r]=T('柏',r));
+  ['C504','D105','E301','E403','F402','F403','G1002','東805'].forEach(r=>templates[r]=T(/^東/.test(r)?'柏':'北千住',r));
+  rwDemoDb = {sheets, templates, send:[], plan:{}};
   return rwDemoDb;
 }
 function rwDemoBackend(action, p){
   const db=rwDemoData();
-  if(action==='load') return {ok:true, sheets:clone(db.sheets), templates:clone(db.templates), msg:'お疲れ様です！\n明日のルームが確定いたしました！✨\n\n（ここに BOK のアプリの URL）\n\nアプリから詳細確認できますのでご確認よろしくお願いいたします💪'};
+  if(action==='load') return {ok:true, sheets:clone(db.sheets), templates:clone(db.templates), msg:'お疲れ様です！\n明日のルームが確定いたしました！✨\n\n（ここに BOK のアプリの URL）\n\nアプリから詳細確認できますのでご確認よろしくお願いいたします💪', plan:clone(db.plan)};
   if(action==='save'){
     const sh=db.sheets.find(x=>x.id===p.sheet); if(!sh) return {ok:false, error:'知らないシートです'};
     const f=rwSlot(sh, Number(p.row)); if(!f) return {ok:false, conflict:true, error:'その枠がシートに見つかりません', sheet:clone(sh)};
@@ -6436,12 +6657,16 @@ function rwDemoBackend(action, p){
     f.slot.name=String(p.name||'').trim().slice(0,30); f.slot.time=String(p.time||'').trim().slice(0,20);
     return {ok:true, sheet:clone(sh)};
   }
-  if(action==='transfer'){
-    let moved=0;
-    ['k','s'].forEach(a=>{ const s1=db.sheets.find(x=>x.id===a+'1'), s2=db.sheets.find(x=>x.id===a+'2');
-      s1.rooms.forEach(r=>{ const r2=s2.rooms.find(x=>x.room===r.room); r.slots.forEach((x,i)=>{ const y=r2&&r2.slots[i]; x.name=y?y.name:''; x.time=y?y.time:''; if(x.name||x.time) moved++; }); });
-      s2.rooms.forEach(r=>r.slots.forEach(x=>{ x.name=''; x.time=''; })); });
-    return {ok:true, moved, sheets:clone(db.sheets)};
+  if(action==='planSave'){
+    const area=p.area==='s'?'柏':'北千住', cur=(db.plan[p.d]||{})[area], sh=db.sheets.find(x=>x.id===p.area+'1'), back=e=>({ok:false, conflict:true, error:e, sheets:clone(db.sheets), plan:clone(db.plan)});
+    if((cur?cur.at:'')!==(p.base||'')) return back('ほかの人が先に確定していました。書いていません');
+    let count=0;
+    if(p.table){
+      for(const r of sh.rooms){ const t=p.table.find(x=>x.room===r.room); if(!t || r.slots.some((x,i)=>x.name!==t.was[i].name || x.time!==t.was[i].time)) return back(`ルーム表の ${r.room} が先に直されていました。書いていません`); }
+      sh.rooms.forEach(r=>{ const t=p.table.find(x=>x.room===r.room); r.slots.forEach((x,i)=>{ x.name=t.slots[i].name; x.time=t.slots[i].time; if(x.name||x.time) count++; }); });
+    }
+    (db.plan[p.d]=db.plan[p.d]||{})[area]={at:new Date(Date.now()+9*3600000).toISOString().slice(0,19).replace('T',' '), rooms:clone(p.rooms)};
+    return {ok:true, count, sheets:clone(db.sheets), plan:clone(db.plan)};
   }
   if(action==='writeSend'){ db.send=clone(p.rows||[]); return {ok:true, count:db.send.length}; }
   return {ok:false, error:'知らない操作です'};
@@ -6983,7 +7208,7 @@ function pageTitle(){ const d=NAV_DEF[S.tab]; return d ? d.l : 'Action OS'; }
 // render() は画面をまるごと作り直すので、そのままだと別窓（モーダル）・左のメニュー・横に流す帯のスクロールが先頭に戻ってしまう
 // （セラピストDB の詳細で、特徴の後読みや PIN の「表示」のたびに上へ飛ばされていた）。作り直す前に位置を覚えて、作り直したあとに戻す。
 // 別窓の中のものは、同じ別窓が開いたままのときだけ戻す（別の窓に変わったら先頭から）
-const KEEP_SCROLL = ['.ov .modal', '.ov .mdbody', '.ov .bkquote', '.ov .setnav', '.dbody', '.toolbar .tabs', '.rdhead .vseg'];
+const KEEP_SCROLL = ['.ov .modal', '.ov .mdbody', '.ov .bkquote', '.ov .setnav', '.dbody', '.toolbar .tabs', '.rdhead .vseg', '.rpwk'];
 // 最後に描いた別窓と、そのときの段階（確認画面・切り替え）。呼ぶ側が描き直す前に S.modal を別の窓に替えていても、取り違えないように
 let lastModal=null, lastModalKey='';
 const modalKey = m => m ? `${m.type||''}|${m.step||''}|${m.pane||''}` : '';
@@ -7072,7 +7297,7 @@ function render(){
   if(S.tab==='rv'){ S.tab='bok'; S.bok='rv'; }  // 前の「空室情報」タブを覚えていた端末は、BOK の中の空室情報へ
   if(!NAV_DEF[S.tab]) S.tab='board';
   if(S.tab==='supplies' && SUP_SEEN.tab!=='supplies'){ S.supF='all'; S.supV=safeGet(LS.supV); }   // 補充の画面を開いたときは、絞り込みを必ず「すべて」、切り替えはその端末で最後に選んだものに（2026-12-01・12-02 社長）
-  if(S.tab==='rw' && SUP_SEEN.tab!=='rw' && rwOn()) setTimeout(()=>rwLoad(),0);   // ルーム割：開くたびにルーム表を読み直す
+  if(S.tab==='rw' && SUP_SEEN.tab!=='rw' && rwOn()) setTimeout(()=>rpLoadAll(),0);   // ルーム割：開くたびに、ルーム表・週間シフト・部屋の条件を読み直す
   if(S.tab==='shift' && SUP_SEEN.tab!=='shift' && rvOn()) setTimeout(()=>shLoad(),0);   // 週間シフト：開くたびに読み直す
   SUP_SEEN.tab=S.tab;
   // 引き継ぎ・ノートなどはファイルを読み終えるまで有るか分からないので、読み込み前は開いていた画面のまま待つ（住所 #notes で開いたときも）
@@ -7425,9 +7650,6 @@ document.addEventListener('click', async e=>{
     case 'sh-day': SH.d=el.dataset.d; render(); break;
     case 'sh-edit': shOpen(el.dataset.d, +el.dataset.r); break;
     case 'sh-save': shSave(); break;
-    case 'sh-plan': SH.plan=true; render(); window.scrollTo(0,0); break;
-    case 'sh-plan-off': SH.plan=false; render(); window.scrollTo(0,0); break;
-    case 'sh-plan-print': shpPrint(); break;
     case 'mt-set': { const dr=MT.draft; if(!dr) break; const k=el.dataset.key; dr.keys=dr.keys.filter(x=>x!==k); if(el.dataset.v==='1') dr.keys.push(k); render(); break; }
     case 'mt-save': mtSave(); break;
     case 'st-week': case 'st-rooms': case 'st-links': case 'st-tg': case 'st-hime': case 'st-logo': case 'st-pass': stAct(a, el); break;
@@ -7468,7 +7690,7 @@ document.addEventListener('click', async e=>{
     case 'member-del': { const n=el.dataset.name; const cnt=allTasks().filter(r=>hasWho(r.t,n)).length;
       if(confirm(cnt?`「${n}」を担当者の一覧から外しますか？（担当になっているタスク ${cnt}件の印はそのまま残ります）`:`「${n}」を担当者の一覧から外しますか？`)) removeMember(n); break; }
     case 'filter': S.filter = S.filter===el.dataset.k?null:el.dataset.k; if(S.tab!=='board'&&S.tab!=='timeline') S.tab='timeline'; render(); break;
-    case 'reload': if(qRunning||Q.length){ toast('保存中です。少し待ってから更新してください'); break; } checkUpdate(true); loadAll(); if(S.tab==='guide') gdLoad(); if(S.tab==='db') rdFresh(true); if(S.tab==='rw') rwLoad(); break;
+    case 'reload': if(qRunning||Q.length){ toast('保存中です。少し待ってから更新してください'); break; } checkUpdate(true); loadAll(); if(S.tab==='guide') gdLoad(); if(S.tab==='db') rdFresh(true); if(S.tab==='rw') rpLoadAll(true); break;
     case 'settings': S.modal={type:'settings', ...(el.dataset.sec?{sec:el.dataset.sec}:{})}; render(); break;
     case 'devrun-forget': safeSet(LS.devWork,null); safeSet(LS.devAos,null); render(); toast('この端末の場所を消しました（実行係の PC の場所を使います）'); break;
     case 'logout': safeSet(LS.token,null); S.be=null; S.modal=null; render(); break;
@@ -7668,7 +7890,9 @@ document.addEventListener('change', e=>{
   if(e.target.matches('[data-supordadd]')){ const n=e.target.value; e.target.value=''; const c=(supOrderAddable().find(([x])=>x===n)||[,0])[1]; if(n && c){ const rooms=S.supplies.rooms.filter(r=>supOpen(r).some(x=>x.name===n && !x.order && !x.pick)).map(r=>r.room);
     bkConfirm({title:`「${n}」を注文中にしますか？`, ok:'注文中にする', center:true, html:`<p>まだ補充していない ${c}室（${rooms.map(esc).join('・')}）を、まとめて注文中にします。</p>`, run:()=>itemSupOrder(n, true)}); } }
   if(e.target.matches('[data-rds]')) rdSel(e.target);
-  if(e.target.matches('[data-shp-r]')) shpPick(e.target.dataset.shpA, +e.target.dataset.shpR, e.target.value);
+  if(e.target.matches('[data-rp-r]')) rpPick(+e.target.dataset.rpR, e.target.value, e.target.dataset.rpD);
+  if(e.target.matches('[data-rp-who]')) rpPickWho(e.target.dataset.rpWho, e.target.value);
+  if(e.target.matches('[data-rp-day]')){ RP.d=e.target.value; rpWkOf(RP.d); render(); }
   if(e.target.matches('[data-rvi]')) rvLeave(e.target);
   if(e.target.matches('[data-rdpdf]')){ const f=e.target.files&&e.target.files[0]; if(f) rdPdfRead(f); }
   if(e.target.matches('[data-rdpdfmonth]') && S.modal && S.modal.type==='rdpdf'){ S.modal.month=e.target.value; }
@@ -7805,7 +8029,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:b0e4ff98fe20';
+const BUILD = 'AOS_BUILD:d5a29840e18f';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
