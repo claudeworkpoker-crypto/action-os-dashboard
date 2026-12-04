@@ -1009,6 +1009,10 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .rdchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .rdchips .chipb{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 10px;font-size:13px}
 .rdchips .chipb.on{background:var(--accent);border-color:var(--accent);color:#fff}
+/* 部屋の条件：押したボタンを、固定ルーム＝青・希望ルーム＝黄色・NGルーム＝赤にする（2026-12-04 今野さん） */
+.rdchips.rmfix .chipb.on{background:#185fa5;border-color:#185fa5;color:#fff}
+.rdchips.rmwant .chipb.on{background:#ffd84d;border-color:#e0b92e;color:#412402}
+.rdchips.rmng .chipb.on{background:#c62828;border-color:#c62828;color:#fff}
 .rdchips .inp{width:110px;padding:5px 8px;font-size:14px}
 .rdchk{display:flex;align-items:center;gap:8px;font-size:14px;min-height:40px}
 .rdchk input{width:18px;height:18px}
@@ -5006,6 +5010,7 @@ function rdCastOut(f, d, m){
   return String(d??'').trim();
 }
 function rdCastPhoto(c){ const f=c.fields.find(x=>x.type==='image'); const u=f ? String(c.row[f.name]||'').split(/\s+/)[0] : ''; return /^https?:\/\//.test(u) ? u : ''; }
+const RD_ROOMCLS = {固定ルーム:'rmfix', 希望ルーム:'rmwant', NGルーム:'rmng'};
 function rdCastInput(f, m, dis){
   const k='c:'+f.name, v=m.draft[k], D=dis?' disabled':'', nm=esc(f.name);
   if(f.type==='check') return `<label class="rdchk"><input type="checkbox" data-bkf="${esc(k)}" ${v?'checked':''}${D}> ${f.name==='作り込み完了'?'作り込みが終わった':'はい'}</label>`;
@@ -5015,7 +5020,7 @@ function rdCastInput(f, m, dis){
   if(f.type==='url'||f.type==='image') return `<input class="inp" type="url" data-bkf="${esc(k)}" value="${esc(v)}" placeholder="https://" autocomplete="off"${D}>`;
   if(f.name==='おすすめ度'){ const n=(String(v||'').match(/☆/g)||[]).length; return `<div class="rdstars">${[1,2,3].map(c=>`<button type="button" class="${c<=n?'on':''}" data-act="rd-cstar" data-n="${nm}" data-c="${c}"${D}>★</button>`).join('')}<span class="pname">${n?'☆'+n:'未設定'}</span></div>`; }
   if(f.type==='select'){ const raw=String((m.cast.row||{})[f.name]??''), opts=!raw||f.options.includes(raw)?f.options:f.options.concat([raw]); return `<select class="inp" data-bkf="${esc(k)}"${D}><option value="">—</option>${opts.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`; }
-  if(f.type==='multi'){ const sel=Array.isArray(v)?v:[]; return `<div class="rdchips">${[...f.options, ...(m.cextra[f.name]||[])].map(o=>`<button type="button" class="chipb ${sel.includes(o)?'on':''}" data-act="rd-chip" data-n="${nm}" data-v="${esc(o)}"${D}>${esc(o)}</button>`).join('')}<input class="inp" data-rdtag="${nm}" placeholder="＋ 追加" autocomplete="off"${D}></div>`; }
+  if(f.type==='multi'){ const sel=Array.isArray(v)?v:[]; return `<div class="rdchips ${RD_ROOMCLS[f.name]||''}">${[...f.options, ...(m.cextra[f.name]||[])].map(o=>`<button type="button" class="chipb ${sel.includes(o)?'on':''}" data-act="rd-chip" data-n="${nm}" data-v="${esc(o)}"${D}>${esc(o)}</button>`).join('')}<input class="inp" data-rdtag="${nm}" placeholder="＋ 追加" autocomplete="off"${D}></div>`; }
   return `<input class="inp" data-bkf="${esc(k)}" value="${esc(v)}" autocomplete="off"${D}>`;
 }
 function rdCastHtml(m, dis){
@@ -5681,6 +5686,7 @@ function rdDemoData(){
     {name:'案内文', type:'textarea', group:'案内文'},
     {name:'おすすめ度', type:'text', group:'評価'}, {name:'作り込み完了', type:'check', group:'評価'},
     {name:'社内メモ', type:'textarea', group:'', internal:true},
+    ...['固定ルーム','希望ルーム','NGルーム'].map(name=>({name, type:'multi', options:['A201','A402','A604','B304','C504','D105','E301','F402'], group:'', internal:true})),
   ];
   const C=(id,o)=>({ID:id, 写真:'', 公式プロフィール:'', 年齢:'', 身長:'', カップ:'', 体型:'', タイプ:'', 性格:'', 推しポイント:'', おすすめ度:'', 作り込み完了:'', 社内メモ:'', 更新日時:'2026-11-20 10:00:00', ...o});
   const cast={
@@ -7700,7 +7706,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:59b6f6048eb1';
+const BUILD = 'AOS_BUILD:3f2632d066a6';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
