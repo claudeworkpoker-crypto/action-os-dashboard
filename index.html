@@ -6531,10 +6531,10 @@ function akHtml(){
   const L=AK.log, x=a=>`<button type="button" class="rcx" data-act="${a}" aria-label="この知らせを消す" title="この知らせを消す">${ico('x',16)}</button>`;
   const rm=(v,g)=>{ const a=akAreas().find(z=>z.name===v.room), s=a && rpSaved(v.d,a); return `${g.t}　${s && s.map[g.r] || (g.r+1)+'段'}・${[g.pv&&g.pv+'さんの後', g.nx&&g.nx+'さんの前'].filter(Boolean).join('、')||'1日空き'}`; };
   const rows=l=>l.map(v=>`<div class="akr"><b>${rpMD(v.d)}${esc(v.room)}</b><span class="old">${esc(v.old.join('・')||'なし')} →</span><span class="new">${v.now.map(t=>`<i>${esc(t)}</i>`).join('')||'なし'}</span><small>${v.why.map(g=>`<span>${esc(rm(v,g))}</span>`).join('')}</small></div>`).join('');
-  if(L && L.ng) return `<div class="rcb akng"><div class="rch">${ico('alert',16)}BOK の空き枠を直せませんでした<small>${esc(L.ng)}</small></div><button type="button" class="btn pri rcln" data-act="ak-again">もう一度</button>${x('ak-close')}</div>`;
+  if(L && L.ng) return `<div class="rcb akng"><div class="rch">${ico('alert',16)}BOK の空き枠を直せませんでした<small>${esc(L.ng)}</small></div><button type="button" class="btn pri rcln" data-act="rw-akagain">もう一度</button>${x('rw-akclose')}</div>`;
   const D=akDiff();
-  return (L ? `<div class="rcb ak"><div class="rch">${ico('check',16)}空き枠を BOK に入れました</div>${rows(L.list)}<button type="button" class="btn sm rcln" data-act="ak-back">元に戻す</button>${x('ak-close')}</div>` : '')
-    +(D.length ? `<div class="rcb"><div class="rch">${ico('alert',16)}BOK の空き枠が、シフトと違います</div>${rows(D)}<button type="button" class="btn pri rcln" data-act="ak-put">BOK に入れる</button>${x('ak-hide')}</div>` : '');
+  return (L ? `<div class="rcb ak"><div class="rch">${ico('check',16)}空き枠を BOK に入れました</div>${rows(L.list)}<button type="button" class="btn sm rcln" data-act="rw-akback">元に戻す</button>${x('rw-akclose')}</div>` : '')
+    +(D.length ? `<div class="rcb"><div class="rch">${ico('alert',16)}BOK の空き枠が、シフトと違います</div>${rows(D)}<button type="button" class="btn pri rcln" data-act="rw-akput">BOK に入れる</button>${x('rw-akhide')}</div>` : '');
 }
 function rpWeek(c){
   const {d, a, w}=c, ws=a.weeks||[];
@@ -6843,11 +6843,11 @@ function rwAct(a, el){
     case 'rw-fill': rpFillDo(); break;
     case 'rw-call': rcTap(el.dataset.id, el.dataset.n); break;
     case 'rw-callx': rcClose(el.dataset.id); break;
-    case 'ak-close': AK.log=null; render(); break;
-    case 'ak-again': akRun(AK.log.ks, AK.log.back); break;
-    case 'ak-put': akRun(akDiff().map(v=>v.k)); break;
-    case 'ak-hide': akHide(akDiff()); render(); break;
-    case 'ak-back': { const L=AK.log.list, o={}; L.forEach(v=>{ o[v.k]=v.old; }); akHide(L.map(v=>({...v, why:akDay(akAreas().find(a=>a.name===v.room),v.d)||[]}))); akRun(Object.keys(o), o); break; }
+    case 'rw-akclose': AK.log=null; render(); break;
+    case 'rw-akagain': akRun(AK.log.ks, AK.log.back); break;
+    case 'rw-akput': akRun(akDiff().map(v=>v.k)); break;
+    case 'rw-akhide': akHide(akDiff()); render(); break;
+    case 'rw-akback': { const L=AK.log.list, o={}; L.forEach(v=>{ o[v.k]=v.old; }); akHide(L.map(v=>({...v, why:akDay(akAreas().find(a=>a.name===v.room),v.d)||[]}))); akRun(Object.keys(o), o); break; }
     case 'rw-line': rcLine(el.dataset.id); break;
     case 'rw-linego': rcGo(); break;
     case 'rw-undo': { const a=rpArea(); if(a){ rpPut(rpDayNow(a), a, null); render(); } break; }
@@ -8280,7 +8280,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:a979e43ea083';
+const BUILD = 'AOS_BUILD:56bb2bd83591';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
