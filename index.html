@@ -615,6 +615,9 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .rcx{position:absolute;top:5px;right:5px;width:36px;height:36px;border:0;background:none;color:var(--sub);cursor:pointer;display:grid;place-items:center}
 @media (max-width:600px){ .rcb .rcl>span{width:100%} }
 .rcln{margin-top:12px;font-weight:700} .rcln svg{vertical-align:-3px}
+/* シフトを直したあと、BOK の空室情報へ自動で入れた空き枠 */
+.rcb.ak{background:color-mix(in srgb,var(--green) 9%,var(--panel));border-color:color-mix(in srgb,var(--green) 40%,var(--line))} .rcb.ak .rch svg{color:var(--green)} .rcb.akng{background:color-mix(in srgb,var(--red) 9%,var(--panel));border-color:color-mix(in srgb,var(--red) 45%,var(--line))} .rcb.akng .rch svg{color:var(--red)}
+.akr{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:9px;font-size:14px} .akr>b{min-width:9.5em} .akr .old{color:var(--sub)} .akr small{display:flex;flex-direction:column;gap:2px} .akr .new{display:inline-flex;flex-wrap:wrap;gap:6px} .akr i{font-style:normal;font-weight:700;color:var(--green);background:var(--green-soft);border-radius:7px;padding:2px 9px;font-variant-numeric:tabular-nums}
 .rcps{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px} .rcps .rcp{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:15px;color:var(--sub);cursor:pointer;margin:0;font-weight:400} .rcps .rcp small{font-size:12.5px;color:var(--sub);font-weight:400} .rcps .rcp input{width:18px;height:18px;margin:0;accent-color:var(--accent)} .rcps .rcp:has(:checked){border-color:var(--accent);color:var(--text);font-weight:700}
 .rpwk{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
 .rpsh{display:grid;grid-template-columns:1fr 1fr;min-width:700px;background:#0e0f11;color:#f1f0ec;border:1px solid #6b6e76;color-scheme:dark}
@@ -1652,7 +1655,7 @@ const catNames = () => S.sections.map(s=>s.name);
 const PALETTE = ['--c-p1','--c-p2','--c-p3','--c-p4','--c-p5','--c-p6','--c-p7'];
 const catColor = name => name===INBOX ? '--c-misc' : PALETTE[(catNames().filter(n=>n!==INBOX).indexOf(name)) % PALETTE.length] || '--c-misc';
 const WD = ['日','月','火','水','木','金','土'];
-const LS = {token:'aos.token', repo:'aos.repo', tab:'aos.tab', open:'aos.open', shut:'aos.shut', pwUrl:'aos.pwUrl', pwKey:'aos.pwKey', who:'aos.who', rvUrl:'aos.rvUrl', rvKey:'aos.rvKey', memoShut:'aos.memoShut', pins:'aos.pins', navPin:'aos.navPin', navLayout:'aos.navLayout', cpUrl:'aos.cpUrl', cpKey:'aos.cpKey', sqView:'aos.sqView', sqPer:'aos.sqPer', supV:'aos.supV', rwUrl:'aos.rwUrl', rwKey:'aos.rwKey', rwView:'aos.rwView', rdUrl:'aos.rdUrl', rdKey:'aos.rdKey', setSec:'aos.setSec', devWork:'aos.devWork', devAos:'aos.devAos', devId:'aos.devId'};
+const LS = {token:'aos.token', repo:'aos.repo', tab:'aos.tab', open:'aos.open', shut:'aos.shut', pwUrl:'aos.pwUrl', pwKey:'aos.pwKey', who:'aos.who', rvUrl:'aos.rvUrl', rvKey:'aos.rvKey', memoShut:'aos.memoShut', pins:'aos.pins', navPin:'aos.navPin', navLayout:'aos.navLayout', cpUrl:'aos.cpUrl', cpKey:'aos.cpKey', sqView:'aos.sqView', sqPer:'aos.sqPer', supV:'aos.supV', rwUrl:'aos.rwUrl', rwKey:'aos.rwKey', rwView:'aos.rwView', rdUrl:'aos.rdUrl', rdKey:'aos.rdKey', setSec:'aos.setSec', devWork:'aos.devWork', devAos:'aos.devAos', devId:'aos.devId', akHide:'aos.akHide'};
 const DEFAULT_REPO = 'claudeworkpoker-crypto/action-os';
 const BRANCH = 'main';
 
@@ -1969,7 +1972,7 @@ function offlineBar(){
 window.addEventListener('online', ()=>{ if(Q.length && !qRunning){ clearTimeout(PUMP.timer); pump(); } });
 window.addEventListener('beforeunload', e=>{ if(qRunning||Q.length||remoteBusy()||unsavedWork()){ e.preventDefault(); e.returnValue=''; } });
 // 窓口（BOK・セラピストDB・アンケートの送信など）へ保存している最中か
-function remoteBusy(){ try{ return !!(S.modal && (S.modal.rdBusy || S.modal.saving)) || Object.values(BK).some(x=>x.saving) || (typeof SI!=='undefined' && SI.sending) || (typeof RV!=='undefined' && Object.values(RV.dr||{}).some(d=>d.saving)); }catch{ return false; } }  // 空室情報の直しかけ（まだ BOK に保存していない）も
+function remoteBusy(){ try{ return !!(S.modal && (S.modal.rdBusy || S.modal.saving)) || Object.values(BK).some(x=>x.saving) || (typeof SI!=='undefined' && SI.sending) || (typeof RV!=='undefined' && Object.values(RV.dr||{}).some(d=>d.saving)) || (typeof AK!=='undefined' && AK.busy>0); }catch{ return false; } }  // 空室情報の直しかけ（まだ BOK に保存していない）も
 function errText(e){
   if(!e) return '不明なエラー';
   if(e.status===401) return 'トークンが無効です。設定から入れ直してください';
@@ -4194,11 +4197,11 @@ async function shSave(){
   try{
     // red：1〜3列目をカット（赤字）にするか。wasRed：開いたときの赤字（ほかの人が先に色を変えていたら BOK が止める）。BOK v8.07〜
     const j=await bokCall('shift.save', {area:m.area, d:m.d, r:m.r, vals, was:m.was, red, wasRed:m.red.map(Boolean)});
-    const s=bk('shift'); s.data=j; s.loadedAt=Date.now(); s.at=hmNow(); s.error='';
+    const s=bk('shift'), ak=akNow(); s.data=j; s.loadedAt=Date.now(); s.at=hmNow(); s.error='';
     m.saving=false; if(S.modal===m) S.modal=null;
     if(!sameRed && !j.redOk) toast('名前と時間は保存しましたが、BOK がまだ古い版（v8.06）のため、カットの切り替えは保存されていません。BOK を公開し直すと使えます。', true);
     else toast('シフト整形に保存しました');
-    rcAdd(m, vals);
+    rcAdd(m, vals); akPush(ak);
     render();
   }catch(e){
     m.saving=false;
@@ -6444,12 +6447,101 @@ function rcGo(){
   S.modal=null; render(); toast(`コピーしました（${names.length}人）。PC の Claude に貼ってください`);
 }
 function rcClose(id){ rcSave('知らせを消しました', o=>{ delete o[id]; }, 'dashboard: ルーム割の空いた枠の知らせを消す'); }
+// ----- 空き枠：シフトを直して保存すると、変わった日の空き枠を BOK の空室情報へ自動で入れる（今野さん 12-04） -----
+// 数え方は salon-os の staff/edc_shift/weekly_check.py の aki（社長 11-28）と同じ。片方を変えたら、もう片方も変える：
+// 10〜30時。前後の人と1時間あけて3時間以上。前の人が26時以降までなら後ろは出さない。赤字はいない扱い。店泊の夜はラストまで、次の朝は泊まった部屋とその日の部屋を、その人の始まりまで埋まり。
+// 「断水」の部屋は外す。同じ時間・ほかに含まれる時間は1つにして、長い順に3つまで。時間を読めない人がいる段と、前の日が読めない日は出さない（間違えると、空いていない部屋に来てしまう）
+const AK = {busy:0, q:Promise.resolve(), log:null};   // log：入れた結果 {list:[{room,d,old,now,why}]}、だめだったとき {ng:わけ, ks, back}
+const akAreas = () => (bk('shift').data||{}).areas||[];
+function akPpl(a, d){
+  const x=shpDayOf(a,d); if(!x || !x.tab) return [];
+  return x.cells.flatMap((_,r)=>shSlots(x,r).filter(o=>shNm(o.n) && !o.red).map(o=>{ const p=rwParse(o.t)||[NaN,NaN]; return {a:a.k, r, n:shNm(o.n), s:p[0]/60, e:p[1]/60, stay:shBlue(o.bg) || /✈/.test(o.n)}; }));
+}
+function akDay(a, d){
+  const x=shpDayOf(a,d), y=shAdd(d,-1), z=shpDayOf(a,y); if(!x || !x.tab || !z || !z.tab) return null;
+  const stay=f=>akAreas().flatMap(b=>akPpl(b,f)).filter(o=>o.stay), today=stay(d), ppl=akPpl(a,d), got=[];
+  stay(y).filter(o=>!(o.e<24)).forEach(o=>{   // 店泊の朝
+    const t=today.filter(v=>shSame(v.n,o.n)).sort((v,w)=>v.s-w.s)[0]; if(!t || t.s<=10) return;
+    [o,t].forEach(v=>{ if(v.a===a.k) ppl.push({r:v.r, n:t.n, s:10, e:t.s}); });
+  });
+  x.cells.forEach((_,r)=>{
+    const L=ppl.filter(o=>o.r===r); if(L.some(o=>isNaN(o.s)) || shSlots(x,r).some(o=>/断水/.test(o.n+o.t))) return;
+    let e=0, pv='';
+    const put=(to,nx)=>{ const s=e ? e+1 : 10; if(e<26 && to-s>=3) got.push({s, e:to, r, pv, nx}); };
+    L.sort((v,w)=>v.s-w.s).forEach(o=>{ put(o.s-1, o.n); const f=o.stay && o.e>=24 ? 30 : o.e; if(f>=e){ e=f; pv=o.n; } });
+    put(30,'');
+  });
+  const keep=got.filter((v,i)=>!got.some((w,j)=>w.s<=v.s && v.e<=w.e && (w.s<v.s || v.e<w.e || j<i)));
+  return keep.sort((v,w)=>(w.e-w.s)-(v.e-v.s) || v.s-w.s).slice(0,3).sort((v,w)=>v.s-w.s).map(v=>({...v, t:`${v.s}-${v.e}`}));
+}
+// 明日から先の空き枠 { 店|日: '10-14・23-30' }
+function akNow(){
+  const t=rpToday(), o={}; akAreas().forEach(a=>(a.weeks||[]).forEach(w=>w.days.forEach(x=>{ const v=x.d>t && akDay(a,x.d); if(v) o[`${a.name}|${x.d}`]=v.map(y=>y.t).join('・'); }))); return o;
+}
+function akPush(was){ const now=akNow(), ks=Object.keys(now).filter(k=>k in was && now[k]!==was[k]); if(ks.length) akRun(ks); }
+// BOK に入れる分：[{room, days（7曜日ぶん）, was, ch:[{k, room, d, old, now, why}]}]。BOK に出ている週の、明日から先だけ。back：元に戻すときの時間 { 店|日: ['10-14'] }
+function akTodo(ks, back){
+  const wk=RV.rows && rvWeek(); if(!wk) return [];
+  return akAreas().flatMap(a=>{
+    const row=RV.rows.find(r=>r.room===a.name && !r.problem); if(!row) return [];
+    const days=rvBase(row.days), ch=[];
+    days.forEach(x=>{
+      const d=wk.date(x.day), k=`${a.name}|${d}`; if(d<=rpToday() || (ks && !ks.includes(k))) return;
+      const g=akDay(a,d); if(!g) return;
+      const now=back ? back[k] : g.map(v=>v.t), old=x.slots.map(v=>String(v??'').trim()).filter(v=>!rvNone(v)); if(now.join()===old.join()) return;
+      x.slots=[...now,'','',''].slice(0,3); ch.push({k, room:a.name, d, old, now, why:back ? [] : g});
+    });
+    return ch.length ? [{room:a.name, days, was:row.days, ch}] : [];
+  });
+}
+function akRun(ks, back){
+  AK.busy++; AK.log=null; const draw=()=>{ if(!S.modal) render(); };
+  AK.q=AK.q.then(()=>akSave(ks, back)).then(list=>{ if(list.length){ AK.log={list}; toast(`BOK の空き枠も直しました（${list.map(v=>`${shMD(v.d)} ${v.room}`).join('・')}）`); } })
+    .catch(e=>{ AK.log={ng:e.message, ks, back}; toast('BOK の空き枠を直せませんでした。ルーム割の「もう一度」を押してください', true); }).then(()=>{ AK.busy--; draw(); });
+  draw();
+}
+// 書く前に必ず読み直す（対象週は土曜の朝に進むので、古いまま書くと別の週の曜日に入る）。書いたあとも読み直し、そのとおりになっているのを見てから終わる。
+// 返事が届かない・ほかの人と重なったときも、読み直して、まだ違う分だけをもう一度書く（3回まで）
+async function akSave(ks, back){
+  const done={}; let err=null;
+  for(let i=0;i<4;i++){
+    if(i && err) await new Promise(r=>setTimeout(r,2000));
+    while(RV.loading) await new Promise(r=>setTimeout(r,300));
+    const at=RV.loadedAt; await rvLoad(true);
+    if(RV.loadedAt===at || !rvWeek()){ err=new Error('BOK の空室情報を読めませんでした'); continue; }
+    const L=akTodo(ks, back); if(!L.length) return Object.values(done);
+    if(i===3) break;
+    err=null;
+    for(const u of L){
+      u.ch.forEach(v=>{ done[v.k]={...v, old:(done[v.k]||v).old}; });
+      try{ await bokCall('room.update', {room:u.room, days:u.days, was:u.was}, 25000); }catch(e){ err=e; }
+    }
+  }
+  throw err || new Error('BOK に書いた値が、読み直すと違っていました');
+}
+// シフトと BOK の空き枠が違う日（スプシを直接直した・前に入れそこねた・手で違う値を入れた）。× を押した分は、空き枠がまた変わるまで出さない
+const akHid = () => { try{ return JSON.parse(safeGet(LS.akHide)||'{}')||{}; }catch{ return {}; } };
+const akHide = list => { const t=rpToday(), o=akHid(); Object.keys(o).forEach(k=>{ if(k.split('|')[1]<t) delete o[k]; }); list.forEach(v=>{ o[v.k]=v.why.map(g=>g.t).join(); }); safeSet(LS.akHide, JSON.stringify(o)); };
+function akDiff(){
+  if(!RV.loading && Date.now()-Math.max(RV.loadedAt, AK.read||0)>3*60000){ AK.read=Date.now(); setTimeout(()=>rvLoad(true).then(()=>{ if(S.tab==='rw' && !S.modal) render(); }),0); }
+  const h=akHid(); return akTodo().flatMap(u=>u.ch).filter(v=>h[v.k]!==v.why.map(g=>g.t).join());
+}
+function akHtml(){
+  if(AK.busy) return `<div class="rcb ak"><div class="rch">${ico('refresh',16)}空き枠を BOK に入れています…</div></div>`;
+  const L=AK.log, x=a=>`<button type="button" class="rcx" data-act="${a}" aria-label="この知らせを消す" title="この知らせを消す">${ico('x',16)}</button>`;
+  const rm=(v,g)=>{ const a=akAreas().find(z=>z.name===v.room), s=a && rpSaved(v.d,a); return `${g.t}　${s && s.map[g.r] || (g.r+1)+'段'}・${[g.pv&&g.pv+'さんの後', g.nx&&g.nx+'さんの前'].filter(Boolean).join('、')||'1日空き'}`; };
+  const rows=l=>l.map(v=>`<div class="akr"><b>${rpMD(v.d)}${esc(v.room)}</b><span class="old">${esc(v.old.join('・')||'なし')} →</span><span class="new">${v.now.map(t=>`<i>${esc(t)}</i>`).join('')||'なし'}</span><small>${v.why.map(g=>`<span>${esc(rm(v,g))}</span>`).join('')}</small></div>`).join('');
+  if(L && L.ng) return `<div class="rcb akng"><div class="rch">${ico('alert',16)}BOK の空き枠を直せませんでした<small>${esc(L.ng)}</small></div><button type="button" class="btn pri rcln" data-act="ak-again">もう一度</button>${x('ak-close')}</div>`;
+  const D=akDiff();
+  return (L ? `<div class="rcb ak"><div class="rch">${ico('check',16)}空き枠を BOK に入れました</div>${rows(L.list)}<button type="button" class="btn sm rcln" data-act="ak-back">元に戻す</button>${x('ak-close')}</div>` : '')
+    +(D.length ? `<div class="rcb"><div class="rch">${ico('alert',16)}BOK の空き枠が、シフトと違います</div>${rows(D)}<button type="button" class="btn pri rcln" data-act="ak-put">BOK に入れる</button>${x('ak-hide')}</div>` : '');
+}
 function rpWeek(c){
   const {d, a, w}=c, ws=a.weeks||[];
   const wk=ws.length>1 ? `<div class="shsegs">${rpSeg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk]))}</div>` : '';
   const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）<br>日付を押す：その日の部屋割りを開いて、確定する</div></div>`;
   const calls=rcList(a);
-  return `${wk}${calls.map(rcHtml).join('')}<div class="rpwk"><div class="rpsh">${w.days.map(x=>rpWeekTbl(x,a,d.today,calls)).join('')}${lg}</div></div>`;
+  return `${wk}${akHtml()}${calls.map(rcHtml).join('')}<div class="rpwk"><div class="rpsh">${w.days.map(x=>rpWeekTbl(x,a,d.today,calls)).join('')}${lg}</div></div>`;
 }
 const rpSeg = items => `<div class="vseg sm" role="tablist">${items.map(([act,k,v,l,on])=>`<button type="button" role="tab" class="${on?'on':''}" data-act="${act}" data-${k}="${v}" aria-selected="${on}">${l}</button>`).join('')}</div>`;
 
@@ -6751,6 +6843,11 @@ function rwAct(a, el){
     case 'rw-fill': rpFillDo(); break;
     case 'rw-call': rcTap(el.dataset.id, el.dataset.n); break;
     case 'rw-callx': rcClose(el.dataset.id); break;
+    case 'ak-close': AK.log=null; render(); break;
+    case 'ak-again': akRun(AK.log.ks, AK.log.back); break;
+    case 'ak-put': akRun(akDiff().map(v=>v.k)); break;
+    case 'ak-hide': akHide(akDiff()); render(); break;
+    case 'ak-back': { const L=AK.log.list, o={}; L.forEach(v=>{ o[v.k]=v.old; }); akHide(L.map(v=>({...v, why:akDay(akAreas().find(a=>a.name===v.room),v.d)||[]}))); akRun(Object.keys(o), o); break; }
     case 'rw-line': rcLine(el.dataset.id); break;
     case 'rw-linego': rcGo(); break;
     case 'rw-undo': { const a=rpArea(); if(a){ rpPut(rpDayNow(a), a, null); render(); } break; }
@@ -8183,7 +8280,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:d5ee20ef6681';
+const BUILD = 'AOS_BUILD:a979e43ea083';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
