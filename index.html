@@ -7145,7 +7145,9 @@ const NAV_DEF = {
 const NAV_GROUPS = [['タスク',['board','timeline','someday','runs','done']], ['運用',['notes','memo','rooms','rw','shift','supplies','bills']], ['システム',['bok','db','guide','coupon','survey','pw']]];
 const PIN_DEFAULT = ['board','notes','supplies','rooms'];  // ★の数に上限は無い（2026-11-27 社長）
 const navWide = () => matchMedia('(min-width:1100px)').matches;
-function navAvail(k){ return k==='notes'?!!S.notes : k==='memo'?!!S.memo : k==='rooms'?!!S.rooms : k==='supplies'?!!S.supplies : k==='bills'?!!S.bills : k==='pw'?pwOn() : k==='db'?rdOn() : k==='rw'?rwOn() : k==='shift'?rvOn() : k==='coupon'||k==='survey'||k==='guide'?cpOn() : !!NAV_DEF[k]; }
+// 週間シフトは、ルーム割の「1週間」で同じものが見られて直せるので、ルーム割が出る端末の広い画面ではメニューに出さない（今野さん 12-04）。スマホ（1日ずつ見られる）と、松の屋につないでいない端末では出す
+const shInRw = () => rwOn() && matchMedia('(min-width:900px)').matches;
+function navAvail(k){ return k==='notes'?!!S.notes : k==='memo'?!!S.memo : k==='rooms'?!!S.rooms : k==='supplies'?!!S.supplies : k==='bills'?!!S.bills : k==='pw'?pwOn() : k==='db'?rdOn() : k==='rw'?rwOn() : k==='shift'?rvOn()&&!shInRw() : k==='coupon'||k==='survey'||k==='guide'?cpOn() : !!NAV_DEF[k]; }
 function navPins(){ let a=null; try{ a=JSON.parse(safeGet(LS.pins)||'null'); }catch{} return (Array.isArray(a)?a:PIN_DEFAULT).filter(k=>NAV_DEF[k]); }
 function setNavPin(k, on){ let a=navPins().filter(x=>x!==k); if(on) a.push(k); safeSet(LS.pins, JSON.stringify(a)); render(); }
 // 画面ごとの件数と、赤くする（すぐ見てほしい）かどうか
@@ -7336,6 +7338,7 @@ function render(){
   const doneCnt=(S.done[monthOf(t)]||[]).length;
   if(S.tab==='rv'){ S.tab='bok'; S.bok='rv'; }  // 前の「空室情報」タブを覚えていた端末は、BOK の中の空室情報へ
   if(!NAV_DEF[S.tab]) S.tab='board';
+  if(S.tab==='shift' && shInRw()){ S.tab='rw'; RP.view='week'; history.replaceState(null,'',location.pathname+location.search+'#rw'); }
   if(S.tab==='supplies' && SUP_SEEN.tab!=='supplies'){ S.supF='all'; S.supV=safeGet(LS.supV); }   // 補充の画面を開いたときは、絞り込みを必ず「すべて」、切り替えはその端末で最後に選んだものに（2026-12-01・12-02 社長）
   if(S.tab==='rw' && SUP_SEEN.tab!=='rw' && rwOn()) setTimeout(()=>rpLoadAll(),0);   // ルーム割：開くたびに、ルーム表・週間シフト・部屋の条件を読み直す
   if(S.tab==='shift' && SUP_SEEN.tab!=='shift' && rvOn()) setTimeout(()=>shLoad(),0);   // 週間シフト：開くたびに読み直す
@@ -8069,7 +8072,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:985c5c960efb';
+const BUILD = 'AOS_BUILD:343628648e6b';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
