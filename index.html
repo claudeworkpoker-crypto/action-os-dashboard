@@ -6496,8 +6496,8 @@ function akTodo(ks, back){
 }
 function akRun(ks, back){
   AK.busy++; AK.log=null; const draw=()=>{ if(!S.modal) render(); };
-  AK.q=AK.q.then(()=>akSave(ks, back)).then(list=>{ if(list.length){ AK.log={list}; toast(`BOK の空き枠も直しました（${list.map(v=>`${shMD(v.d)} ${v.room}`).join('・')}）`); } })
-    .catch(e=>{ AK.log={ng:e.message, ks, back}; toast('BOK の空き枠を直せませんでした。ルーム割の「もう一度」を押してください', true); }).then(()=>{ AK.busy--; draw(); });
+  AK.q=AK.q.then(()=>akSave(ks, back)).then(list=>{ if(list.length){ AK.log={list}; toast(`空き枠も最新に更新しました（${list.map(v=>`${shMD(v.d)} ${v.room}`).join('・')}）`); } })
+    .catch(e=>{ AK.log={ng:e.message, ks, back}; toast('空き枠を更新できませんでした。ルーム割の「もう一度」を押してください', true); }).then(()=>{ AK.busy--; draw(); });
   draw();
 }
 // 書く前に必ず読み直す（対象週は土曜の朝に進むので、古いまま書くと別の週の曜日に入る）。書いたあとも読み直し、そのとおりになっているのを見てから終わる。
@@ -6527,14 +6527,14 @@ function akDiff(){
   const h=akHid(); return akTodo().flatMap(u=>u.ch).filter(v=>h[v.k]!==v.why.map(g=>g.t).join());
 }
 function akHtml(){
-  if(AK.busy) return `<div class="rcb ak"><div class="rch">${ico('refresh',16)}空き枠を BOK に入れています…</div></div>`;
+  if(AK.busy) return `<div class="rcb ak"><div class="rch">${ico('refresh',16)}空き枠を最新に更新しています…</div></div>`;
   const L=AK.log, x=a=>`<button type="button" class="rcx" data-act="${a}" aria-label="この知らせを消す" title="この知らせを消す">${ico('x',16)}</button>`;
   const rm=(v,g)=>{ const a=akAreas().find(z=>z.name===v.room), s=a && rpSaved(v.d,a); return `${g.t}　${s && s.map[g.r] || (g.r+1)+'段'}・${[g.pv&&g.pv+'さんの後', g.nx&&g.nx+'さんの前'].filter(Boolean).join('、')||'1日空き'}`; };
   const rows=l=>l.map(v=>`<div class="akr"><b>${rpMD(v.d)}${esc(v.room)}</b><span class="old">${esc(v.old.join('・')||'なし')} →</span><span class="new">${v.now.map(t=>`<i>${esc(t)}</i>`).join('')||'なし'}</span><small>${v.why.map(g=>`<span>${esc(rm(v,g))}</span>`).join('')}</small></div>`).join('');
-  if(L && L.ng) return `<div class="rcb akng"><div class="rch">${ico('alert',16)}BOK の空き枠を直せませんでした<small>${esc(L.ng)}</small></div><button type="button" class="btn pri rcln" data-act="rw-akagain">もう一度</button>${x('rw-akclose')}</div>`;
+  if(L && L.ng) return `<div class="rcb akng"><div class="rch">${ico('alert',16)}空き枠を更新できませんでした<small>${esc(L.ng)}</small></div><button type="button" class="btn pri rcln" data-act="rw-akagain">もう一度</button>${x('rw-akclose')}</div>`;
   const D=akDiff();
-  return (L ? `<div class="rcb ak"><div class="rch">${ico('check',16)}空き枠を BOK に入れました</div>${rows(L.list)}<button type="button" class="btn sm rcln" data-act="rw-akback">元に戻す</button>${x('rw-akclose')}</div>` : '')
-    +(D.length ? `<div class="rcb"><div class="rch">${ico('alert',16)}BOK の空き枠が、シフトと違います</div>${rows(D)}<button type="button" class="btn pri rcln" data-act="rw-akput">BOK に入れる</button>${x('rw-akhide')}</div>` : '');
+  return (L ? `<div class="rcb ak"><div class="rch">${ico('check',16)}空き枠を最新に更新しました</div>${rows(L.list)}<button type="button" class="btn sm rcln" data-act="rw-akback">元に戻す</button>${x('rw-akclose')}</div>` : '')
+    +(D.length ? `<div class="rcb"><div class="rch">${ico('alert',16)}空き枠がシフトと違います。最新に更新しますか？</div>${rows(D)}<button type="button" class="btn pri rcln" data-act="rw-akput">更新する</button>${x('rw-akhide')}</div>` : '');
 }
 function rpWeek(c){
   const {d, a, w}=c, ws=a.weeks||[];
@@ -8280,7 +8280,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:56bb2bd83591';
+const BUILD = 'AOS_BUILD:843bb021574f';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
