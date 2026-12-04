@@ -6317,9 +6317,15 @@ const rpChips = p => { const c=p.cond; if(!c) return ''; const f=(k,l,cls)=>c[k]
 // ----- 画面：1週間（シフト整形と同じ形の表に、部屋の欄を足したもの） -----
 const rpUsed = P => { const u={}; Object.keys(P.map).forEach(k=>{ u[P.map[k]]=+k+1; }); return u; };
 // 部屋の選択肢（固定・希望・NG と、ほかの段で使っているかを添える）
-function rpOpts(P, w, c, used){
-  const opt=room=>{ const wh=w.ppl.find(p=>rpBad(p,room,P.rooms)), t=[]; if(wh) t.push(rpBad(wh,room,P.rooms)==='ng'?'NG':'固定と違う'); else { if(w.ppl.some(p=>p.cond && p.cond.fix.includes(room))) t.push('固定'); if(rpWants(w,room)) t.push('希望'); } if(used[room] && used[room]!==w.r+1) t.push(used[room]+'段'); return `<option value="${esc(room)}"${room===c.room?' selected':''}>${esc(room)}${t.length?`（${t.join('・')}）`:''}</option>`; };
+function rpOpts(P, w, c, used, nm){   // nm：段の番号でなく名前を添える（1週間の表。部屋の順に並べ替えるので）
+  const opt=room=>{ const wh=w.ppl.find(p=>rpBad(p,room,P.rooms)), t=[]; if(wh) t.push(rpBad(wh,room,P.rooms)==='ng'?'NG':'固定と違う'); else { if(w.ppl.some(p=>p.cond && p.cond.fix.includes(room))) t.push('固定'); if(rpWants(w,room)) t.push('希望'); } if(used[room] && used[room]!==w.r+1) t.push(nm ? P.rows[used[room]-1].ppl.map(p=>shNm(p.n)).join('・') : used[room]+'段'); return `<option value="${esc(room)}"${room===c.room?' selected':''}>${esc(room)}${t.length?`（${t.join('・')}）`:''}</option>`; };
   return `<option value="">選ぶ</option>${P.rooms.map(opt).join('')}${c.room && !P.rooms.includes(c.room)?`<option value="${esc(c.room)}" selected>${esc(c.room)}（一覧に無い）</option>`:''}`;
+}
+// 部屋を確定した日は、上から部屋の順（A・B・C…）に並べて見せる（今野さん 12-04）。シフト整形の段の順は変えない。選び直しているあいだは動かさず、確定したら並びかわる
+function rpSort(P){
+  if(!P.saved) return P.rows;
+  const at=w=>{ const i=w.ppl.length ? P.rooms.indexOf(P.saved.map[w.r]) : -1; return i<0 ? 1000+(w.ppl.length?0:100)+w.r : i; };
+  return [...P.rows].sort((v,w)=>at(v)-at(w));
 }
 function rpWeekTbl(x, a, today){
   const P=rpPlan(a,x.d), next=x.d>today, used=rpUsed(P), C=x.tab ? P.rows.map(w=>next ? rpCheck(P,w) : {room:P.map[w.r]||'', bad:[]}) : [];
@@ -6327,9 +6333,9 @@ function rpWeekTbl(x, a, today){
   const hd=`${rpMD(x.d)}${x.d===today?' 今日':''}${st?`<i class="${st[1]}">${esc(st[0])}</i>`:''}`;
   const th=`<colgroup><col class="c"></colgroup><thead><tr><th colspan="7" class="${x.d===today?'today':''}">${x.tab && next ? `<button type="button" data-act="rw-day" data-d="${x.d}" title="${rpMD(x.d)}の部屋割りを開く">${hd}</button>` : `<span>${hd}</span>`}</th></tr></thead>`;
   if(!x.tab) return `<table class="miss">${th}<tbody>${`<tr><td class="rm e"></td>${'<td></td>'.repeat(6)}</tr>`.repeat(a.rooms)}</tbody></table>`;
-  return `<table class="${x.d<today?'past':''}">${th}<tbody>${P.rows.map(w=>{
+  return `<table class="${x.d<today?'past':''}">${th}<tbody>${rpSort(P).map(w=>{
     const c=C[w.r], on=w.ppl.length, cls=!on?'e':c.bad.length?'bad':c.room?'':next?'no':'e', tip=c.bad.length?` title="${esc(c.bad.join('\n'))}"`:'';
-    const sel=on && next ? `<select data-rp-r="${w.r}" data-rp-d="${x.d}" aria-label="${rpMD(x.d)}${w.r+1}段の部屋"${tip}>${rpOpts(P,w,c,used)}</select>` : '';
+    const sel=on && next ? `<select data-rp-r="${w.r}" data-rp-d="${x.d}" aria-label="${rpMD(x.d)}${w.r+1}段の部屋"${tip}>${rpOpts(P,w,c,used,true)}</select>` : '';
     return `<tr><td class="rm ${cls}">${on ? esc(c.room)||(next?'未':'') : ''}${sel}</td>${shSlots(x,w.r).map(o=>{
       const k=`${o.bg?' pt':''}${o.red?' cut':''}`, at=`data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"${o.bg?` style="background:${o.bg}"`:''}`;
       return `<td class="n${k}" ${at}>${esc(o.n)}</td><td class="t${k}" ${at}>${esc(o.t)}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table>`;
@@ -8063,7 +8069,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:7d98cc5570c7';
+const BUILD = 'AOS_BUILD:985c5c960efb';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
