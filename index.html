@@ -605,6 +605,15 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .rpch.ok{background:var(--green-soft);color:var(--green)} .rpch.st{background:var(--panel2);color:var(--sub);border:1px solid var(--line)}
 .rphead .sp{flex:1}
 /* 1週間：シフト整形と同じ並びの黒い1枚の表（今野さん 12-04「背景を黒色に」「この画面から編集できるように」）。どの画面の幅でも1週間まるごと出し、狭いときは横に動かす */
+/* 休みで空いた枠と、声をかけられる人（カットの人）。名前を押すと「声かけ済み」 */
+.rcb{position:relative;background:color-mix(in srgb,var(--amber) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--amber) 45%,var(--line));border-radius:12px;padding:12px 46px 13px 14px;margin:0 0 10px}
+.rcb .rch{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;font-weight:700;font-size:15px} .rcb .rch svg{color:var(--amber);flex:none} .rcb small{font-weight:400;font-size:12.5px;color:var(--sub)}
+.rcb .rcl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px} .rcb .rcl>span{width:6.6em;font-size:12.5px;color:var(--sub)}
+.rcn{display:inline-flex;align-items:center;gap:6px;border:1px solid color-mix(in srgb,var(--amber) 55%,var(--line));border-radius:999px;background:none;color:var(--text);font:inherit;font-size:14px;font-weight:700;padding:5px 12px;min-height:34px;cursor:pointer}
+.rcn.off{border-color:var(--line);color:var(--sub);font-weight:400} .rcn.dn{border-color:transparent;background:var(--green-soft);color:var(--green);font-weight:400} .rcn.dn small{color:inherit}
+@media (hover:hover){ .rcn:hover{border-color:var(--amber)} }
+.rcx{position:absolute;top:5px;right:5px;width:36px;height:36px;border:0;background:none;color:var(--sub);cursor:pointer;display:grid;place-items:center}
+@media (max-width:600px){ .rcb .rcl>span{width:100%} }
 .rpwk{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
 .rpsh{display:grid;grid-template-columns:1fr 1fr;min-width:700px;background:#0e0f11;color:#f1f0ec;border:1px solid #6b6e76;color-scheme:dark}
 .rpsh table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11.5px;line-height:1;font-variant-numeric:tabular-nums}
@@ -619,7 +628,7 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .rpsh col.c{width:13%} .rpsh .rm{position:relative;text-align:center;font-weight:600;background:#17304d;color:#a9d1ff;border-right-color:#6b6e76}
 .rpsh .rm.e{background:none} .rpsh .rm.no{background:#3d2f10;color:#ffcf75;font-weight:400} .rpsh .rm.bad{background:#d93a32;color:#fff}
 .rpsh .rm select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px} .rpsh .rm:focus-within{box-shadow:inset 0 0 0 2px #6b9bff}
-.rpsh .cut{color:#ff6f69} .rpsh .pt{color:#101010} .rpsh .pt.cut{color:#b80000} .rpsh .past{opacity:.38} .rpsh .miss td{background:#17181b}
+.rpsh td.vac{background:#4d3a10;color:#ffcf75;font-weight:600} .rpsh .cut{color:#ff6f69} .rpsh .pt{color:#101010} .rpsh .pt.cut{color:#b80000} .rpsh .past{opacity:.38} .rpsh .miss td{background:#17181b}
 .rplg{display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px 14px;padding:12px;font-size:12px;line-height:20px}
 .rplg b{display:inline-block;font-weight:600;padding:0 6px;margin-right:5px} .rplg div{flex:1 1 100%;color:#c9c8c2}
 @media (min-width:1000px){ .rpsh table{font-size:13px} .rpsh td{height:23px;padding:0 5px} }
@@ -1862,13 +1871,14 @@ async function loadAll(quiet){
     const ym=monthOf(todayStr());
     // 一部のファイルだけ読めなかったとき（通信・混雑）は、前に読んだ中身を残す（「ファイルが無い」と扱ってタブが消えないように。無いのは 404 のときだけ）
     const KEEP={}, soft = p => p.catch(e=>{ console.warn(e); return KEEP; });
-    const [todo, some, d1, d2, iss, runs, prog, notes, rooms, sup, mem, memo, bills, htg, rnm] = await Promise.all([
+    const [todo, some, d1, d2, iss, runs, prog, notes, rooms, sup, mem, memo, bills, htg, rnm, rcl] = await Promise.all([
       S.be.read('todo.md'), S.be.read('someday.md'), S.be.read(`done/${ym}.md`), S.be.read(`done/${prevMonth(ym)}.md`),
       S.be.issues().catch(e=>{ console.warn(e); return S.issues||null; }),
       soft(S.be.read('runs.json')), soft(S.be.read('progress.json')), soft(S.be.read('notes.md')), soft(S.be.read('rooms.md')),
       soft(S.be.read('supplies.md')), soft(S.be.read('members.md')), soft(S.be.read('memo.md')), soft(S.be.read('bills.md')),
       soft(S.be.read('telegram.json')),   // 引き継ぎを Telegram へ送る窓口（無ければ今までどおりコピー）
       soft(S.be.read('roomnames.json')),  // ルーム割で、同じ苗字の人のうち選んだ人（次から自動で入れる）
+      soft(S.be.read('roomcalls.json')),  // 休みで空いた枠と、声をかけた人（ルーム割の「1週間」の上に出す）
     ]);
     const got = (x, prev, fn) => x===KEEP ? prev : fn(x);
     S.runs=got(runs, S.runs, x=>parseRuns(x&&x.text));
@@ -1885,6 +1895,7 @@ async function loadAll(quiet){
     S.members = got(mem, S.members, x=>x ? parseMembers(x.text) : []);
     S.htg = got(htg, S.htg, x=>x ? htgParse(x.text) : null);
     S.rwNames = got(rnm, S.rwNames, x=>rpNames(x && x.text));
+    S.rwCalls = got(rcl, S.rwCalls, x=>rpNames(x && x.text));
     S.loadedAt=Date.now(); S.loadErr='';
   }catch(e){ loadFail(e); }
   S.loading=false; S.loadDone=true; render();
@@ -4185,6 +4196,7 @@ async function shSave(){
     m.saving=false; if(S.modal===m) S.modal=null;
     if(!sameRed && !j.redOk) toast('名前と時間は保存しましたが、BOK がまだ古い版（v8.06）のため、カットの切り替えは保存されていません。BOK を公開し直すと使えます。', true);
     else toast('シフト整形に保存しました');
+    rcAdd(m, vals);
     render();
   }catch(e){
     m.saving=false;
@@ -6322,29 +6334,75 @@ function rpOpts(P, w, c, used, nm){   // nm：段の番号でなく名前を添�
   return `<option value="">選ぶ</option>${P.rooms.map(opt).join('')}${c.room && !P.rooms.includes(c.room)?`<option value="${esc(c.room)}" selected>${esc(c.room)}（一覧に無い）</option>`:''}`;
 }
 // 部屋を確定した日は、上から部屋の順（A・B・C…）に並べて見せる（今野さん 12-04）。シフト整形の段の順は変えない。選び直しているあいだは動かさず、確定したら並びかわる
-function rpSort(P){
+function rpSort(P, V){
   if(!P.saved) return P.rows;
-  const at=w=>{ const i=w.ppl.length ? P.rooms.indexOf(P.saved.map[w.r]) : -1; return i<0 ? 1000+(w.ppl.length?0:100)+w.r : i; };
+  const at=w=>{ const i=w.ppl.length || V.some(v=>v.r===w.r) ? P.rooms.indexOf(P.saved.map[w.r]) : -1; return i<0 ? 1000+(w.ppl.length?0:100)+w.r : i; };
   return [...P.rows].sort((v,w)=>at(v)-at(w));
 }
-function rpWeekTbl(x, a, today){
+function rpWeekTbl(x, a, today, calls){
+  const V=calls.filter(v=>v.d===x.d);   // 休みで空いた枠
   const P=rpPlan(a,x.d), next=x.d>today, used=rpUsed(P), C=x.tab ? P.rows.map(w=>next ? rpCheck(P,w) : {room:P.map[w.r]||'', bad:[]}) : [];
   const bad=C.flatMap(c=>c.bad), st=bad.length ? [bad.some(t=>/^(NG |固定)です/.test(t))?'NG あり':'直す所あり','ng'] : rpState(a,x.d,P);
   const hd=`${rpMD(x.d)}${x.d===today?' 今日':''}${st?`<i class="${st[1]}">${esc(st[0])}</i>`:''}`;
   const th=`<colgroup><col class="c"></colgroup><thead><tr><th colspan="7" class="${x.d===today?'today':''}">${x.tab && next ? `<button type="button" data-act="rw-day" data-d="${x.d}" title="${rpMD(x.d)}の部屋割りを開く">${hd}</button>` : `<span>${hd}</span>`}</th></tr></thead>`;
   if(!x.tab) return `<table class="miss">${th}<tbody>${`<tr><td class="rm e"></td>${'<td></td>'.repeat(6)}</tr>`.repeat(a.rooms)}</tbody></table>`;
-  return `<table class="${x.d<today?'past':''}">${th}<tbody>${rpSort(P).map(w=>{
+  return `<table class="${x.d<today?'past':''}">${th}<tbody>${rpSort(P,V).map(w=>{
     const c=C[w.r], on=w.ppl.length, cls=!on?'e':c.bad.length?'bad':c.room?'':next?'no':'e', tip=c.bad.length?` title="${esc(c.bad.join('\n'))}"`:'';
     const sel=on && next ? `<select data-rp-r="${w.r}" data-rp-d="${x.d}" aria-label="${rpMD(x.d)}${w.r+1}段の部屋"${tip}>${rpOpts(P,w,c,used,true)}</select>` : '';
-    return `<tr><td class="rm ${cls}">${on ? esc(c.room)||(next?'未':'') : ''}${sel}</td>${shSlots(x,w.r).map(o=>{
+    return `<tr><td class="rm ${cls}">${on ? esc(c.room)||(next?'未':'') : V.some(v=>v.r===w.r) && P.saved ? esc(P.saved.map[w.r]||'') : ''}${sel}</td>${shSlots(x,w.r).map((o,j)=>{
+      if(V.some(v=>v.r===w.r && v.at===j)) return `<td class="n vac" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">空き</td><td class="t vac" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"></td>`;
       const k=`${o.bg?' pt':''}${o.red?' cut':''}`, at=`data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"${o.bg?` style="background:${o.bg}"`:''}`;
       return `<td class="n${k}" ${at}>${esc(o.n)}</td><td class="t${k}" ${at}>${esc(o.t)}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table>`;
 }
+// ----- 声かけ：名前を消した（休みになった）枠と、その日のカットの人（今野さん 12-04「声かけできますよみたいなバナー」「名前タップしたら声かけ済み」） -----
+// roomcalls.json に { 番号: {a:店, d:日, r:段, j:列, n:名前, t:時間, left:段に残った人, same:その日ほかに出ている数, done:{声をかけた人:1}} } で持つ（全員で共有。過ぎた日の分は次の保存で消える）
+// 消えるとき：その段に別の人が入った・本人がその日の出勤に戻った・日が過ぎた・× を押した
+function rcOn(d){ return ((bk('shift').data||{}).areas||[]).flatMap(a=>{ const x=shpDayOf(a,d); return x && x.tab ? x.cells.flatMap((_,r)=>shSlots(x,r).filter(o=>shNm(o.n) && !o.red).map(o=>({a:a.k, r, n:shNm(o.n)}))) : []; }); }   // その日に出勤の人（全店）
+function rcSave(label, fn, msg){
+  const run=o=>{ const t=rpToday(); Object.keys(o).forEach(k=>{ if(t && String(o[k].d||'')<t) delete o[k]; }); fn(o); return o; };
+  enqueue(label, ()=>{ S.rwCalls=run(JSON.parse(JSON.stringify(S.rwCalls||{}))); }, ()=>mutateFile('roomcalls.json', t=>JSON.stringify(run(rpNames(t)), null, 1)+'\n', msg));
+}
+// シフトを保存したあと：出勤の人の名前が消えていたら、空いた枠として覚える（カットに変えたときは、人を減らしただけなので覚えない）
+function rcAdd(m, vals){
+  const t=rpToday(); if(!t || m.d<t) return;
+  const was=[0,1,2].map(j=>({j, n:shNm(m.was[2*j]), t:String(m.was[2*j+1]??'').trim(), red:!!m.red[j]})).filter(o=>o.n), now=[0,2,4].map(i=>shNm(vals[i])).filter(Boolean);
+  const gone=was.filter(o=>!o.red && !now.includes(o.n)), came=now.filter(n=>!was.some(o=>o.n===n)), on=rcOn(m.d);
+  const add=gone.slice(came.length).map(o=>({a:m.area, d:m.d, r:m.r, j:o.j, n:o.n, t:o.t, left:on.filter(y=>y.a===m.area && y.r===m.r).map(y=>y.n), same:on.filter(y=>shSame(y.n,o.n)).length, done:{}}));
+  const key=`${m.area}|${m.d}|${m.r}|`, old=came.length>gone.length ? Object.keys(S.rwCalls||{}).filter(k=>k.startsWith(key)).slice(0, came.length-gone.length) : [];   // 埋まった枠の分は片づける
+  if(add.length || old.length) rcSave('', o=>{ old.forEach(k=>delete o[k]); add.forEach(v=>{ o[key+v.n]=v; }); }, `dashboard: ルーム割の空いた枠（${shMD(m.d)}）`);
+}
+function rcList(a){
+  const t=rpToday();
+  return Object.entries(S.rwCalls||{}).filter(([,v])=>v && v.a===a.k && v.d>=t).map(([id,v])=>{
+    const x=shpDayOf(a,v.d); if(!x || !x.tab || !x.cells[v.r]) return null;
+    const on=rcOn(v.d), left=v.left||[]; if(on.some(o=>o.a===a.k && o.r===v.r && !left.includes(o.n)) || on.filter(o=>shSame(o.n,v.n)).length>(v.same||0)) return null;
+    const p=rwParse(v.t), seen={}, c=[];
+    x.cells.forEach((_,r)=>shSlots(x,r).forEach(o=>{
+      const n=shNm(o.n); if(!n || !o.red || seen[n] || shSame(n,v.n) || on.some(y=>shSame(y.n,n))) return; seen[n]=1;   // すでに出勤の人には声をかけない
+      const q=rwParse(o.t); c.push({n, t:o.t.trim(), ov:p && q ? Math.max(0, Math.min(p[1],q[1])-Math.max(p[0],q[0])) : 0, done:!!(v.done||{})[n]});
+    }));
+    if(!c.length) return null;
+    c.sort((y,z)=>z.ov-y.ov || (z.t===v.t)-(y.t===v.t));
+    const sl=shSlots(x,v.r);
+    return {...v, id, c, at:[v.j,0,1,2].find(j=>!shNm(sl[j].n))};
+  }).filter(Boolean).sort((v,w)=>v.d<w.d?-1:v.d>w.d?1:v.r-w.r);
+}
+function rcHtml(v){
+  const s=rpSaved(v.d, (bk('shift').data.areas||[]).find(a=>a.k===v.a)), room=s && s.map[v.r] || '';
+  const li=(l,c,off)=>c.length ? `<div class="rcl"><span>${l}</span>${c.map(o=>`<button type="button" class="rcn${o.done?' dn':off?' off':''}" data-act="rw-call" data-id="${esc(v.id)}" data-n="${esc(o.n)}" aria-pressed="${o.done}" title="${o.done?'押すと「声かけ済み」を外す':'声をかけたら押す'}">${o.done?ico('check',14):''}${esc(o.n)}<small>${o.done?'声かけ済み':esc(o.t)}</small></button>`).join('')}</div>` : '';
+  return `<div class="rcb"><div class="rch">${ico('phone',16)}${rpMD(v.d)}${esc(v.n)}さんの枠が空きました<small>${esc([room,v.t].filter(Boolean).join('　'))}</small></div>${li('時間が合う人', v.c.filter(o=>o.ov), false)}${li('時間が違う人', v.c.filter(o=>!o.ov), true)}<button type="button" class="rcx" data-act="rw-callx" data-id="${esc(v.id)}" aria-label="この知らせを消す" title="この知らせを消す">${ico('x',16)}</button></div>`;
+}
+function rcTap(id, n){
+  const v=(S.rwCalls||{})[id]; if(!v) return; const on=!(v.done||{})[n];
+  rcSave(on ? `${n}さんを「声かけ済み」にしました` : `${n}さんの「声かけ済み」を外しました`, o=>{ if(!o[id]) return; o[id].done=o[id].done||{}; if(on) o[id].done[n]=1; else delete o[id].done[n]; }, `dashboard: ルーム割の声かけ（${n}）`);
+}
+function rcClose(id){ rcSave('知らせを消しました', o=>{ delete o[id]; }, 'dashboard: ルーム割の空いた枠の知らせを消す'); }
 function rpWeek(c){
   const {d, a, w}=c, ws=a.weeks||[];
   const wk=ws.length>1 ? `<div class="shsegs">${rpSeg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk]))}</div>` : '';
   const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）<br>日付を押す：その日の部屋割りを開いて、確定する</div></div>`;
-  return `${wk}<div class="rpwk"><div class="rpsh">${w.days.map(x=>rpWeekTbl(x,a,d.today)).join('')}${lg}</div></div>`;
+  const calls=rcList(a);
+  return `${wk}${calls.map(rcHtml).join('')}<div class="rpwk"><div class="rpsh">${w.days.map(x=>rpWeekTbl(x,a,d.today,calls)).join('')}${lg}</div></div>`;
 }
 const rpSeg = items => `<div class="vseg sm" role="tablist">${items.map(([act,k,v,l,on])=>`<button type="button" role="tab" class="${on?'on':''}" data-act="${act}" data-${k}="${v}" aria-selected="${on}">${l}</button>`).join('')}</div>`;
 
@@ -6644,6 +6702,8 @@ function rwAct(a, el){
     case 'rw-tab': rwCommitAll(); RP.view=el.dataset.v; RW.open=''; render(); break;
     case 'rw-day': { RP.view='day'; RP.d=el.dataset.d||rpTm(); rpWkOf(RP.d); if(S.tab!=='rw') navGo('rw'); else render(); window.scrollTo(0,0); break; }
     case 'rw-fill': rpFillDo(); break;
+    case 'rw-call': rcTap(el.dataset.id, el.dataset.n); break;
+    case 'rw-callx': rcClose(el.dataset.id); break;
     case 'rw-undo': { const a=rpArea(); if(a){ rpPut(rpDayNow(a), a, null); render(); } break; }
     case 'rw-fix': rpFixAsk(); break;
     case 'rw-reload': if(Object.keys(RW.dr).length || Object.keys(RW.saving).length){ rwCommitAll(); toast('書いている枠があるので、書き終わってから読み直してください'); break; } rpLoadAll(true); break;
@@ -8072,7 +8132,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:343628648e6b';
+const BUILD = 'AOS_BUILD:354cf612f792';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
