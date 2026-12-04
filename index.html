@@ -6457,9 +6457,11 @@ function akPpl(a, d){
   const x=shpDayOf(a,d); if(!x || !x.tab) return [];
   return x.cells.flatMap((_,r)=>shSlots(x,r).filter(o=>shNm(o.n) && !o.red).map(o=>{ const p=rwParse(o.t)||[NaN,NaN]; return {a:a.k, r, n:shNm(o.n), s:p[0]/60, e:p[1]/60, stay:shBlue(o.bg) || /✈/.test(o.n)}; }));
 }
-function akDay(a, d){
-  const x=shpDayOf(a,d), y=shAdd(d,-1), z=shpDayOf(a,y); if(!x || !x.tab || !z || !z.tab) return null;
-  const stay=f=>akAreas().flatMap(b=>akPpl(b,f)).filter(o=>o.stay), today=stay(d), ppl=akPpl(a,d), got=[];
+// 当日は、もう過ぎた時間を出さない（30分ごとに切り上げ。朝7時までは前の日の続き＝24時〜）
+const akHour = () => Math.ceil((Date.now()-Date.parse(rpToday()+'T00:00:00+09:00'))/18e5)/2;
+function akDay(a, d, h=akHour()){
+  const x=shpDayOf(a,d), y=shAdd(d,-1), z=shpDayOf(a,y), now=d===rpToday(), miss=!z || !z.tab; if(!x || !x.tab || (miss && !now)) return null;
+  const stay=f=>akAreas().flatMap(b=>akPpl(b,f)).filter(o=>o.stay), today=stay(d), ppl=akPpl(a,d), got=[], from=!now ? 10 : Math.max(10, h, ...(miss ? today.map(o=>o.s||30) : []));   // 月曜の当日は前の日が読めず、だれがどの部屋に泊まったか分からないので、店泊の人が始まるまで出さない
   stay(y).filter(o=>!(o.e<24)).forEach(o=>{   // 店泊の朝
     const t=today.filter(v=>shSame(v.n,o.n)).sort((v,w)=>v.s-w.s)[0]; if(!t || t.s<=10) return;
     [o,t].forEach(v=>{ if(v.a===a.k) ppl.push({r:v.r, n:t.n, s:10, e:t.s}); });
@@ -6467,26 +6469,26 @@ function akDay(a, d){
   x.cells.forEach((_,r)=>{
     const L=ppl.filter(o=>o.r===r); if(L.some(o=>isNaN(o.s)) || shSlots(x,r).some(o=>/断水/.test(o.n+o.t))) return;
     let e=0, pv='';
-    const put=(to,nx)=>{ const s=e ? e+1 : 10; if(e<26 && to-s>=3) got.push({s, e:to, r, pv, nx}); };
+    const put=(to,nx)=>{ const s=Math.max(from, e ? e+1 : 10); if(e<26 && to-s>=3) got.push({s, e:to, r, pv, nx}); };
     L.sort((v,w)=>v.s-w.s).forEach(o=>{ put(o.s-1, o.n); const f=o.stay && o.e>=24 ? 30 : o.e; if(f>=e){ e=f; pv=o.n; } });
     put(30,'');
   });
   const keep=got.filter((v,i)=>!got.some((w,j)=>w.s<=v.s && v.e<=w.e && (w.s<v.s || v.e<w.e || j<i)));
   return keep.sort((v,w)=>(w.e-w.s)-(v.e-v.s) || v.s-w.s).slice(0,3).sort((v,w)=>v.s-w.s).map(v=>({...v, t:`${v.s}-${v.e}`}));
 }
-// 明日から先の空き枠 { 店|日: '10-14・23-30' }
-function akNow(){
-  const t=rpToday(), o={}; akAreas().forEach(a=>(a.weeks||[]).forEach(w=>w.days.forEach(x=>{ const v=x.d>t && akDay(a,x.d); if(v) o[`${a.name}|${x.d}`]=v.map(y=>y.t).join('・'); }))); return o;
+// 今日から先の空き枠 { 店|日: '10-14・23-30' }。h：比べる前と後で、当日の過ぎた時間をそろえる
+function akNow(h=akHour()){
+  const t=rpToday(), o={h}; akAreas().forEach(a=>(a.weeks||[]).forEach(w=>w.days.forEach(x=>{ const v=x.d>=t && akDay(a,x.d,h); if(v) o[`${a.name}|${x.d}`]=v.map(y=>y.t).join('・'); }))); return o;
 }
-function akPush(was){ const now=akNow(), ks=Object.keys(now).filter(k=>k in was && now[k]!==was[k]); if(ks.length) akRun(ks); }
-// BOK に入れる分：[{room, days（7曜日ぶん）, was, ch:[{k, room, d, old, now, why}]}]。BOK に出ている週の、明日から先だけ。back：元に戻すときの時間 { 店|日: ['10-14'] }
+function akPush(was){ const now=akNow(was.h), ks=Object.keys(now).filter(k=>k in was && now[k]!==was[k]); if(ks.length) akRun(ks); }
+// BOK に入れる分：[{room, days（7曜日ぶん）, was, ch:[{k, room, d, old, now, why}]}]。BOK に出ている週だけ。ks が無いとき（違う日の知らせ）は明日から先、あるときは当日も。back：元に戻すときの時間 { 店|日: ['10-14'] }
 function akTodo(ks, back){
   const wk=RV.rows && rvWeek(); if(!wk) return [];
   return akAreas().flatMap(a=>{
     const row=RV.rows.find(r=>r.room===a.name && !r.problem); if(!row) return [];
     const days=rvBase(row.days), ch=[];
     days.forEach(x=>{
-      const d=wk.date(x.day), k=`${a.name}|${d}`; if(d<=rpToday() || (ks && !ks.includes(k))) return;
+      const d=wk.date(x.day), k=`${a.name}|${d}`; if(ks ? d<rpToday() || !ks.includes(k) : d<=rpToday()) return;
       const g=akDay(a,d); if(!g) return;
       const now=back ? back[k] : g.map(v=>v.t), old=x.slots.map(v=>String(v??'').trim()).filter(v=>!rvNone(v)); if(now.join()===old.join()) return;
       x.slots=[...now,'','',''].slice(0,3); ch.push({k, room:a.name, d, old, now, why:back ? [] : g});
@@ -6496,7 +6498,8 @@ function akTodo(ks, back){
 }
 function akRun(ks, back){
   AK.busy++; AK.log=null; const draw=()=>{ if(!S.modal) render(); };
-  AK.q=AK.q.then(()=>akSave(ks, back)).then(list=>{ if(list.length){ AK.log={list}; toast(`空き枠も最新に更新しました（${list.map(v=>`${shMD(v.d)} ${v.room}`).join('・')}）`); } })
+  AK.q=AK.q.then(()=>akSave(ks, back)).then(list=>{ if(list.length){ AK.log={list}; toast(`空き枠も最新に更新しました（${list.map(v=>`${shMD(v.d)} ${v.room}`).join('・')}）`); return; }
+      const wk=rvWeek(), o=wk ? [...new Set(ks.map(k=>k.split('|')[1]).filter(d=>d<wk.from))] : []; if(o.length) toast(`BOK の空室情報はもう来週の分なので、${o.map(shMD).join('・')}の空き枠は入れていません`); })
     .catch(e=>{ AK.log={ng:e.message, ks, back}; toast('空き枠を更新できませんでした。ルーム割の「もう一度」を押してください', true); }).then(()=>{ AK.busy--; draw(); });
   draw();
 }
@@ -8280,7 +8283,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:843bb021574f';
+const BUILD = 'AOS_BUILD:170cb1aa2e20';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
