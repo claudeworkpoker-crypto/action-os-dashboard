@@ -3499,17 +3499,18 @@ const rvClean = s => String(s||'').replace(/[０-９]/g, c=>String.fromCharCode(
 const rvNorm = s => String(s||'').replace(/[０-９Ａ-Ｚａ-ｚ]/g, c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[\s　]/g,'');
 // ===== Apps Script の窓口へ送る（セラピストDB・BOK で使う） =====
 // 2026-12-04：セラピストDB の実行の記録と突き合わせると、窓口は1〜7秒で処理を終えているのに、返事がブラウザに届かないこと・
-// 呼び出しが窓口に届かないことが、3回に1回ほどあった（回線は正常）。ブラウザは POST を自動では送り直さないので、そのまま45秒待って失敗していた。
+// 呼び出しが窓口に届かないことが、3回に1回ほどあった。ブラウザは POST を自動では送り直さないので、そのまま45秒待って失敗していた。
+// 同じ日に測り直すと、届かないのは時間帯で固まり、Chrome を通さない通信でも、Apps Script の入口（script.google.com）あてだけが、ときどき返事を返さなかった（窓口の中の処理が遅いのではない）。
 // 読むだけの操作（resend を渡したもの）は、返事が無いまま resend のミリ秒がたつごとに同じ内容をもう一度送り、いちばん早く返った返事を使う（待つのは全体で timeoutMs まで）。
-// 書く操作には resend を渡さない（送り直さない。保存が済んでいることがある）。
-// 返り値：{r: 返事} か、だめだったとき {lost: 'timeout'｜'net'｜'http'｜'json', status}
+// 書く操作は、窓口が「更新日時が変わっていたら断る」もの（セラピストDB の特徴・受け入れNG の保存）だけ resend を渡す。ほかの書く操作には渡さない（送り直さない。保存が済んでいることがある）。
+// 返り値：{r: 返事, sent: 送った数} か、だめだったとき {lost: 'timeout'｜'net'｜'http'｜'json', status, sent}
 function gasPost(url, body, timeoutMs, resend=[]){
   return new Promise(resolve=>{
-    const acs=[], timers=[], queue=resend.slice(); let done=false, live=0;
-    const finish = v => { if(done) return; done=true; timers.forEach(clearTimeout); acs.forEach(a=>{ try{ a.abort(); }catch{} }); resolve(v); };
+    const acs=[], timers=[], queue=resend.slice(); let done=false, live=0, sent=0;
+    const finish = v => { if(done) return; done=true; timers.forEach(clearTimeout); acs.forEach(a=>{ try{ a.abort(); }catch{} }); v.sent=sent; resolve(v); };
     const send = async () => {
       if(done) return;
-      const ac=new AbortController(); acs.push(ac); live++;
+      const ac=new AbortController(); acs.push(ac); live++; sent++;
       let out;
       try{
         // text/plain で送ると、Apps Script へ事前確認なしで届く
@@ -4861,7 +4862,8 @@ function rvField(){
 // GitHub には一切書かない。名簿・特徴・受け入れNG の中身（本名・PIN・電話番号など）は端末に保存しない（開いている間だけ持つ）。URL と鍵だけ、この端末のブラウザに保存する。
 // 保存・登録・元に戻す・今すぐ反映は、4か所への反映が終わるまで返事が来ない（数十秒）ので90秒まで待つ。
 // 読むだけの操作は、返事が無ければ自動で送り直す（gasPost。2026-12-04）。
-// 書く操作は、時間切れ・通信の失敗のときも送り直さない（保存は済んでいることがある）。読み直して、入ったかどうかを自動で確かめる（rdVerify）。
+// 書く操作のうち、特徴・受け入れNG の保存は、返事が無ければ同じ内容を送り直す（RD_RESEND_W。2026-12-04）。ほかの書く操作は送り直さない（保存は済んでいることがある）。
+// どちらも、最後まで返事が無ければ、読み直して、入ったかどうかを自動で確かめる（rdVerify）。
 const rdConf = () => ({url:safeGet(LS.rdUrl)||'', key:safeGet(LS.rdKey)||''});
 const rdDemo = () => !!(S.be && S.be.kind==='demo' && !rdConf().url);
 const rdOn = () => !!(S.be && (S.be.kind==='demo' || rdConf().url));
@@ -4870,9 +4872,14 @@ const RD_T = {long:90*1000, mid:30*1000};
 const RD_LONG = RD_T.long;
 // 読むだけの操作と、送り直すまでの秒数（ふだんの返事は、名簿・詳細が2〜4秒、特徴の一覧が6〜8秒）
 const RD_RESEND = {load:[6000,10000], detailRow:[6000,10000], detailMore:[6000,10000], detail:[10000,12000], annaiLoad:[12000,14000], ngLoad:[6000,10000], ngDetail:[6000,10000]};
+// 特徴・受け入れNG の保存：返事が無いまま8秒たつと同じ保存をもう一度送り、さらに10秒でもう一度送る（2026-12-04 今野さん）。
+// セラピストDB は、更新日時が変わっていた保存を「先に誰かが保存しています」で断るので、1通目が入っていれば送り直しは断られる（二重には入らない・変更履歴も1行）。
+// 送り直したあとに断られたときは、自分の1通目が入っていたことがあるので、読み直して確かめる（rdVerify）。
+// 名簿の保存・登録・元に戻す・今すぐ反映は入れない（反映に数十秒かかる・登録は二重に入る）
+const RD_RESEND_W = {castSave:[8000,10000], ngSave:[8000,10000]};
 const RD_DEMO = {};
 async function rdCall(action, payload={}, timeoutMs=45000){
-  let j;
+  let j, sent=1;
   if(rdDemo()){
     const fn=RD_DEMO[action]; if(!fn) throw new Error('デモには、この機能の見本がありません');
     await new Promise(r=>setTimeout(r, timeoutMs>45000?1500:400));
@@ -4880,10 +4887,11 @@ async function rdCall(action, payload={}, timeoutMs=45000){
   } else {
     const {url,key}=rdConf();
     if(!url||!key) throw new Error('セラピストDB の接続先と鍵が設定されていません（設定画面の「セラピストDB につなぐ」）');
-    // 届いたかどうか分からない失敗（時間切れ・通信・返事が読めない）。書く操作では送り直さない
+    // 届いたかどうか分からない失敗（時間切れ・通信・返事が読めない）
     const lost = msg => { const e=new Error(msg); e.unknown=true; return e; };
-    // 読むだけの操作（RD_RESEND にあるもの）は、返事が無ければ送り直す（gasPost）
-    const x=await gasPost(url, JSON.stringify({key, action, ...payload}), timeoutMs, RD_RESEND[action]||[]);
+    // 読むだけの操作（RD_RESEND）と、特徴・受け入れNG の保存（RD_RESEND_W）は、返事が無ければ送り直す（gasPost）
+    const x=await gasPost(url, JSON.stringify({key, action, ...payload}), timeoutMs, RD_RESEND[action]||RD_RESEND_W[action]||[]);
+    sent=x.sent||1;
     if(x.lost==='timeout') throw lost('セラピストDB からの返事が、時間内に来ませんでした');
     if(x.lost==='net') throw lost('セラピストDB につながりませんでした（通信を確かめてください）');
     if(x.lost==='http') throw lost(`セラピストDB から正しい返事が来ませんでした（${x.status}）`);
@@ -4893,7 +4901,7 @@ async function rdCall(action, payload={}, timeoutMs=45000){
   if(!j || !j.ok){
     const msg=(j&&j.error)||'セラピストDB でエラーが出ました';
     const e=new Error(msg==='鍵が違います' ? '鍵が違います。設定画面の「セラピストDB につなぐ」の鍵を確かめてください' : msg);
-    e.res=j; e.conflict=!!(j&&j.conflict); throw e;
+    e.res=j; e.conflict=!!(j&&j.conflict); e.resent=sent>1; throw e;
   }
   return j;
 }
@@ -5321,22 +5329,26 @@ async function rdGo(){
       return;
     }
     if(e.unknown){ await rdVerify(m, {e, phase, ch, cch, lines, snap, ng, castDone}); return; }
+    if(e.conflict && e.resent){ await rdVerify(m, {e, phase, ch, cch, lines, snap, ng, castDone, refused:true}); return; }   // 送り直したあとに断られた：自分の1通目が入っていたことがある
     if(e.conflict){ back(`<b>${pre}先に誰かが保存していたので、保存しませんでした。</b>最新の内容を読み直したので、入れ直してください。${rdTried(lines)}`); return; }
     if(castDone){ back(`<b>特徴は保存しました。名簿は保存できませんでした</b>（${esc(e.message)}）。最新の内容を読み直したので、名簿の欄を入れ直してください。${rdTried(lines.filter(x=>!x[3]))}`); rdAfterWrite(); return; }
     m.saving=false; m.rdBusy=false; m.step='edit'; m.error=e.message; render();
   }
 }
-// 保存の返事が届かなかったとき：送り直さず、読み直して、入ったかどうかを確かめる（2026-12-04）。
+// 保存の返事が届かなかったとき（特徴・受け入れNG は送り直しても届かなかったとき）：読み直して、入ったかどうかを確かめる（2026-12-04）。
+// refused＝送り直したあとに「先に誰かが保存しています」で断られたとき。入れようとした値になっていれば自分の1通目が入っていた、違えば本当にほかの人が先に保存していた
 // ・更新日時が変わっていて、入れようとした値になっている → 保存できていた（窓を閉じて知らせる）
 // ・更新日時が前のまま → 届いていなかった。入れた内容を欄に戻すので、もう一度「保存の確認へ」を押すだけでよい
 // ・どちらとも言えない（ほかの人の保存と重なった・読み直せない）→ 前と同じく、見て確かめて入れ直してもらう
-async function rdVerify(m, {e, phase, ch, cch, lines, snap, ng, castDone}){
+async function rdVerify(m, {e, phase, ch, cch, lines, snap, ng, castDone, refused}){
   m.saving=false; m.rdBusy=false; m.step='edit';
   const reload = () => { if(ng){ RD.ng.stale=true; rdNgLoad(); } else rdAfterWrite(); };
-  await rdDetail(m, '保存の返事が届きませんでした。入ったかどうかを、読み直して確かめています…');
+  await rdDetail(m, refused ? '保存の返事が届かなかったので送り直しました。入ったかどうかを、読み直して確かめています…' : '保存の返事が届きませんでした。入ったかどうかを、読み直して確かめています…');
   if(S.modal!==m){ reload(); return; }
   const pre = castDone ? '特徴は保存しました。名簿は、' : '';
-  const unsure = () => { m.notice=`<b>${pre}保存できたかどうか分かりません</b>（${esc(e.message)}）。最新の内容を読み直しました。下の欄と変更履歴を見て、入っていなければ入れ直してください。${rdTried(lines)}`; render(); reload(); };
+  const unsure = () => { m.notice = refused
+    ? `<b>${pre}先に誰かが保存していたので、保存しませんでした。</b>最新の内容を読み直したので、入れ直してください。${rdTried(lines)}`
+    : `<b>${pre}保存できたかどうか分かりません</b>（${esc(e.message)}）。最新の内容を読み直しました。下の欄と変更履歴を見て、入っていなければ入れ直してください。${rdTried(lines)}`; render(); reload(); };
   if(m.loadErr || m.loading || m.moreLoading){ m.notice=''; render(); reload(); return; }   // 読み直せなかった（窓に「最新の内容を読めませんでした」が出ている）
   const same = (keys, cur, want) => keys.every(k=>String(cur[k]||'')===String(want[k]||''));
   const rowKeys=Object.keys(ch), castKeys=Object.keys(cch);
@@ -7793,7 +7805,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:22b50790edae';
+const BUILD = 'AOS_BUILD:b0e4ff98fe20';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
