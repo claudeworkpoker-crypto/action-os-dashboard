@@ -3497,9 +3497,41 @@ const RV_OK = /^\d{1,2}(\.\d{1,2})?-\d{1,2}(\.\d{1,2})?$/;
 const rvClean = s => String(s||'').replace(/[０-９]/g, c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/．/g,'.').replace(/[\s　]/g,'').replace(/(\d)[－−ー―‐〜～~](?=\d)/g,'$1-');
 // 「見せない人」の名前の照合（BOK と同じく、全角→半角・スペース無視）
 const rvNorm = s => String(s||'').replace(/[０-９Ａ-Ｚａ-ｚ]/g, c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[\s　]/g,'');
+// ===== Apps Script の窓口へ送る（セラピストDB・BOK で使う） =====
+// 2026-12-04：セラピストDB の実行の記録と突き合わせると、窓口は1〜7秒で処理を終えているのに、返事がブラウザに届かないこと・
+// 呼び出しが窓口に届かないことが、3回に1回ほどあった（回線は正常）。ブラウザは POST を自動では送り直さないので、そのまま45秒待って失敗していた。
+// 読むだけの操作（resend を渡したもの）は、返事が無いまま resend のミリ秒がたつごとに同じ内容をもう一度送り、いちばん早く返った返事を使う（待つのは全体で timeoutMs まで）。
+// 書く操作には resend を渡さない（送り直さない。保存が済んでいることがある）。
+// 返り値：{r: 返事} か、だめだったとき {lost: 'timeout'｜'net'｜'http'｜'json', status}
+function gasPost(url, body, timeoutMs, resend=[]){
+  return new Promise(resolve=>{
+    const acs=[], timers=[], queue=resend.slice(); let done=false, live=0;
+    const finish = v => { if(done) return; done=true; timers.forEach(clearTimeout); acs.forEach(a=>{ try{ a.abort(); }catch{} }); resolve(v); };
+    const send = async () => {
+      if(done) return;
+      const ac=new AbortController(); acs.push(ac); live++;
+      let out;
+      try{
+        // text/plain で送ると、Apps Script へ事前確認なしで届く
+        const r=await fetch(url,{method:'POST', body, redirect:'follow', signal:ac.signal});
+        if(!r.ok) out={lost:'http', status:r.status};
+        else { try{ out={r:await r.json()}; }catch{ out={lost:'json'}; } }
+      }catch(e){ out={lost: e.name==='AbortError' ? 'timeout' : 'net'}; }
+      live--;
+      if(done) return;
+      if(out.r!==undefined){ finish(out); return; }
+      // この1回はだめだった。送り直しが残っていればすぐ次を送り、残っていなくて待っているものも無ければ終わる
+      if(queue.length){ queue.shift(); send(); } else if(live===0) finish(out);
+    };
+    timers.push(setTimeout(()=>finish({lost:'timeout'}), timeoutMs));
+    let at=0; resend.forEach(ms=>{ at+=ms; timers.push(setTimeout(()=>{ if(!done && queue.length){ queue.shift(); send(); } }, at)); });
+    send();
+  });
+}
 // ===== BOK の窓口（ささやきのウェブアプリ）。どの機能も同じ URL・同じ鍵で呼ぶ =====
 // デモ（?demo で、接続先が未設定のとき）は、BOK_DEMO の見本のデータで、画面の中だけで動かす
 const BOK_DEMO = {};
+const BOK_READ = /(\.(list|get)|^shift\.week)$/, BOK_RESEND = [8000, 12000];   // 読むだけの操作と、送り直すまでの秒数（8秒・さらに12秒）
 const clone = o => JSON.parse(JSON.stringify(o));
 async function bokCall(action, payload={}, timeoutMs=45000){
   let j;
@@ -3510,14 +3542,13 @@ async function bokCall(action, payload={}, timeoutMs=45000){
   } else {
     const {url,key}=rvConf();
     if(!url||!key) throw new Error('BOK の接続先と鍵が設定されていません（設定画面の「BOK（ささやき）につなぐ」）');
-    // text/plain で送ると、Apps Script へ事前確認なしで届く。BOK の窓口は数秒かかるので、待つのは timeoutMs まで
-    const ac=new AbortController(), t=setTimeout(()=>ac.abort(), timeoutMs);
-    let r;
-    try{ r=await fetch(url,{method:'POST', body:JSON.stringify({key, action, ...payload}), redirect:'follow', signal:ac.signal}); }
-    catch(e){ throw new Error(e.name==='AbortError' ? 'BOK からの返事に時間がかかりすぎました。少し待ってからもう一度試してください。' : 'BOK につながりませんでした。通信を確かめて、もう一度試してください。'); }
-    finally{ clearTimeout(t); }
-    if(!r.ok) throw new Error(`BOK につながりませんでした（${r.status}）`);
-    j=await r.json().catch(()=>{ throw new Error('BOK の返事を読めませんでした（設定の URL が正しいか確かめてください）'); });
+    // BOK の窓口は数秒かかるので、待つのは timeoutMs まで。読むだけの操作（〜.list・〜.get・shift.week）は、返事が無ければ送り直す（gasPost）。書く操作は送り直さない
+    const x=await gasPost(url, JSON.stringify({key, action, ...payload}), timeoutMs, BOK_READ.test(action) ? BOK_RESEND : []);
+    if(x.lost==='timeout') throw new Error('BOK からの返事に時間がかかりすぎました。少し待ってからもう一度試してください。');
+    if(x.lost==='net') throw new Error('BOK につながりませんでした。通信を確かめて、もう一度試してください。');
+    if(x.lost==='http') throw new Error(`BOK につながりませんでした（${x.status}）`);
+    if(x.lost) throw new Error('BOK の返事を読めませんでした（設定の URL が正しいか確かめてください）');
+    j=x.r;
   }
   if(j && j.ok===false && j.needConfirm) return j;  // 設定のルーム一覧など：確かめてから送り直す返事は、そのまま返す
   if(!j || !j.ok){
@@ -4829,11 +4860,16 @@ function rvField(){
 // ロック・「先に誰かが保存しています」の確認・入力のチェック・変更履歴・保存のあとの反映（受付・シフト収集・特徴DB・BOK）は今の画面とまったく同じ（salon-os#7）。
 // GitHub には一切書かない。名簿・特徴・受け入れNG の中身（本名・PIN・電話番号など）は端末に保存しない（開いている間だけ持つ）。URL と鍵だけ、この端末のブラウザに保存する。
 // 保存・登録・元に戻す・今すぐ反映は、4か所への反映が終わるまで返事が来ない（数十秒）ので90秒まで待つ。
-// 時間切れ・通信の失敗のときは送り直さない（保存は済んでいることがある）。読み直して、確かめてから入れ直してもらう。
+// 読むだけの操作は、返事が無ければ自動で送り直す（gasPost。2026-12-04）。
+// 書く操作は、時間切れ・通信の失敗のときも送り直さない（保存は済んでいることがある）。読み直して、入ったかどうかを自動で確かめる（rdVerify）。
 const rdConf = () => ({url:safeGet(LS.rdUrl)||'', key:safeGet(LS.rdKey)||''});
 const rdDemo = () => !!(S.be && S.be.kind==='demo' && !rdConf().url);
 const rdOn = () => !!(S.be && (S.be.kind==='demo' || rdConf().url));
-const RD_LONG = 90*1000;
+// 待つ長さ：名簿の保存など（4か所への反映つき）は90秒、特徴・受け入れNG の保存（反映なし）は30秒
+const RD_T = {long:90*1000, mid:30*1000};
+const RD_LONG = RD_T.long;
+// 読むだけの操作と、送り直すまでの秒数（ふだんの返事は、名簿・詳細が2〜4秒、特徴の一覧が6〜8秒）
+const RD_RESEND = {load:[6000,10000], detailRow:[6000,10000], detailMore:[6000,10000], detail:[10000,12000], annaiLoad:[12000,14000], ngLoad:[6000,10000], ngDetail:[6000,10000]};
 const RD_DEMO = {};
 async function rdCall(action, payload={}, timeoutMs=45000){
   let j;
@@ -4846,13 +4882,13 @@ async function rdCall(action, payload={}, timeoutMs=45000){
     if(!url||!key) throw new Error('セラピストDB の接続先と鍵が設定されていません（設定画面の「セラピストDB につなぐ」）');
     // 届いたかどうか分からない失敗（時間切れ・通信・返事が読めない）。書く操作では送り直さない
     const lost = msg => { const e=new Error(msg); e.unknown=true; return e; };
-    const ac=new AbortController(), t=setTimeout(()=>ac.abort(), timeoutMs);
-    let r;
-    try{ r=await fetch(url,{method:'POST', body:JSON.stringify({key, action, ...payload}), redirect:'follow', signal:ac.signal}); }
-    catch(e){ throw lost(e.name==='AbortError' ? 'セラピストDB からの返事が、時間内に来ませんでした' : 'セラピストDB につながりませんでした（通信を確かめてください）'); }
-    finally{ clearTimeout(t); }
-    if(!r.ok) throw lost(`セラピストDB から正しい返事が来ませんでした（${r.status}）`);
-    try{ j=await r.json(); }catch{ throw lost('セラピストDB の返事を読めませんでした（設定の URL が正しいか確かめてください）'); }
+    // 読むだけの操作（RD_RESEND にあるもの）は、返事が無ければ送り直す（gasPost）
+    const x=await gasPost(url, JSON.stringify({key, action, ...payload}), timeoutMs, RD_RESEND[action]||[]);
+    if(x.lost==='timeout') throw lost('セラピストDB からの返事が、時間内に来ませんでした');
+    if(x.lost==='net') throw lost('セラピストDB につながりませんでした（通信を確かめてください）');
+    if(x.lost==='http') throw lost(`セラピストDB から正しい返事が来ませんでした（${x.status}）`);
+    if(x.lost) throw lost('セラピストDB の返事を読めませんでした（設定の URL が正しいか確かめてください）');
+    j=x.r;
   }
   if(!j || !j.ok){
     const msg=(j&&j.error)||'セラピストDB でエラーが出ました';
@@ -5034,11 +5070,21 @@ function rdCastHtml(m, dis){
   // 案内文はいちばん上に1つの枠で出す（お客様にそのまま送る文）。その下に材料などの欄をまとまりごとに出す
   const af=m.cast.fields.find(f=>f.name===RD_ANNAI);
   const gs=[];
-  m.cast.fields.filter(f=>f!==af).forEach(f=>{ const g=f.internal?'':(f.group||''), it=!!f.internal; let x=gs.find(y=>y.g===g && y.it===it); if(!x) gs.push(x={g, it, fs:[]}); x.fs.push(f); });
+  m.cast.fields.filter(f=>f!==af && !RD_ROOMCLS[f.name]).forEach(f=>{ const g=f.internal?'':(f.group||''), it=!!f.internal; let x=gs.find(y=>y.g===g && y.it===it); if(!x) gs.push(x={g, it, fs:[]}); x.fs.push(f); });
   gs.sort((a,b)=>a.it-b.it);
   const top = af ? `<section class="rdsec"><h3>案内文<small>お客様にそのまま送る文。下の「材料」から作る</small></h3><div class="rdgrid"><div class="field wide rdguide"><label>${esc(af.name)}${RD_GBADGE}</label>${rdCastInput(af, m, dis)}</div></div></section>` : '';
   return `<div class="rdgnote">${RD_GBADGE} の欄（名簿のタブの「名前」と、年齢・身長・カップ・案内文）がそのままコピーされます。${RD_MBADGE} の欄は案内文を書くための元で、コピーには入りません</div>` + top +
     gs.map(x=>`<section class="rdsec${x.it?' int':''}"><h3>${x.it?'社外秘（社内メモ）':esc(x.g||'特徴')}</h3><div class="rdgrid">${x.fs.map(f=>{ const g=rdInGuide(f.name); return `<div class="field${f.type==='textarea'||f.type==='multi'?' wide':''}${g?' rdguide':''}"><label>${esc(f.name)}${rdBadge(f.name)}</label>${rdCastInput(f, m, dis)}</div>`; }).join('')}</div></section>`).join('');
+}
+// 部屋の条件（固定ルーム・希望ルーム・NGルーム）。中身は特徴DB にあるが、名簿の欄として出す（2026-12-04 今野さん）
+function rdRoomHtml(m, dis){
+  const c=m.castInfo, fs=m.cast?m.cast.fields.filter(f=>RD_ROOMCLS[f.name]):[];
+  let h='';
+  if(fs.length) h=fs.map(f=>`<div class="field wide"><label>${esc(f.name)}</label>${rdCastInput(f, m, dis)}</div>`).join('');
+  else if(!c) h=m.loading||m.moreLoading ? '<div class="hint">読み込んでいます…</div>' : '';
+  else if(c.error) h='<div class="hint">部屋の条件を読めませんでした。閉じて開き直してください</div>';
+  else if(c.none||c.missing) h='<div class="hint">特徴DBにつながると入れられます（在籍か休み中にすると、次の反映でつながります）</div>';
+  return h ? `<section class="rdsec"><h3>ルーム</h3><div class="rdgrid">${h}</div></section>` : '';
 }
 function rdAddTag(el){
   const m=S.modal; if(!m || !m.cast) return false;
@@ -5151,7 +5197,7 @@ function rdChanges(m){
     if(isNew){ ch[k]=out; if(out!=='') lines.push([label,'',dsp(out)]); }
     else if((m.init[k]||'')!==out){ ch[k]=out; lines.push([label, dsp(m.init[k]||''), dsp(out)]); }
   }));
-  if(m.cast) m.cast.fields.forEach(f=>{ const out=rdCastOut(f, m.draft['c:'+f.name], m); if((m.cinit[f.name]||'')!==out){ cch[f.name]=out; lines.push(['特徴：'+f.name, m.cinit[f.name]||'', out]); } });
+  if(m.cast) m.cast.fields.forEach(f=>{ const out=rdCastOut(f, m.draft['c:'+f.name], m); if((m.cinit[f.name]||'')!==out){ cch[f.name]=out; lines.push([(RD_ROOMCLS[f.name]?'':'特徴：')+f.name, m.cinit[f.name]||'', out, true]); } });
   return {ch, cch, lines};
 }
 function rdSubmit(){
@@ -5171,7 +5217,7 @@ function rdConfirmHtml(m){
   const rows=p.lines.map(([l,b,a])=>{ const pin=rdPinLabel(l); return `<div class="rddiff"><span class="l">${esc(l)}</span><span class="v">${isNew?'':`<s>${pin&&b?'••••':esc(b||'空')}</s> → `}<b>${pin&&a?'••••':esc(a||'空')}</b></span></div>`; }).join('');
   const where = ng ? '受け入れNG（セラピストDB のスプレッドシート）にだけ書きます。ほかへは写しません。'
     : Object.keys(p.ch).length ? '保存すると、受付・シフト収集・特徴DB・BOK にも反映されます。反映が終わるまで数十秒かかることがあります。その間は閉じずに待ってください。'
-    : '特徴（特徴DB のスプレッドシート）だけを保存します。';
+    : '特徴DB のスプレッドシートにだけ保存します（受付・シフト収集・BOK へは写しません）。';
   const title = isNew ? (ng?'受け入れNG に登録しますか？':'この内容で登録しますか？') : `「${who}」をこの内容で保存しますか？`;
   return `<div class="ov ovdim" data-act="close-ov"><form class="modal rdmodal" data-act="save-rd" autocomplete="off">
     <div class="mhd"><h2>${title}</h2></div>
@@ -5214,7 +5260,7 @@ BK_MODAL.rdp = m => {
     if(rdIsBlank(r)) body+='<div class="rdalert pink">'+ico('alert',14,'lead')+'条件が未入力です。BK本指名・BKフリー・指名料を入れて保存してください。入れるまで受付で担当として選べません。</div>';
     body+=rdPaneTabs(m, [['cast','名簿'],['feat','特徴（ご案内用）'],['hist',`変更履歴${m.hist&&m.hist.length?` ${m.hist.length}`:''}`]]);
   }
-  if(pane==='cast') RD_LAYOUT.forEach(g=>{ const ks=g.k.filter(k=>!(isNew && k==='status')); body+=`<section class="rdsec"><h3>${esc(g.t)}${g.s?`<small>${esc(g.s)}</small>`:''}</h3><div class="rdgrid">${ks.map(k=>rdFieldHtml(rdFdef(k), m, dis)).join('')}</div></section>`; });
+  if(pane==='cast') RD_LAYOUT.forEach(g=>{ const ks=g.k.filter(k=>!(isNew && k==='status')); body+=`<section class="rdsec"><h3>${esc(g.t)}${g.s?`<small>${esc(g.s)}</small>`:''}</h3><div class="rdgrid">${ks.map(k=>rdFieldHtml(rdFdef(k), m, dis)).join('')}</div></section>`; if(g.t==='基本' && !isNew) body+=rdRoomHtml(m, dis); });
   else if(pane==='feat') body+=rdCastHtml(m, dis);
   else body+=rdHistSec(m);
   if(isNew) body+='<div class="hint">在籍は「在籍」で登録されます。BOK のログインID・PIN は、空なら次の反映で自動で作られます。</div>';
@@ -5249,18 +5295,20 @@ async function rdGo(){
   const m=S.modal; if(!m || m.step!=='confirm' || m.saving) return;
   const {ch, cch, lines}=m.pending, isNew=!m.id, ng=m.type==='rdng';
   m.saving=true; m.rdBusy=true; m.error=''; render();
-  let castDone=false;
+  let castDone=false, phase='';
+  // 返事が届かなかったときに確かめるための控え（保存の前の更新日時と、入れた内容）
+  const snap={draft:clone(m.draft), cextra:clone(m.cextra||{}), upd:String((m.row||{}).upd||''), cupd:m.cast?String(m.cast.upd||''):''};
   const back = html => { m.saving=false; m.rdBusy=false; m.step='edit'; rdDetail(m, html); };
   try{
     if(ng){
-      if(isNew){ const j=await rdCall('ngCreate', {data:ch}, RD_LONG); rdDone(m); rdToast(`${j.id} で受け入れNG に登録しました`); }
-      else { const j=await rdCall('ngSave', {id:m.id, changes:ch, upd:m.row.upd}, RD_LONG); rdDone(m); rdToast(j.nochange?'変更はありません':'保存しました'); }
+      if(isNew){ const j=await rdCall('ngCreate', {data:ch}, RD_T.long); rdDone(m); rdToast(`${j.id} で受け入れNG に登録しました`); }
+      else { phase='row'; const j=await rdCall('ngSave', {id:m.id, changes:ch, upd:m.row.upd}, RD_T.mid); rdDone(m); rdToast(j.nochange?'変更はありません':'保存しました'); }
       RD.ng.stale=true; rdNgLoad(); return;
     }
     if(isNew){ const j=await rdCall('create', {data:ch}, RD_LONG); if(j.sync && !j.sync.busy) RD.sync=j.sync; rdDone(m); rdToast(`${j.id} で登録しました${rdSyncMsg(j.sync)}`, rdSyncBad(j.sync)); rdAfterWrite(); return; }
-    if(Object.keys(cch).length){ await rdCall('castSave', {castId:m.cast.castId, changes:cch, upd:m.cast.upd}, RD_LONG); castDone=true; }
-    if(Object.keys(ch).length){ const j=await rdCall('save', {id:m.id, changes:ch, upd:m.row.upd}, RD_LONG); if(j.sync && !j.sync.busy) RD.sync=j.sync; rdDone(m); rdToast(j.nochange?'変更はありません':`保存しました${rdSyncMsg(j.sync)}`, rdSyncBad(j.sync)); }
-    else { rdDone(m); rdToast('特徴を保存しました'); }
+    if(Object.keys(cch).length){ phase='cast'; await rdCall('castSave', {castId:m.cast.castId, changes:cch, upd:m.cast.upd}, RD_T.mid); castDone=true; }
+    if(Object.keys(ch).length){ phase='row'; const j=await rdCall('save', {id:m.id, changes:ch, upd:m.row.upd}, RD_T.long); if(j.sync && !j.sync.busy) RD.sync=j.sync; rdDone(m); rdToast(j.nochange?'変更はありません':`保存しました${rdSyncMsg(j.sync)}`, rdSyncBad(j.sync)); }
+    else { rdDone(m); rdToast('保存しました'); }
     rdAfterWrite();
   }catch(e){
     const pre = castDone ? '特徴は保存しました。名簿は、' : '';
@@ -5272,11 +5320,50 @@ async function rdGo(){
       else { RD.q=nm; RD.fst=''; RD.fpri=''; RD.blank=false; RD.notice=msg; rdAfterWrite(); }
       return;
     }
-    if(e.unknown){ back(`<b>${pre}保存できたかどうか分かりません</b>（${esc(e.message)}）。最新の内容を読み直しました。下の欄と変更履歴を見て、入っていなければ入れ直してください。${rdTried(lines)}`); if(!ng) rdAfterWrite(); return; }
+    if(e.unknown){ await rdVerify(m, {e, phase, ch, cch, lines, snap, ng, castDone}); return; }
     if(e.conflict){ back(`<b>${pre}先に誰かが保存していたので、保存しませんでした。</b>最新の内容を読み直したので、入れ直してください。${rdTried(lines)}`); return; }
-    if(castDone){ back(`<b>特徴は保存しました。名簿は保存できませんでした</b>（${esc(e.message)}）。最新の内容を読み直したので、名簿の欄を入れ直してください。${rdTried(lines.filter(x=>!/^特徴：/.test(x[0])))}`); rdAfterWrite(); return; }
+    if(castDone){ back(`<b>特徴は保存しました。名簿は保存できませんでした</b>（${esc(e.message)}）。最新の内容を読み直したので、名簿の欄を入れ直してください。${rdTried(lines.filter(x=>!x[3]))}`); rdAfterWrite(); return; }
     m.saving=false; m.rdBusy=false; m.step='edit'; m.error=e.message; render();
   }
+}
+// 保存の返事が届かなかったとき：送り直さず、読み直して、入ったかどうかを確かめる（2026-12-04）。
+// ・更新日時が変わっていて、入れようとした値になっている → 保存できていた（窓を閉じて知らせる）
+// ・更新日時が前のまま → 届いていなかった。入れた内容を欄に戻すので、もう一度「保存の確認へ」を押すだけでよい
+// ・どちらとも言えない（ほかの人の保存と重なった・読み直せない）→ 前と同じく、見て確かめて入れ直してもらう
+async function rdVerify(m, {e, phase, ch, cch, lines, snap, ng, castDone}){
+  m.saving=false; m.rdBusy=false; m.step='edit';
+  const reload = () => { if(ng){ RD.ng.stale=true; rdNgLoad(); } else rdAfterWrite(); };
+  await rdDetail(m, '保存の返事が届きませんでした。入ったかどうかを、読み直して確かめています…');
+  if(S.modal!==m){ reload(); return; }
+  const pre = castDone ? '特徴は保存しました。名簿は、' : '';
+  const unsure = () => { m.notice=`<b>${pre}保存できたかどうか分かりません</b>（${esc(e.message)}）。最新の内容を読み直しました。下の欄と変更履歴を見て、入っていなければ入れ直してください。${rdTried(lines)}`; render(); reload(); };
+  if(m.loadErr || m.loading || m.moreLoading){ m.notice=''; render(); reload(); return; }   // 読み直せなかった（窓に「最新の内容を読めませんでした」が出ている）
+  const same = (keys, cur, want) => keys.every(k=>String(cur[k]||'')===String(want[k]||''));
+  const rowKeys=Object.keys(ch), castKeys=Object.keys(cch);
+  // 入れた内容を欄に戻す（読み直しで最新の値に置き換わっているので）
+  const putBack = (rows, casts) => {
+    if(rows) rowKeys.forEach(k=>{ m.draft[k]=snap.draft[k]; });
+    if(casts && m.cast) castKeys.forEach(n=>{ m.draft['c:'+n]=snap.draft['c:'+n]; if(snap.cextra[n]) m.cextra[n]=snap.cextra[n]; });
+  };
+  const again = 'もう一度「保存の確認へ」を押してください。';
+  if(phase==='cast'){
+    if(!m.cast){ unsure(); return; }
+    const moved=String(m.cast.upd||'')!==snap.cupd;
+    if(moved && same(castKeys, m.cinit, cch)){
+      if(!rowKeys.length){ rdDone(m); rdToast('保存できていました（返事が届かなかったので、読み直して確かめました）'); reload(); return; }
+      putBack(true, false);
+      m.notice=`<b>特徴は保存できていました</b>（読み直して確かめました）。名簿の変更はまだ保存していません。入れた内容は残してあります。${again}`; render(); reload(); return;
+    }
+    if(!moved){ putBack(true, true); m.notice=`<b>保存が届いていませんでした</b>（読み直して確かめました）。入れた内容は残してあります。${again}`; render(); return; }
+    unsure(); return;
+  }
+  if(phase==='row'){
+    const moved=String((m.row||{}).upd||'')!==snap.upd;
+    if(moved && same(rowKeys, m.init, ch)){ rdDone(m); rdToast((castDone?'特徴も名簿も':'')+'保存できていました（返事が届かなかったので、読み直して確かめました。反映の結果は上の「反映」を見てください）'); reload(); return; }
+    if(!moved){ putBack(true, false); m.notice=`<b>${castDone?'特徴は保存しました。名簿の':''}保存が届いていませんでした</b>（読み直して確かめました）。入れた内容は残してあります。${again}`; render(); if(castDone) reload(); return; }
+    unsure(); return;
+  }
+  unsure();
 }
 async function rdRevert(logRow){
   const m=S.modal; if(!m || m.type!=='rdp' || m.saving || m.loading) return;
@@ -7706,7 +7793,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:3f2632d066a6';
+const BUILD = 'AOS_BUILD:22b50790edae';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
