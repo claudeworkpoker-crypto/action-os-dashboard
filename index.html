@@ -614,6 +614,8 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 @media (hover:hover){ .rcn:hover{border-color:var(--amber)} }
 .rcx{position:absolute;top:5px;right:5px;width:36px;height:36px;border:0;background:none;color:var(--sub);cursor:pointer;display:grid;place-items:center}
 @media (max-width:600px){ .rcb .rcl>span{width:100%} }
+.rcln{margin-top:12px;font-weight:700} .rcln svg{vertical-align:-3px}
+.rcps{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px} .rcps .rcp{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:15px;color:var(--sub);cursor:pointer;margin:0;font-weight:400} .rcps .rcp small{font-size:12.5px;color:var(--sub);font-weight:400} .rcps .rcp input{width:18px;height:18px;margin:0;accent-color:var(--accent)} .rcps .rcp:has(:checked){border-color:var(--accent);color:var(--text);font-weight:700}
 .rpwk{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
 .rpsh{display:grid;grid-template-columns:1fr 1fr;min-width:700px;background:#0e0f11;color:#f1f0ec;border:1px solid #6b6e76;color-scheme:dark}
 .rpsh table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11.5px;line-height:1;font-variant-numeric:tabular-nums}
@@ -6390,11 +6392,61 @@ function rcList(a){
 function rcHtml(v){
   const s=rpSaved(v.d, (bk('shift').data.areas||[]).find(a=>a.k===v.a)), room=s && s.map[v.r] || '';
   const li=(l,c,off)=>c.length ? `<div class="rcl"><span>${l}</span>${c.map(o=>`<button type="button" class="rcn${o.done?' dn':off?' off':''}" data-act="rw-call" data-id="${esc(v.id)}" data-n="${esc(o.n)}" aria-pressed="${o.done}" title="${o.done?'押すと「声かけ済み」を外す':'声をかけたら押す'}">${o.done?ico('check',14):''}${esc(o.n)}<small>${o.done?'声かけ済み':esc(o.t)}</small></button>`).join('')}</div>` : '';
-  return `<div class="rcb"><div class="rch">${ico('phone',16)}${rpMD(v.d)}${esc(v.n)}さんの枠が空きました<small>${esc([room,v.t].filter(Boolean).join('　'))}</small></div>${li('時間が合う人', v.c.filter(o=>o.ov), false)}${li('時間が違う人', v.c.filter(o=>!o.ov), true)}<button type="button" class="rcx" data-act="rw-callx" data-id="${esc(v.id)}" aria-label="この知らせを消す" title="この知らせを消す">${ico('x',16)}</button></div>`;
+  return `<div class="rcb"><div class="rch">${ico('phone',16)}${rpMD(v.d)}${esc(v.n)}さんの枠が空きました<small>${esc([room,v.t].filter(Boolean).join('　'))}</small></div>${li('時間が合う人', v.c.filter(o=>o.ov), false)}${li('時間が違う人', v.c.filter(o=>!o.ov), true)}${v.c.some(o=>!o.done) ? `<button type="button" class="btn pri rcln" data-act="rw-line" data-id="${esc(v.id)}">${ico('send',16)}LINEで声かけ</button>` : ''}<button type="button" class="rcx" data-act="rw-callx" data-id="${esc(v.id)}" aria-label="この知らせを消す" title="この知らせを消す">${ico('x',16)}</button></div>`;
 }
 function rcTap(id, n){
   const v=(S.rwCalls||{})[id]; if(!v) return; const on=!(v.done||{})[n];
   rcSave(on ? `${n}さんを「声かけ済み」にしました` : `${n}さんの「声かけ済み」を外しました`, o=>{ if(!o[id]) return; o[id].done=o[id].done||{}; if(on) o[id].done[n]=1; else delete o[id].done[n]; }, `dashboard: ルーム割の声かけ（${n}）`);
+}
+// ----- LINEで声かけ：送る人と文を決めて、Claude に渡す。LINE は Claude が、相手と文を見せて了承をもらってから1人ずつ送る（Action OS からは送らない。今野さん 12-04） -----
+const rcOne = id => ((bk('shift').data||{}).areas||[]).flatMap(rcList).find(v=>v.id===id);
+// 「13-20.5」→「13時〜20時半」。0時を過ぎたら「翌1時」
+function rcWhen(t){
+  const p=rwParse(t); if(!p) return '';
+  return p.map(m=>{ const h=m/60|0; return `${h>24?'翌'+(h-24):h}時${m%60?'半':''}`; }).join('〜');
+}
+function rcLine(id){
+  const v=rcOne(id); if(!v) return; const a=bk('shift').data.areas.find(x=>x.k===v.a), w=rcWhen(v.t), on={};
+  v.c.forEach(o=>{ if(o.ov && !o.done) on[o.n]=1; });
+  S.modal={type:'rwline', id, on, text:`お疲れさまです！\n${rpMD(v.d)}${a.name}で${w?w+'に':''}空きが出ました。\nご出勤いかがですか？`}; render();
+}
+const rcSel = (m,v) => v ? v.c.filter(o=>!o.done && m.on[o.n]).map(o=>o.n) : [];
+const rcHere = () => IS_MAC_DESKTOP && !!workDir();   // この端末で Claude を開けるか（スマホなどは、文をコピーして PC の Claude に貼る）
+function rcPrompt(m, names){
+  const full=n=>{ const w=rpWho(n); return w.e==='many' ? `${n}（${w.c.join('・')} のだれか分からない。送る前にだれかを聞く）` : w.n!==n ? `${w.n}（シフトの名前：${n}）` : n; };
+  const py=/Mac/.test(navigator.platform||navigator.userAgent) ? 'python3' : 'python', aos=aosDir(), q=x=>`"${String(x).replace(/["\\$`]/g,'')}"`;
+  return `【ルーム割の声かけ】下の${names.length}人に、ささやき公式の LINE で、下の文を1人ずつ送ってください。
+
+送る相手：
+${names.map(n=>'- '+full(n)).join('\n')}
+
+送る文（区切り線は送らない）：
+${RW_CL_LINE}
+${m.text.trim()}
+${RW_CL_LINE}
+
+進め方：
+1. salon-os の .claude/skills/salon-shift-send/SKILL.md の送り方（1人ずつ・まとめない・失敗しても勝手に送り直さない・1人目を確かめてから続ける）を守る。使うのは送り方だけで、曜日の定型文と、スプシからの対象者の選び出しは使わない。送る相手は上の人だけ。
+2. 相手のチャットは line_chat_cache.json から探す（LINE には名字だけ・下の名前だけの人もいる）。見つからない人・だれか決められない人には送らず、最後に知らせる。
+3. 送る前に、相手（LINE の名前）と文を見せて「送ってよいですか？」と聞く。了承をもらうまで送らない。
+${aos ? `4. 送り終わったら、送れた人だけをルーム割で「声かけ済み」にする（シフトの名前を並べる）：
+   ${py} ${q(aos.replace(/[\\/]+$/,'').replace(/\\/g,'/')+'/runner/called.py')} ${q(m.id)} ${names.map(q).join(' ')}
+` : ''}`;
+}
+BK_MODAL.rwline = m => {
+  const v=rcOne(m.id), L=v ? v.c.filter(o=>!o.done) : [], n=rcSel(m,v).length, here=rcHere();
+  return bkModalWrap('LINEで声かけ', `${L.length ? '' : '<div class="bkwarn">声をかける人が、もういません。</div>'}
+    <div class="field"><label>だれに送るか</label><div class="rcps">${L.map(o=>`<label class="rcp"><input type="checkbox" data-rcp="${esc(o.n)}"${m.on[o.n]?' checked':''}>${esc(o.n)}<small>${esc(o.t)}</small></label>`).join('')}</div></div>
+    <div class="field"><label for="rctx">送る文（ここで直せます）</label><textarea class="inp" id="rctx" data-rctx rows="5">${esc(m.text)}</textarea></div>
+    <div class="hint">${here ? 'Claude が開くので、Enter を押してください。相手と文をもう一度見せてから送ります。' : 'コピーして、PC の Claude に貼ってください。相手と文をもう一度見せてから送ります。'}</div>`,
+    `<button type="button" class="btn" data-act="close">やめる</button><button type="button" class="btn pri" data-act="rw-linego" ${n && m.text.trim() ? '' : 'disabled'}>${here ? `Claude で${n}人に送る` : `コピー（${n}人）`}</button>`);
+};
+function rcGo(){
+  const m=S.modal, names=m && m.type==='rwline' ? rcSel(m, rcOne(m.id)) : []; if(!names.length || !m.text.trim()) return;
+  const t=rcPrompt(m, names);
+  if(rcHere()){ S.modal=null; render(); location.href=deepLink(t); toast('Claude を開きました。Enter を押すと始まります'); return; }
+  if(!copyNow(t)) return toast('コピーできませんでした', true);
+  S.modal=null; render(); toast(`コピーしました（${names.length}人）。PC の Claude に貼ってください`);
 }
 function rcClose(id){ rcSave('知らせを消しました', o=>{ delete o[id]; }, 'dashboard: ルーム割の空いた枠の知らせを消す'); }
 function rpWeek(c){
@@ -6704,6 +6756,8 @@ function rwAct(a, el){
     case 'rw-fill': rpFillDo(); break;
     case 'rw-call': rcTap(el.dataset.id, el.dataset.n); break;
     case 'rw-callx': rcClose(el.dataset.id); break;
+    case 'rw-line': rcLine(el.dataset.id); break;
+    case 'rw-linego': rcGo(); break;
     case 'rw-undo': { const a=rpArea(); if(a){ rpPut(rpDayNow(a), a, null); render(); } break; }
     case 'rw-fix': rpFixAsk(); break;
     case 'rw-reload': if(Object.keys(RW.dr).length || Object.keys(RW.saving).length){ rwCommitAll(); toast('書いている枠があるので、書き終わってから読み直してください'); break; } rpLoadAll(true); break;
@@ -7899,6 +7953,7 @@ const supSearch = el => { S.supQ=el.value; const pos=el.selectionStart; render()
 // 点検の画面の検索は、選んだ状態を保つため、画面を作り直さずに行を出し入れする
 const insSearch = el => { if(S.modal) S.modal.q=el.value; const q=el.value.trim().toLowerCase(); document.querySelectorAll('.insrow').forEach(r=>{ r.style.display = !q || r.dataset.name.toLowerCase().includes(q) ? '' : 'none'; }); };
 document.addEventListener('input', e=>{
+  if(e.target.matches('[data-rctx]') && S.modal) S.modal.text=e.target.value;   // LINEで声かけ：送る文
   if(e.target.matches('[data-rwi]')) rwInput(e.target);   // ルーム割の表：打ちかけと、判定（OK・注意）だけ入れ替える
   if(e.target.matches('[data-rdnum]') && !e.isComposing) rdCleanNum(e.target);  // セラピストDB の数字の欄：半角にそろえる（下の data-bkf より先に）
   if(e.target.matches('[data-rdq]') && !e.isComposing) rdQ(e.target);
@@ -7989,6 +8044,7 @@ document.addEventListener('pointercancel', e=>{ if(NDRAG && e.pointerId===NDRAG.
 document.addEventListener('keydown', e=>{ if(NDRAG && e.key==='Escape') ndragEnd(false); });
 document.addEventListener('toggle', e=>{ if(e.target.matches && e.target.matches('details[data-act="sup-tot"]')) S.supTotOpen=e.target.open; if(e.target.matches && e.target.matches('details[data-inbox]')){ S.inboxOpen=e.target.open; const o=e.target.querySelector('.ibopen'); if(o) o.textContent=e.target.open?'閉じる':'取り込む'; } }, true);
 document.addEventListener('change', e=>{
+  if(e.target.matches('[data-rcp]') && S.modal && S.modal.on){ S.modal.on[e.target.dataset.rcp]=e.target.checked; render(); return; }   // LINEで声かけ：送る人
   // 注文のまとめ：選んだ品目を、要るルームをまとめて注文中にする（確かめてから）
   if(e.target.matches('[data-supordadd]')){ const n=e.target.value; e.target.value=''; const c=(supOrderAddable().find(([x])=>x===n)||[,0])[1]; if(n && c){ const rooms=S.supplies.rooms.filter(r=>supOpen(r).some(x=>x.name===n && !x.order && !x.pick)).map(r=>r.room);
     bkConfirm({title:`「${n}」を注文中にしますか？`, ok:'注文中にする', center:true, html:`<p>まだ補充していない ${c}室（${rooms.map(esc).join('・')}）を、まとめて注文中にします。</p>`, run:()=>itemSupOrder(n, true)}); } }
@@ -8132,7 +8188,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:354cf612f792';
+const BUILD = 'AOS_BUILD:fb0b705f403f';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
