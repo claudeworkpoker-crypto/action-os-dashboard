@@ -1147,7 +1147,7 @@ button.rwbd{cursor:pointer;width:100%;padding:4px 0}
   #rwprint .pcols{display:flex;gap:4mm;align-items:flex-start}
   #rwprint .pcols > div{flex:1 1 0;min-width:0}
   #rwprint table{width:100%;border-collapse:collapse;table-layout:fixed}
-  #rwprint col.p1{width:22%} #rwprint col.p2{width:33%} #rwprint col.p3{width:19%}
+  #rwprint col.p1{width:22%} #rwprint col.p2{width:31%} #rwprint col.p3{width:24%}   /* 時間は「15-21.5」も切れない幅に（今野さん 12-04）。もっと長いものは rwPrintFit で文字を小さくする */
   #rwprint th,#rwprint td{box-sizing:border-box;border:0.25mm solid #9aa3ad;padding:0 1.6mm;height:var(--rh,6.4mm);line-height:calc(var(--rh,6.4mm) - 0.5mm);font-size:var(--fs,10.5pt);color:#1a1a1a;white-space:nowrap;overflow:hidden;font-weight:400;text-align:left}
   /* 地域で色分け：北千住＝紺・柏＝緑。名前と時間は太字、ルーム名は大きく、空いている枠は薄い灰色（2026-12-03 社長：2案） */
   #rwprint th.area{color:#fff;font-weight:700;letter-spacing:.06em;font-size:calc(var(--fs,10.5pt) * 1.05)}
@@ -1166,6 +1166,7 @@ button.rwbd{cursor:pointer;width:100%;padding:4px 0}
   #rwprint table.pk tr.g td{border-top-color:#1f3a68}
   #rwprint table.ps tr.g td{border-top-color:#1f5e3a}
   #rwprint td.tm{text-align:center;font-variant-numeric:tabular-nums}
+  #rwprint td.tm,#rwprint td.rm,#rwprint th.sub{padding:0 0.6mm}
   #rwprint td.yen{text-align:right;color:#1a1a1a;font-size:calc(var(--fs,10.5pt) * .9)}
 }
 
@@ -6197,7 +6198,7 @@ const rpWants = (w, room) => w.ppl.filter(p=>p.cond && p.cond.want.includes(room
 function rpPlan(a, d){
   const x=shpDayOf(a, d), rooms=rpRooms(a), saved=rpSaved(d,a), draft=rpDraft(d,a);
   if(!x || !x.tab) return {x, rows:[], map:{}, rooms, saved, draft};
-  const stays=shStays(a), y=shAdd(d,-1), prev=((rpDraft(y,a)||rpSaved(y,a))||{}).map||{}, who=(draft&&draft.who)||{}, tbl=d===rpTm() ? rwSheet(rpSid(a)+'1') : null;
+  const stays=shStays(a), y=shAdd(d,-1), yx=shpDayOf(a,y), prev=((rpDraft(y,a)||rpSaved(y,a))||{}).map||{}, who=(draft&&draft.who)||{}, tbl=d===rpTm() ? rwSheet(rpSid(a)+'1') : null;
   const base=(draft||saved||{}).map||{};
   const rows=x.cells.map((_,r)=>{
     const all=shSlots(x,r).map((o,j)=>({...o, j, st:stays[`${d}|${r}|${j}`]||{}})).filter(o=>o.n.trim()||o.t.trim());
@@ -6208,7 +6209,9 @@ function rpPlan(a, d){
       o.cond = o.who.e==='many' || o.who.e==='none' || o.who.e==='empty' ? null : rpCondOf(o.who.n); o.p=rwParse(o.t);
     });
     const ppl=all.filter(o=>!o.red), stay=ppl.some(o=>o.st.from);
-    return {r, all, ppl, stay, prevRoom: stay ? String(prev[r]||'') : ''};
+    // 出稼ぎ（✈️）の人は部屋に泊まるので、水色の印がまだ無くても、前の日と同じ部屋にする
+    const trip=ppl.find(o=>/✈/.test(o.n)), from=trip && !stay && yx && yx.tab ? yx.cells.findIndex((_,k)=>shSlots(yx,k).some(o=>!o.red && shSame(o.n,trip.n))) : -1;
+    return {r, all, ppl, stay, trip:!!trip, prevRoom: String((stay ? prev[r] : prev[from])||'')};
   });
   let map;
   if(draft||saved){ map={}; Object.keys(base).forEach(k=>{ if(rows[k] && rows[k].ppl.length) map[k]=base[k]; }); }   // 出勤の人がいなくなった段の部屋は空ける
@@ -6224,23 +6227,25 @@ function rpFirst(rows, rooms){
   on.forEach(pick('fix')); on.forEach(w=>{ if(w.prevRoom) put(w, [w.prevRoom]); }); on.forEach(pick('want'));
   return map;
 }
-// まだ選んでいない段に、空いている部屋を入れる。守る順：固定・NG → 入れられる段がいちばん多い → 店泊（前の日と同じ部屋） → 希望 → 下の2つ（今野さん 12-04）
-// ・C と D のルームは、終わる時間が早い段を先に入れる　・同じ建物（A201・A402・A604 など）は、終わる時間をそろえる（まとめて回収できるように）
+// まだ選んでいない段に、空いている部屋を入れる。守る順：固定・NG → 入れられる段がいちばん多い → 店泊（前の日と同じ部屋） → 希望 → 下の決まり（今野さん 12-04）
+// 北千住：C と D は終わる時間が早い段、F と B は遅い段。同じ建物（A201・A402・A604 など）は、終わる時間をそろえる（まとめて回収できるように）
+// 柏：西は出稼ぎ（✈️）の人、東は在籍の人。毎日は回収しないので、終わる時間はそろえない
 const rpBld = room => room.charAt(0);
 const rpEnd = w => Math.max(0, ...w.ppl.map(p=>p.p ? p.p[1]/60 : 0));
 function rpFill(P){
   const map={...P.map}, taken={}, todo=P.rows.filter(w=>w.ppl.length && !map[w.r]), B={};
   Object.keys(map).forEach(r=>{ taken[map[r]]=P.rows[r]; });
   P.rooms.forEach((room,i)=>{ const b=B[rpBld(room)]=B[rpBld(room)]||{free:[], ends:[]}; if(taken[room]) b.ends.push(rpEnd(taken[room])); else b.free.push({room,i}); });
-  const end=todo.map(rpEnd), first=Math.min(...end);
-  const cost=(w,n,x)=>!rpCan(w,x.room,P.rooms) ? null : -(w.prevRoom===x.room?3000:0)-300*rpWants(w,x.room)+(/^[CD]/.test(x.room)?3*(end[n]-first):0)+Math.abs(x.i-w.r)*0.001;
+  const end=todo.map(rpEnd), first=Math.min(...end), last=Math.max(...end);
+  const like=(w,n,b)=> /[CD]/.test(b) ? 3*(end[n]-first) : /[FB]/.test(b) ? 3*(last-end[n]) : /[西東]/.test(b) && w.trip!==(b==='西') ? (w.ppl.some(p=>p.st.to) ? 80 : 50) : 0;   // その晩泊まる在籍の人は、なるべく東（次の日の西をふさがない）
+  const cost=(w,n,x)=>!rpCan(w,x.room,P.rooms) ? null : -(w.prevRoom===x.room?3000:0)-300*rpWants(w,x.room)+like(w,n,rpBld(x.room))+Math.abs(x.i-w.r)*0.001;
   const gap=es=>{ let c=0; for(let a=0;a<es.length;a++) for(let b=a+1;b<es.length;b++) if(es[a]!==es[b]) c+=0.5+Math.abs(es[a]-es[b]); return c; };
   let dp=new Map([[0,{c:0, up:null, got:[]}]]);   // 入れた段の組み合わせごとに、いちばん良い入れ方。建物を1つずつ進める
-  Object.values(B).forEach(b=>{
+  Object.entries(B).forEach(([k,b])=>{
     const C=b.free.map(x=>todo.map((w,n)=>cost(w,n,x))), nx=new Map();
     dp.forEach((v,mask0)=>{
       const go=(f,mask,c,es,got)=>{
-        if(f===b.free.length){ const t=c+gap(es), o=nx.get(mask); if(!o || t<o.c) nx.set(mask,{c:t, up:v, got:got.slice()}); return; }
+        if(f===b.free.length){ const t=c+(/[西東]/.test(k)?0:gap(es)), o=nx.get(mask); if(!o || t<o.c) nx.set(mask,{c:t, up:v, got:got.slice()}); return; }
         go(f+1,mask,c,es,got);
         C[f].forEach((k,n)=>{ if(k===null || mask>>n&1) return; es.push(end[n]); got.push([todo[n].r,b.free[f].room]); go(f+1,mask|1<<n,c+k,es,got); es.pop(); got.pop(); });
       };
@@ -6278,7 +6283,7 @@ function rpCheck(P, w){
       note.push(open.length ? `${p.who.n} の希望の ${open.join('・')} が空いています` : `${p.who.n} の希望は ${want.join('・')}（${want.map(x=>used[x]!==undefined ? `${used[x]+1}段が使用中` : '同じ段の人の条件に合いません')[0]}）`);
     }
   });
-  if(w.stay && w.prevRoom && room!==w.prevRoom) note.push(`店泊なのに、前の日の ${w.prevRoom} と違います`);
+  if(w.prevRoom && room!==w.prevRoom) note.push(`${w.stay?'店泊':'出稼ぎ'}なのに、前の日の ${w.prevRoom} と違います`);
   return {room, bad, note, plain, none:false};
 }
 // ルーム表に書く形：その店の部屋を全部。段の1〜3列目を、部屋の1〜3枠に入れる（使わない部屋と、カットの枠は空）
@@ -6607,6 +6612,11 @@ async function rwPrint(ok){
   const k=rwSheet('k1'), sh=rwSheet('s1');
   return rwPrintOut(rwPrintDate((k||sh||{}).date), k, sh);
 }
+// 欄からはみ出す名前と時間（「13.5-20.5」など）は、その欄だけ文字を小さくして収める（切れると時間が読めない。今野さん 12-04）。表の幅＝(210−余白20−間4)÷2＝93mm
+function rwPrintFit(box, fs){
+  const cx=document.createElement('canvas').getContext('2d'); cx.font=`700 ${fs}pt "BIZ UDPGothic","BIZ UDPゴシック","Hiragino Sans","Yu Gothic",sans-serif`;
+  box.querySelectorAll('td.nm,td.tm').forEach(td=>{ const w=cx.measureText(td.textContent).width*25.4/96, max=td.classList.contains('tm') ? 93*0.24-2 : 93*0.31-4; if(w>max) td.style.fontSize=(fs*max/w).toFixed(2)+'pt'; });
+}
 // 印刷の本体：d＝見出しの日付（12月4日（金））、k＝北千住・sh＝柏の表（rwPrintTable に渡す形）。翌日のルーム割り当て（週間シフト）からも使う
 async function rwPrintOut(d, k, sh){
   if(!document.getElementById('rwfont')){ const l=document.createElement('link'); l.id='rwfont'; l.rel='stylesheet'; l.href='https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap'; document.head.appendChild(l); }
@@ -6617,6 +6627,7 @@ async function rwPrintOut(d, k, sh){
   const rh=Math.min(7.5, 261/Math.max(rows,1)), fs=Math.min(12, 12*rh/6.87);   // 北千住12室なら 6.87mm・12pt（2026-12-03 社長：文字を大きく）
   box.style.setProperty('--rh', rh.toFixed(2)+'mm'); box.style.setProperty('--fs', fs.toFixed(2)+'pt');
   try{ await Promise.race([Promise.all([document.fonts.load('400 12px "BIZ UDPGothic"'), document.fonts.load('700 12px "BIZ UDPGothic"')]), new Promise(r=>setTimeout(r,2500))]); }catch{}   // 文字が読めなくても、いつもの文字で印刷する
+  rwPrintFit(box, fs);
   const done=()=>{ document.body.classList.remove('rwprinting'); window.removeEventListener('afterprint', done); };
   document.body.classList.add('rwprinting'); window.addEventListener('afterprint', done);
   window.print();
@@ -8052,7 +8063,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:16faf9bac8fc';
+const BUILD = 'AOS_BUILD:7d98cc5570c7';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
