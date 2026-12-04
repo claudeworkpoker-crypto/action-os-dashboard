@@ -634,7 +634,7 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .rps{font-size:13.5px;line-height:1.4;min-width:0} .rps b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .rps .t{color:var(--sub);font-size:12.5px;font-variant-numeric:tabular-nums}
 .rps .rpch{white-space:normal}
 .rpsel.inp{width:100%;font-size:14px;padding:8px 30px 8px 10px} .rpsel.none{border-color:color-mix(in srgb,var(--red) 45%,var(--line))} .rpsel.bad{border-color:var(--red);color:var(--red);background-color:var(--red-soft)}
-.rpwho.inp{width:100%;font-size:12.5px;padding:5px 24px 5px 8px;margin-top:4px;border-color:var(--red)}
+.rpwho.inp{width:100%;font-size:12.5px;padding:5px 24px 5px 8px;margin-top:4px;border-color:var(--red)} .rpwho.ok{border-color:var(--line);color:var(--sub)}
 .rpmsg{font-size:13px;line-height:1.5;margin-top:6px;border-radius:8px;padding:5px 9px} .rpmsg.ng{background:var(--red-soft);color:var(--red);font-weight:600} .rpmsg.hp{background:var(--amber-soft);color:var(--amber)}
 @media (min-width:900px){ .shplay.rplay{grid-template-columns:minmax(0,1.9fr) minmax(220px,1fr)} }
 @media (max-width:640px){ .rprow{grid-template-columns:26px minmax(0,1fr);gap:6px 8px} .rpr{grid-column:2} .rphead .btn.pri{flex:1 1 100%;justify-content:center} }
@@ -1861,12 +1861,13 @@ async function loadAll(quiet){
     const ym=monthOf(todayStr());
     // 一部のファイルだけ読めなかったとき（通信・混雑）は、前に読んだ中身を残す（「ファイルが無い」と扱ってタブが消えないように。無いのは 404 のときだけ）
     const KEEP={}, soft = p => p.catch(e=>{ console.warn(e); return KEEP; });
-    const [todo, some, d1, d2, iss, runs, prog, notes, rooms, sup, mem, memo, bills, htg] = await Promise.all([
+    const [todo, some, d1, d2, iss, runs, prog, notes, rooms, sup, mem, memo, bills, htg, rnm] = await Promise.all([
       S.be.read('todo.md'), S.be.read('someday.md'), S.be.read(`done/${ym}.md`), S.be.read(`done/${prevMonth(ym)}.md`),
       S.be.issues().catch(e=>{ console.warn(e); return S.issues||null; }),
       soft(S.be.read('runs.json')), soft(S.be.read('progress.json')), soft(S.be.read('notes.md')), soft(S.be.read('rooms.md')),
       soft(S.be.read('supplies.md')), soft(S.be.read('members.md')), soft(S.be.read('memo.md')), soft(S.be.read('bills.md')),
       soft(S.be.read('telegram.json')),   // 引き継ぎを Telegram へ送る窓口（無ければ今までどおりコピー）
+      soft(S.be.read('roomnames.json')),  // ルーム割で、同じ苗字の人のうち選んだ人（次から自動で入れる）
     ]);
     const got = (x, prev, fn) => x===KEEP ? prev : fn(x);
     S.runs=got(runs, S.runs, x=>parseRuns(x&&x.text));
@@ -1882,6 +1883,7 @@ async function loadAll(quiet){
     S.bills = got(bills, S.bills, x=>x ? parseBills(x.text) : null);   // 公共料金（bills.md）もファイルがあるときだけ
     S.members = got(mem, S.members, x=>x ? parseMembers(x.text) : []);
     S.htg = got(htg, S.htg, x=>x ? htgParse(x.text) : null);
+    S.rwNames = got(rnm, S.rwNames, x=>rpNames(x && x.text));
     S.loadedAt=Date.now(); S.loadErr='';
   }catch(e){ loadFail(e); }
   S.loading=false; S.loadDone=true; render();
@@ -6159,12 +6161,13 @@ function rpCondOf(name){
   const k=rwNorm(name), r = rwDemo() ? RP_DEMO_COND[name] : (RD.an.rows||[]).find(x=>x._st!=='退店' && rwNorm(x['名前'])===k);
   return r ? {fix:rdSplit(r['固定ルーム']), want:rdSplit(r['希望ルーム']), ng:rdSplit(r['NGルーム'])} : null;
 }
-// 週間シフトの名前（苗字だけ）→ セラピストDB の人。pick：同じ苗字の人が何人もいるときに選んだ人
+// 同じ苗字の人のうち、前に選んだ人（roomnames.json。{ "桜": "桜てん" }。全員で共有。今野さん 12-04「一度選んだら覚えて」）
+function rpNames(t){ try{ const o=JSON.parse(t||'{}'); return o && typeof o==='object' && !Array.isArray(o) ? o : {}; }catch{ return {}; } }
+// 週間シフトの名前（苗字だけ）→ セラピストDB の人。pick：同じ苗字の人が何人もいるときに、その日に選んだ人。alt：ほかの候補（あとから選び直せるように）
 function rpWho(q, pick){
   const s=shNm(q); if(!s) return {n:'', e:'empty', c:[]};
-  if(pick) return {n:pick};
   const w=rwWho(s); if(w && w.n) return {n:w.n};
-  if(w && w.e==='many') return {n:s, e:'many', c:w.c};
+  if(w && w.e==='many'){ const m=[pick, (S.rwNames||{})[rwNorm(s)]].find(n=>n && w.c.includes(n)); return m ? {n:m, alt:w.c} : {n:s, e:'many', c:w.c}; }
   // 在籍にいなければ、休み中の人から探す（条件を確かめるため）
   const k=rwNorm(s), rest=rwDemo() ? [] : (RD.rows||[]).filter(r=>r.status==='休み中').map(r=>String(r.name||'').trim()).filter(n=>rwNorm(n).startsWith(k));
   if(rest.length===1) return {n:rest[0], e:'rest'};
@@ -6199,9 +6202,9 @@ function rpPlan(a, d){
   const rows=x.cells.map((_,r)=>{
     const all=shSlots(x,r).map((o,j)=>({...o, j, st:stays[`${d}|${r}|${j}`]||{}})).filter(o=>o.n.trim()||o.t.trim());
     all.forEach(o=>{
-      o.who=rpWho(o.n, who[rpWhoKey(o,r)]);
+      const pick=who[rpWhoKey(o,r)], cs=(o.who=rpWho(o.n, pick)).alt || (o.who.e==='many' ? o.who.c : null);
       // 同じ苗字が何人もいて、この日の分を確定してルーム表に書いてあるなら、そこに書いた人とみなす（確定の前のルーム表は、前の日の中身なので見ない）
-      if(o.who.e==='many' && tbl && saved && saved.map[r]){ const rm=tbl.rooms.find(z=>z.room===saved.map[r]), nm=rm && rm.slots[o.j] && rm.slots[o.j].name; if(nm && o.who.c.includes(nm)) o.who={n:nm}; }
+      if(cs && !pick && tbl && saved && saved.map[r]){ const rm=tbl.rooms.find(z=>z.room===saved.map[r]), nm=rm && rm.slots[o.j] && rm.slots[o.j].name; if(nm && cs.includes(nm)) o.who={n:nm, alt:cs}; }
       o.cond = o.who.e==='many' || o.who.e==='none' || o.who.e==='empty' ? null : rpCondOf(o.who.n); o.p=rwParse(o.t);
     });
     const ppl=all.filter(o=>!o.red), stay=ppl.some(o=>o.st.from);
@@ -6221,21 +6224,33 @@ function rpFirst(rows, rooms){
   on.forEach(pick('fix')); on.forEach(w=>{ if(w.prevRoom) put(w, [w.prevRoom]); }); on.forEach(pick('want'));
   return map;
 }
-// まだ選んでいない段に、空いている部屋を入れる。固定・NG に当たらず、入れられる段がいちばん多く、希望と店泊がなるべく合う組み合わせを選ぶ
+// まだ選んでいない段に、空いている部屋を入れる。守る順：固定・NG → 入れられる段がいちばん多い → 店泊（前の日と同じ部屋） → 希望 → 下の2つ（今野さん 12-04）
+// ・C と D のルームは、終わる時間が早い段を先に入れる　・同じ建物（A201・A402・A604 など）は、終わる時間をそろえる（まとめて回収できるように）
+const rpBld = room => room.charAt(0);
+const rpEnd = w => Math.max(0, ...w.ppl.map(p=>p.p ? p.p[1]/60 : 0));
 function rpFill(P){
-  const map={...P.map}, used=new Set(Object.values(map)), free=P.rooms.filter(x=>!used.has(x)).slice(0,14), todo=P.rows.filter(w=>w.ppl.length && !map[w.r]);
-  let dp=new Map([[0,{c:0, m:{}}]]);
-  todo.forEach(w=>{
-    const nx=new Map(), keep=(k,c,m)=>{ const o=nx.get(k); if(!o || c<o.c) nx.set(k,{c,m}); };
-    dp.forEach((v,mask)=>{
-      keep(mask, v.c+1000, v.m);
-      free.forEach((room,i)=>{ if(mask>>i&1 || !rpCan(w,room,P.rooms)) return; keep(mask|1<<i, v.c-10*rpWants(w,room)-(w.prevRoom===room?50:0)+Math.abs(P.rooms.indexOf(room)-w.r)*0.01, {...v.m, [w.r]:room}); });
+  const map={...P.map}, taken={}, todo=P.rows.filter(w=>w.ppl.length && !map[w.r]), B={};
+  Object.keys(map).forEach(r=>{ taken[map[r]]=P.rows[r]; });
+  P.rooms.forEach((room,i)=>{ const b=B[rpBld(room)]=B[rpBld(room)]||{free:[], ends:[]}; if(taken[room]) b.ends.push(rpEnd(taken[room])); else b.free.push({room,i}); });
+  const end=todo.map(rpEnd), first=Math.min(...end);
+  const cost=(w,n,x)=>!rpCan(w,x.room,P.rooms) ? null : -(w.prevRoom===x.room?3000:0)-300*rpWants(w,x.room)+(/^[CD]/.test(x.room)?3*(end[n]-first):0)+Math.abs(x.i-w.r)*0.001;
+  const gap=es=>{ let c=0; for(let a=0;a<es.length;a++) for(let b=a+1;b<es.length;b++) if(es[a]!==es[b]) c+=0.5+Math.abs(es[a]-es[b]); return c; };
+  let dp=new Map([[0,{c:0, up:null, got:[]}]]);   // 入れた段の組み合わせごとに、いちばん良い入れ方。建物を1つずつ進める
+  Object.values(B).forEach(b=>{
+    const C=b.free.map(x=>todo.map((w,n)=>cost(w,n,x))), nx=new Map();
+    dp.forEach((v,mask0)=>{
+      const go=(f,mask,c,es,got)=>{
+        if(f===b.free.length){ const t=c+gap(es), o=nx.get(mask); if(!o || t<o.c) nx.set(mask,{c:t, up:v, got:got.slice()}); return; }
+        go(f+1,mask,c,es,got);
+        C[f].forEach((k,n)=>{ if(k===null || mask>>n&1) return; es.push(end[n]); got.push([todo[n].r,b.free[f].room]); go(f+1,mask|1<<n,c+k,es,got); es.pop(); got.pop(); });
+      };
+      go(0,mask0,v.c,b.ends.slice(),[]);
     });
     dp=nx;
   });
-  let best=null; dp.forEach(v=>{ if(!best || v.c<best.c) best=v; });
-  const got=best ? best.m : {}; Object.assign(map, got);
-  return {map, n:Object.keys(got).length, left:todo.length-Object.keys(got).length};
+  let best=null, bc=0; dp.forEach((v,mask)=>{ let n=0; for(let m=mask;m;m&=m-1) n++; const c=v.c-1e5*n; if(!best || c<bc){ best=v; bc=c; } });
+  let n=0; for(let v=best; v; v=v.up) v.got.forEach(([r,room])=>{ map[r]=room; n++; });
+  return {map, n, left:todo.length-n};
 }
 // 段ごとの確かめ。bad＝登録できない訳・note＝知らせるだけ・plain＝薄い説明
 function rpCheck(P, w){
@@ -6346,14 +6361,14 @@ function rpDay(a){
   const same=!P.draft && P.saved && !diff.length;   // もう確定したとおりになっている
   const day=`<select class="inp rpdsel" data-rp-day aria-label="日">${ds.map(x=>`<option value="${x}"${x===d?' selected':''}>${rpMD(x)}${x===tm?' 明日':''}</option>`).join('')}</select>`;
   const save=RP.saving ? '書いています…' : isTm ? `${esc(a.name)}を確定してルーム表に書く` : `${esc(a.name)}の部屋を確定する`;
-  const head=`<div class="rphead">${day}<span class="sp"></span>${G.none && rpCondSt()==='ok' ? `<button type="button" class="btn" data-act="rw-fill" title="固定・NG に当たらない部屋を、選んでいない段に入れる">残りを自動で入れる</button>`:''}${P.draft?`<button type="button" class="btn" data-act="rw-undo" title="まだ確定していない選びかけを消して、前の中身に戻す">選びかけを消す</button>`:''}<button type="button" class="btn pri" data-act="rw-fix" ${ok && !same && !RP.saving?'':'disabled'}>${save}</button></div>`;
+  const head=`<div class="rphead">${day}<span class="sp"></span>${G.none && rpCondSt()==='ok' ? `<button type="button" class="btn" data-act="rw-fill" title="固定・NG に当たらない部屋を、選んでいない段に入れる。C・D は早く終わる段を先に、同じ建物は終わる時間をそろえる">残りを自動で入れる</button>`:''}${P.draft?`<button type="button" class="btn" data-act="rw-undo" title="まだ確定していない選びかけを消して、前の中身に戻す">選びかけを消す</button>`:''}<button type="button" class="btn pri" data-act="rw-fix" ${ok && !same && !RP.saving?'':'disabled'}>${save}</button></div>`;
   const ban = same ? `<div class="rpban ok">${ico('check',15)}${isTm?'ルーム表に書いてあります':'部屋は決まっています。前の日になったら、もう一度開いてルーム表に書いてください'}</div>`
     : ok ? `<div class="rpban ok">${ico('check',15)}登録できます${G.notes?`（知らせ ${G.notes}件）`:''}${P.saved && !P.draft && diff.length?`。確定したあとにシフトかルーム表が変わっています（${diff.length}か所）`:''}</div>`
     : `<div class="rpban ng">${ico('alert',15)}登録できません　${G.stop.map(esc).join('・')}</div>`;
   const dup=G.dup.length ? `<div class="bkwarn">同じ人が2つの段にいます：${G.dup.map(([n,v])=>`${esc(n)}（${v.join('・')}段）`).join('、')}</div>` : '';
   const row=w=>{
     const c=G.C[w.r];
-    const who=p=>p.who.e==='many' ? `<select class="inp rpwho" data-rp-who="${esc(rpWhoKey(p,w.r))}" aria-label="${esc(p.n)}はだれか"><option value="">だれ？</option>${p.who.c.map(n=>`<option>${esc(n)}</option>`).join('')}</select>` : '';
+    const who=p=>{ const many=p.who.e==='many', cs=many ? p.who.c : p.who.alt; return cs ? `<select class="inp rpwho${many?'':' ok'}" data-rp-who="${esc(rpWhoKey(p,w.r))}" aria-label="${esc(p.n)}はだれか">${many?'<option value="">だれ？</option>':''}${cs.map(n=>`<option${n===p.who.n?' selected':''}>${esc(n)}</option>`).join('')}</select>` : ''; };
     const slot=j=>{ const p=w.ppl.find(o=>o.j===j); if(!p)   /* カットの人は出さない（混乱するため。1週間の表で見る。今野さん 12-04） */ return '<div class="rps"></div>';
       return `<div class="rps"><b>${p.st.from?'<i class="shstay in" title="店泊：前の日から同じ部屋">→</i>':''}${esc(p.who.n||p.n)}</b><span class="t">${esc(p.t.trim())}${p.st.to?'<i class="shstay out" title="店泊：次の日も同じ部屋">→</i>':''}</span><div>${rpChips(p)}</div>${who(p)}</div>`; };
     const msg=c.bad.map(t=>`<div class="rpmsg ng">${ico('alert',13,'lead')}${esc(t)}</div>`).join('')+c.note.map(t=>`<div class="rpmsg hp">${esc(t)}</div>`).join('');
@@ -6381,7 +6396,15 @@ function rpPick(r, room, day){
   const ng=day && room ? (()=>{ const N=rpPlan(a,d); return rpCheck(N,N.rows[r]).bad[0]; })() : '';   // 1週間の表では、訳を知らせで出す
   if(ng) toast(ng, true); else if(msg) toast(msg);
 }
-function rpPickWho(key, name){ const a=rpArea(); if(!a || !name) return; const d=rpDayNow(a), P=rpPlan(a,d); rpPut(d, a, P.map, {...(P.draft && P.draft.who||{}), [key]:name}); render(); }
+// だれかを選んだとき：次の日からも自動で入るように覚える（全員で共有）。前に覚えた人と違うときは、その日の分だけ先に変える
+function rpPickWho(key, name){
+  const a=rpArea(); if(!a || !name) return;
+  const d=rpDayNow(a), P=rpPlan(a,d), lab=key.split('|')[0], k=rwNorm(lab), had=(S.rwNames||{})[k];
+  if(had || P.draft || d===rpTm()) rpPut(d, a, P.map, {...(P.draft && P.draft.who||{}), [key]:name});
+  if(had===name){ render(); return; }
+  enqueue(`「${lab}」は ${name} と覚えました`, ()=>{ S.rwNames={...(S.rwNames||{}), [k]:name}; },
+    ()=>mutateFile('roomnames.json', t=>JSON.stringify({...rpNames(t), [k]:name}, null, 2)+'\n', `dashboard: ルーム割の「${lab}」は ${name}`));
+}
 function rpFillDo(){ const a=rpArea(); if(!a) return; const d=rpDayNow(a), P=rpPlan(a,d), f=rpFill(P); rpPut(d, a, f.map, P.draft && P.draft.who); render(); toast(f.left ? `${f.n}段に入れました。${f.left}段は、入れられる部屋がありませんでした` : `${f.n}段に部屋を入れました`, !!f.left); }
 function rpFixAsk(){
   const a=rpArea(); if(!a || RP.saving) return; const d=rpDayNow(a), P=rpPlan(a,d); if(rpGate(P).stop.length) return;
@@ -8029,7 +8052,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:bf1509d0658d';
+const BUILD = 'AOS_BUILD:16faf9bac8fc';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
