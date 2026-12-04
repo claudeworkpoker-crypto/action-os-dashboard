@@ -630,6 +630,7 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 @media (hover:hover){ .rpsh th button:hover{background:#2a2d33} .rpsh td[data-act]:hover,.rpsh td.rm:hover{box-shadow:inset 0 0 0 2px #6b9bff} }
 .rpsh th i{font-style:normal;font-size:11px;font-weight:600;line-height:17px;padding:0 6px;border-radius:4px;background:#34363d;color:#c9c8c2}
 .rpsh th i.ok{background:#1f4a2c;color:#a5e6b5} .rpsh th i.hp{background:#4d3a10;color:#ffd98a} .rpsh th i.ng{background:#d93a32;color:#fff}
+.rpsh th i.ak{background:none;box-shadow:inset 0 0 0 1px #5a5d66;color:#c9c8c2} .rplg .akl{box-shadow:inset 0 0 0 1px #3f9d5a;color:#8fe0a6;border-radius:4px} .rpsh th i.ak.on{box-shadow:inset 0 0 0 1px #3f9d5a;color:#8fe0a6}
 .rpsh col.c{width:13%} .rpsh .rm{position:relative;text-align:center;font-weight:600;background:#17304d;color:#a9d1ff;border-right-color:#6b6e76}
 .rpsh .rm.e{background:none} .rpsh .rm.no{background:#3d2f10;color:#ffcf75;font-weight:400} .rpsh .rm.bad{background:#d93a32;color:#fff}
 .rpsh .rm select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px} .rpsh .rm:focus-within{box-shadow:inset 0 0 0 2px #6b9bff}
@@ -6184,11 +6185,31 @@ function rpBad(p, room, rooms){
 }
 const rpCan = (w, room, rooms) => w.ppl.every(p=>!rpBad(p, room, rooms));
 const rpWants = (w, room) => w.ppl.filter(p=>p.cond && p.cond.want.includes(room)).length;
+// 前の日の部屋。まだ決めていない日は、その日の案を使う（連泊の人の部屋が、先の日まで続くように。今野さん 12-04）
+let RPC = null;   // 1週間の表を作るあいだだけ、同じ日を何度も数えないように覚える
+function rpPrev(a, y){
+  const k=a.k+y; if(RPC && RPC[k]) return RPC[k];
+  const v=rpDraft(y,a), s=rpSaved(y,a), m=(y>rpToday() && (v||!s) ? rpPlan(a,y) : v||s||{}).map||{}; if(RPC) RPC[k]=m; return m;
+}
+// 泊まる人（水色・✈️）が、前の日に最後にいた段。段が変わっていても、週をまたいでいても（日曜→月曜）名前で探す（今野さん 12-04「前日の最後のルームの場所をしっかり確認」）。無ければ -1
+// 出稼ぎ（✈️）の人は、水色の印がまだ無くても泊まる。ほかの人は、両方の日が水色で、あきが13時間以内のとき（salon-os の weekly_check.py の店泊と同じ）
+function rpLast(yx, o){
+  const trip=/✈/.test(o.n); if(!yx || !yx.tab || !(trip || shBlue(o.bg))) return -1;
+  const L=yx.cells.flatMap((_,k)=>shSlots(yx,k).filter(q=>!q.red && shSame(q.n,o.n)).map(q=>({k, e:(rwParse(q.t)||[0,0])[1], ok:trip || (shBlue(q.bg) && rwParse(q.t) && o.p && o.p[0]+1440-rwParse(q.t)[1]<=780)}))).sort((v,w)=>w.e-v.e)[0];
+  return L && L.ok ? L.k : -1;
+}
+// 泊まる人の段に、前の日と同じ部屋を入れる（空いていて、固定・NG に当たらないとき）
+function rpStay(rows, rooms, map){
+  const used=new Set(Object.values(map));
+  rows.forEach(w=>{ const x=w.prevRoom; if(w.ppl.length && !map[w.r] && x && rooms.includes(x) && !used.has(x) && rpCan(w,x,rooms)){ map[w.r]=x; used.add(x); } });
+}
+// 選びかけに残す分。前の日と同じ部屋は残さない（前の日の部屋を変えたら、一緒に変わるように）
+const rpKeep = (P, map) => Object.fromEntries(Object.entries(map).filter(([r,x])=>{ const w=P.rows[r]; return !(w && w.prevRoom===x && rpCan(w,x,P.rooms)); }));
 // その店のその日の段と割り当て。rows：段ごとの人（all＝カットも・ppl＝出勤だけ）
 function rpPlan(a, d){
   const x=shpDayOf(a, d), rooms=rpRooms(a), saved=rpSaved(d,a), draft=rpDraft(d,a);
   if(!x || !x.tab) return {x, rows:[], map:{}, rooms, saved, draft};
-  const stays=shStays(a), y=shAdd(d,-1), yx=shpDayOf(a,y), prev=((rpDraft(y,a)||rpSaved(y,a))||{}).map||{}, who=(draft&&draft.who)||{}, tbl=d===rpTm() ? rwSheet(rpSid(a)+'1') : null;
+  const stays=shStays(a), y=shAdd(d,-1), yx=shpDayOf(a,y), prev=rpPrev(a,y), who=(draft&&draft.who)||{}, tbl=d===rpTm() ? rwSheet(rpSid(a)+'1') : null;
   const base=(draft||saved||{}).map||{};
   const rows=x.cells.map((_,r)=>{
     const all=shSlots(x,r).map((o,j)=>({...o, j, st:stays[`${d}|${r}|${j}`]||{}})).filter(o=>o.n.trim()||o.t.trim());
@@ -6199,12 +6220,11 @@ function rpPlan(a, d){
       o.cond = o.who.e==='many' || o.who.e==='none' || o.who.e==='empty' ? null : rpCondOf(o.who.n); o.p=rwParse(o.t);
     });
     const ppl=all.filter(o=>!o.red), stay=ppl.some(o=>o.st.from);
-    // 出稼ぎ（✈️）の人は部屋に泊まるので、水色の印がまだ無くても、前の日と同じ部屋にする
-    const trip=ppl.find(o=>/✈/.test(o.n)), from=trip && !stay && yx && yx.tab ? yx.cells.findIndex((_,k)=>shSlots(yx,k).some(o=>!o.red && shSame(o.n,trip.n))) : -1;
-    return {r, all, ppl, stay, trip:!!trip, prevRoom: String((stay ? prev[r] : prev[from])||'')};
+    const trip=ppl.some(o=>/✈/.test(o.n)), from=ppl.map(o=>rpLast(yx,o)).find(k=>k>=0);
+    return {r, all, ppl, stay:stay || (from>=0 && !trip), trip, prevRoom:String(prev[from>=0 ? from : stay ? r : -1]||'')};
   });
   let map;
-  if(draft||saved){ map={}; Object.keys(base).forEach(k=>{ if(rows[k] && rows[k].ppl.length) map[k]=base[k]; }); }   // 出勤の人がいなくなった段の部屋は空ける
+  if(draft||saved){ map={}; Object.keys(base).forEach(k=>{ if(rows[k] && rows[k].ppl.length) map[k]=base[k]; }); if(draft && d>rpToday()) rpStay(rows, rooms, map); }   // 出勤の人がいなくなった段の部屋は空ける
   else if(d>rpToday()) map=rpFirst(rows, rooms); else map={};
   return {x, rows, map, rooms, saved, draft};
 }
@@ -6273,7 +6293,7 @@ function rpCheck(P, w){
       note.push(open.length ? `${p.who.n} の希望の ${open.join('・')} が空いています` : `${p.who.n} の希望は ${want.join('・')}（${want.map(x=>used[x]!==undefined ? `${used[x]+1}段が使用中` : '同じ段の人の条件に合いません')[0]}）`);
     }
   });
-  if(w.prevRoom && room!==w.prevRoom) note.push(`${w.stay?'店泊':'出稼ぎ'}なのに、前の日の ${w.prevRoom} と違います`);
+  if(w.prevRoom && room!==w.prevRoom) note.push(`${w.trip?'出稼ぎ':'店泊'}なのに、前の日の ${w.prevRoom} と違います`);
   return {room, bad, note, plain, none:false};
 }
 // ルーム表に書く形：その店の部屋を全部。段の1〜3列目を、部屋の1〜3枠に入れる（使わない部屋と、カットの枠は空）
@@ -6321,7 +6341,7 @@ function rpWeekTbl(x, a, today, calls){
   const V=calls.filter(v=>v.d===x.d);   // 休みで空いた枠
   const P=rpPlan(a,x.d), next=x.d>today, used=rpUsed(P), C=x.tab ? P.rows.map(w=>next ? rpCheck(P,w) : {room:P.map[w.r]||'', bad:[]}) : [];
   const bad=C.flatMap(c=>c.bad), st=bad.length ? [bad.some(t=>/^(NG |固定)です/.test(t))?'NG あり':'直す所あり','ng'] : rpState(a,x.d,P);
-  const hd=`${rpMD(x.d)}${x.d===today?' 今日':''}${st?`<i class="${st[1]}">${esc(st[0])}</i>`:''}`;
+  const hd=`${rpMD(x.d)}${x.d===today?' 今日':''}${st?`<i class="${st[1]}">${esc(st[0])}</i>`:''}${akChip(a,x.d)}`;
   const th=`<colgroup><col class="c"></colgroup><thead><tr><th colspan="7" class="${x.d===today?'today':''}">${x.tab && next ? `<button type="button" data-act="rw-day" data-d="${x.d}" title="${rpMD(x.d)}の部屋割りを開く">${hd}</button>` : `<span>${hd}</span>`}</th></tr></thead>`;
   if(!x.tab) return `<table class="miss">${th}<tbody>${`<tr><td class="rm e"></td>${'<td></td>'.repeat(6)}</tr>`.repeat(a.rooms)}</tbody></table>`;
   return `<table class="${x.d<today?'past':''}">${th}<tbody>${rpSort(P,V).map(w=>{
@@ -6502,6 +6522,14 @@ function akDiff(){
   if(!RV.loading && Date.now()-Math.max(RV.loadedAt, AK.read||0)>3*60000){ AK.read=Date.now(); setTimeout(()=>rvLoad(true).then(()=>{ if(S.tab==='rw' && !S.modal) render(); }),0); }
   const h=akHid(); return akTodo().flatMap(u=>u.ch).filter(v=>h[v.k]!==v.why.map(g=>g.t).join());
 }
+// 1週間の表の日付の横に出す空き枠。BOK にも出ていれば緑、まだなら灰色（今野さん 12-04）。当日は BOK の時間の中に収まっていれば出ているとみなす
+function akChip(a, d){
+  const g=d>=rpToday() && akDay(a,d); if(!g || !g.length) return '';
+  const wk=RV.rows && rvWeek(), r=wk && RV.rows.find(x=>x.room===a.name && !x.problem), y=r && r.days.find(x=>wk.date(x.day)===d);
+  const B=(y ? y.slots : []).map(v=>String(v??'').trim()).filter(v=>!rvNone(v)), on=d===rpToday() ? g.every(v=>B.some(t=>{ const [s,e]=t.split('-').map(Number); return s<=v.s && (e<=s?e+24:e)>=v.e; })) : B.join()===g.map(v=>v.t).join();
+  const s=rpSaved(d,a), tip=g.map(v=>`${v.t}　${s && s.map[v.r] || (v.r+1)+'段'}${v.nx?`・${v.nx}さんの前`:v.pv?`・${v.pv}さんの後`:''}`).join('\n');
+  return `<i class="ak${on?' on':''}" title="${esc(tip)}">空き ${g.map(v=>esc(v.t)).join('・')}</i>`;
+}
 function akHtml(){
   if(AK.busy) return `<div class="rcb ak"><div class="rch">${ico('refresh',16)}空き枠を最新に更新しています…</div></div>`;
   const L=AK.log, x=a=>`<button type="button" class="rcx" data-act="${a}" aria-label="この知らせを消す" title="この知らせを消す">${ico('x',16)}</button>`;
@@ -6515,9 +6543,10 @@ function akHtml(){
 function rpWeek(c){
   const {d, a, w}=c, ws=a.weeks||[];
   const wk=ws.length>1 ? `<div class="shsegs">${rpSeg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk]))}</div>` : '';
-  const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）<br>日付を押す：その日の部屋割りを開いて、確定する</div></div>`;
+  const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><span><b class="akl">空き</b>3時間以上入れる時間（緑は BOK に出ている）</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）<br>日付を押す：その日の部屋割りを開いて、確定する</div></div>`;
   const calls=rcList(a);
-  return `${wk}${akHtml()}${calls.map(rcHtml).join('')}<div class="rpwk"><div class="rpsh">${w.days.map(x=>rpWeekTbl(x,a,d.today,calls)).join('')}${lg}</div></div>`;
+  RPC={}; const tb=w.days.map(x=>rpWeekTbl(x,a,d.today,calls)).join(''); RPC=null;
+  return `${wk}${akHtml()}${calls.map(rcHtml).join('')}<div class="rpwk"><div class="rpsh">${tb}${lg}</div></div>`;
 }
 const rpSeg = items => `<div class="vseg sm" role="tablist">${items.map(([act,k,v,l,on])=>`<button type="button" role="tab" class="${on?'on':''}" data-act="${act}" data-${k}="${v}" aria-selected="${on}">${l}</button>`).join('')}</div>`;
 
@@ -6576,7 +6605,7 @@ function rpPick(r, room, day){
   const a=rpArea(); if(!a) return; const d=day||rpDayNow(a), P=rpPlan(a,d), map={...P.map}; let msg='';
   if(room) Object.keys(map).forEach(k=>{ if(+k!==r && map[k]===room){ msg=`${room} を ${+k+1}段から移しました（${+k+1}段は、部屋を選び直してください）`; delete map[k]; } });
   if(room) map[r]=room; else delete map[r];
-  rpPut(d, a, map, P.draft && P.draft.who); render();
+  rpPut(d, a, rpKeep(P,map), P.draft && P.draft.who); render();
   const ng=day && room ? (()=>{ const N=rpPlan(a,d); return rpCheck(N,N.rows[r]).bad[0]; })() : '';   // 1週間の表では、訳を知らせで出す
   if(ng) toast(ng, true); else if(msg) toast(msg);
 }
@@ -6584,12 +6613,12 @@ function rpPick(r, room, day){
 function rpPickWho(key, name){
   const a=rpArea(); if(!a || !name) return;
   const d=rpDayNow(a), P=rpPlan(a,d), lab=key.split('|')[0], k=rwNorm(lab), had=(S.rwNames||{})[k];
-  if(had || P.draft || d===rpTm()) rpPut(d, a, P.map, {...(P.draft && P.draft.who||{}), [key]:name});
+  if(had || P.draft || d===rpTm()) rpPut(d, a, rpKeep(P,P.map), {...(P.draft && P.draft.who||{}), [key]:name});
   if(had===name){ render(); return; }
   enqueue(`「${lab}」は ${name} と覚えました`, ()=>{ S.rwNames={...(S.rwNames||{}), [k]:name}; },
     ()=>mutateFile('roomnames.json', t=>JSON.stringify({...rpNames(t), [k]:name}, null, 2)+'\n', `dashboard: ルーム割の「${lab}」は ${name}`));
 }
-function rpFillDo(){ const a=rpArea(); if(!a) return; const d=rpDayNow(a), P=rpPlan(a,d), f=rpFill(P); rpPut(d, a, f.map, P.draft && P.draft.who); render(); toast(f.left ? `${f.n}段に入れました。${f.left}段は、入れられる部屋がありませんでした` : `${f.n}段に部屋を入れました`, !!f.left); }
+function rpFillDo(){ const a=rpArea(); if(!a) return; const d=rpDayNow(a), P=rpPlan(a,d), f=rpFill(P); rpPut(d, a, rpKeep(P,f.map), P.draft && P.draft.who); render(); toast(f.left ? `${f.n}段に入れました。${f.left}段は、入れられる部屋がありませんでした` : `${f.n}段に部屋を入れました`, !!f.left); }
 function rpFixAsk(){
   const a=rpArea(); if(!a || RP.saving) return; const d=rpDayNow(a), P=rpPlan(a,d); if(rpGate(P).stop.length) return;
   const isTm=d===rpTm(), diff=isTm ? rpDiff(a,P) : [], lose=diff.filter(x=>x.was);
@@ -8170,7 +8199,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:f79b5c42a295';
+const BUILD = 'AOS_BUILD:8466cc71ec4e';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
