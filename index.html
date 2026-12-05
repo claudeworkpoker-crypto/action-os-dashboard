@@ -1170,28 +1170,30 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
   html,body.rwprinting{margin:0 !important;padding:0 !important;background:#fff !important;height:auto !important;min-height:0 !important}
   body.rwprinting > *:not(#rwprint){display:none !important}
   body.rwprinting #rwprint{display:block}
-  #rwprint{width:210mm;height:296mm;box-sizing:border-box;padding:10mm;overflow:hidden;break-inside:avoid;page-break-inside:avoid;font-family:"BIZ UDPGothic","BIZ UDPゴシック","Hiragino Sans","Yu Gothic",sans-serif;color:#1a1a1a;line-height:1.2;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #rwprint{width:210mm;height:296mm;box-sizing:border-box;padding:10mm;overflow:hidden;break-inside:avoid;page-break-inside:avoid;font-family:"Klee One","BIZ UDPGothic","BIZ UDPゴシック","Hiragino Sans","Yu Gothic",sans-serif;color:#1a1a1a;line-height:1.2;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #rwprint .phd{display:flex;align-items:flex-end;justify-content:space-between;height:11mm;box-sizing:border-box;border-bottom:0.7mm solid #1a1a1a;padding-bottom:1.5mm;margin-bottom:3mm}
-  #rwprint .pt{font-size:18pt;font-weight:700;letter-spacing:.04em;line-height:1}
-  #rwprint .pd{font-size:15pt;font-weight:700;line-height:1}
+  #rwprint .pt{font-size:18pt;font-weight:600;letter-spacing:.04em;line-height:1}
+  #rwprint .pd{font-size:15pt;font-weight:600;line-height:1}
   #rwprint .pcols{display:flex;gap:4mm;align-items:flex-start}
   #rwprint .pcols > div{flex:1 1 0;min-width:0}
   #rwprint table{width:100%;border-collapse:collapse;table-layout:fixed}
   #rwprint col.p1{width:22%} #rwprint col.p2{width:31%} #rwprint col.p3{width:24%}   /* 時間は「15-21.5」も切れない幅に（今野さん 12-04）。もっと長いものは rwPrintFit で文字を小さくする */
   #rwprint th,#rwprint td{box-sizing:border-box;border:0.25mm solid #9aa3ad;padding:0 1.6mm;height:var(--rh,6.4mm);line-height:calc(var(--rh,6.4mm) - 0.5mm);font-size:var(--fs,10.5pt);color:#1a1a1a;white-space:nowrap;overflow:hidden;font-weight:400;text-align:left}
-  /* 地域で色分け：北千住＝紺・柏＝緑。名前と時間は太字、ルーム名は大きく、空いている枠は薄い灰色（2026-12-03 社長：2案） */
-  #rwprint th.area{color:#fff;font-weight:700;letter-spacing:.06em;font-size:calc(var(--fs,10.5pt) * 1.05)}
+  /* 地域で色分け：北千住＝紺・柏＝緑。ルーム名は大きく、空いている枠は薄い灰色（2026-12-03 社長：2案）
+     文字は教科書体（Klee One。手書きに近い形）。名前は 600 で大きめ（12pt の表で 13.5pt）、時間は 400 で少し小さめ（11.5pt）。太いゴシックはやめた（2026-12-05 社長：D案） */
+  #rwprint th.area{color:#fff;font-weight:600;letter-spacing:.06em;font-size:calc(var(--fs,10.5pt) * 1.05)}
   #rwprint table.pk th.area{background:#1f3a68;border-color:#1f3a68}
   #rwprint table.ps th.area{background:#1f5e3a;border-color:#1f5e3a}
-  #rwprint th.sub{background:#f4f4f4;font-weight:700;text-align:center;font-size:calc(var(--fs,10.5pt) * .86)}
-  #rwprint td.rm{font-weight:700;text-align:center;font-size:calc(var(--fs,10.5pt) * 1.12)}
+  #rwprint th.sub{background:#f4f4f4;font-weight:600;text-align:center;font-size:calc(var(--fs,10.5pt) * .86)}
+  #rwprint td.rm{font-weight:600;text-align:center;font-size:calc(var(--fs,10.5pt) * 1.083)}
   #rwprint table.pk td.rm{background:#e3ebf7;color:#1f3a68}
   #rwprint table.ps td.rm{background:#e2f1e7;color:#1f5e3a}
-  #rwprint td.nm,#rwprint td.tm{font-weight:700}
+  #rwprint td.nm{font-weight:600;font-size:calc(var(--fs,10.5pt) * 1.125)}
+  #rwprint td.tm{font-weight:400;font-size:calc(var(--fs,10.5pt) * .958)}
   #rwprint tr.em td:not(.rm){background:#f4f4f4}
   /* ¥ は欄の中の箱に置く（欄そのものを position:relative にすると、印刷で部屋ごとの区切り線が消える。2026-12-03 社長） */
   #rwprint td.rm .rmb{position:relative;display:flex;align-items:center;justify-content:center;height:calc(var(--rh,6.4mm) * var(--n,1) - 1mm)}
-  #rwprint td.rm .pyen{position:absolute;top:0.3mm;left:-0.4mm;line-height:1;font-weight:700;font-size:calc(var(--fs,10.5pt) * .95)}
+  #rwprint td.rm .pyen{position:absolute;top:0.3mm;left:-0.4mm;line-height:1;font-weight:600;font-size:calc(var(--fs,10.5pt) * .95)}
   #rwprint tr.g td{border-top:0.6mm solid #1a1a1a}   /* 部屋ごとの区切り。0.5mm だと細い線と同じ太さに丸められて出ないことがある（2026-12-03） */
   #rwprint table.pk tr.g td{border-top-color:#1f3a68}
   #rwprint table.ps tr.g td{border-top-color:#1f5e3a}
@@ -7348,20 +7350,21 @@ function rpPrintDay(ok){
   rwPrintOut(shpDateJa(d), T.k||null, T.s||null);
 }
 // 欄からはみ出す名前と時間（「13.5-20.5」など）は、その欄だけ文字を小さくして収める（切れると時間が読めない。今野さん 12-04）。表の幅＝(210−余白20−間4)÷2＝93mm
+// 名前は fs×1.125 の 600・時間は fs×0.958 の 400（上の #rwprint td.nm・td.tm と同じ）
 function rwPrintFit(box, fs){
-  const cx=document.createElement('canvas').getContext('2d'); cx.font=`700 ${fs}pt "BIZ UDPGothic","BIZ UDPゴシック","Hiragino Sans","Yu Gothic",sans-serif`;
-  box.querySelectorAll('td.nm,td.tm').forEach(td=>{ const w=cx.measureText(td.textContent).width*25.4/96, max=td.classList.contains('tm') ? 93*0.24-2 : 93*0.31-4; if(w>max) td.style.fontSize=(fs*max/w).toFixed(2)+'pt'; });
+  const cx=document.createElement('canvas').getContext('2d'), F='"Klee One","BIZ UDPGothic","BIZ UDPゴシック","Hiragino Sans","Yu Gothic",sans-serif';
+  box.querySelectorAll('td.nm,td.tm').forEach(td=>{ const tm=td.classList.contains('tm'), sz=fs*(tm ? .958 : 1.125); cx.font=`${tm?400:600} ${sz}pt ${F}`; const w=cx.measureText(td.textContent).width*25.4/96, max=tm ? 93*0.24-2 : 93*0.31-4; if(w>max) td.style.fontSize=(sz*max/w).toFixed(2)+'pt'; });
 }
 // 印刷の本体：d＝見出しの日付（12月4日（金））、k＝北千住・sh＝柏の表（rwPrintTable に渡す形）。翌日のルーム割り当て（週間シフト）からも使う
 async function rwPrintOut(d, k, sh){
-  if(!document.getElementById('rwfont')){ const l=document.createElement('link'); l.id='rwfont'; l.rel='stylesheet'; l.href='https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap'; document.head.appendChild(l); }
+  if(!document.getElementById('rwfont')){ const l=document.createElement('link'); l.id='rwfont'; l.rel='stylesheet'; l.href='https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=swap'; document.head.appendChild(l); }
   let box=document.getElementById('rwprint'); if(!box){ box=document.createElement('div'); box.id='rwprint'; document.body.appendChild(box); }
   box.innerHTML=`<div class="phd"><span class="pt">ルーム割</span><span class="pd">${esc(d)}</span></div><div class="pcols"><div>${rwPrintTable(k,'k')}</div><div>${rwPrintTable(sh,'s')}</div></div>`;
   // 1枚に収める：多いほうの表の行の数（地域名・見出しの2行を足す）から、行の高さと文字の大きさを決める。使える高さ＝297mm−余白20mm−見出し14mm−ゆとり2mm
   const rows=Math.max(...[k,sh].map(x=>x&&!x.missing ? x.rooms.reduce((n,r)=>n+r.slots.length,0) : 0)) + 2;
   const rh=Math.min(7.5, 261/Math.max(rows,1)), fs=Math.min(12, 12*rh/6.87);   // 北千住12室なら 6.87mm・12pt（2026-12-03 社長：文字を大きく）
   box.style.setProperty('--rh', rh.toFixed(2)+'mm'); box.style.setProperty('--fs', fs.toFixed(2)+'pt');
-  try{ await Promise.race([Promise.all([document.fonts.load('400 12px "BIZ UDPGothic"'), document.fonts.load('700 12px "BIZ UDPGothic"')]), new Promise(r=>setTimeout(r,2500))]); }catch{}   // 文字が読めなくても、いつもの文字で印刷する
+  try{ await Promise.race([Promise.all([document.fonts.load('400 12px "Klee One"'), document.fonts.load('600 12px "Klee One"')]), new Promise(r=>setTimeout(r,2500))]); }catch{}   // 文字が読めなくても、いつもの文字で印刷する
   rwPrintFit(box, fs);
   const done=()=>{ document.body.classList.remove('rwprinting'); window.removeEventListener('afterprint', done); };
   document.body.classList.add('rwprinting'); window.addEventListener('afterprint', done);
@@ -8820,7 +8823,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:40cfad87517b';
+const BUILD = 'AOS_BUILD:37c16600ee40';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
