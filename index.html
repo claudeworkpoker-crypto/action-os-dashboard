@@ -1149,6 +1149,11 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .shpdfin .shpdfh small{margin-left:auto;font-size:12px;color:#9a9992}
 .shpdfin .rpsh{min-width:0} .shpdfin .rpsh table{font-size:13px} .shpdfin .rpsh td{height:23px;padding:0 5px}
 .shpdfin .rpsh select{display:none}
+.rtgimgs{display:flex;gap:12px;flex-wrap:wrap}
+.rtgimg{display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:var(--sub);font-size:12px}
+.rtgimg img{display:block;max-height:230px;max-width:100%;border:1px solid var(--line);border-radius:6px;background:#0e0f11}
+.rtgto{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+.rtgchs{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:10px} .rtgch.on{box-shadow:inset 0 0 0 2px var(--accent,#6b9bff)}
 @media print{
   html:has(body.shpdfing){background:#0e0f11 !important}   /* 紙の下の端に白い線が出ないように */
   body.shpdfing{margin:0 !important;padding:0 !important;background:#0e0f11 !important;height:auto !important;min-height:0 !important}
@@ -6415,12 +6420,12 @@ function rpSort(P, V){
   const at=w=>{ const i=w.ppl.length || V.some(v=>v.r===w.r) ? P.rooms.indexOf(P.saved.map[w.r]) : -1; return i<0 ? 1000+(w.ppl.length?0:100)+w.r : i; };
   return [...P.rows].sort((v,w)=>at(v)-at(w));
 }
-function rpWeekTbl(x, a, today, calls){
+function rpWeekTbl(x, a, today, calls, img){   // img：Telegram に送る画像用（「今日」の色と文字を出さない）
   const V=calls.filter(v=>v.d===x.d);   // 休みで空いた枠
   const P=rpPlan(a,x.d), next=x.d>today, used=rpUsed(P), C=x.tab ? P.rows.map(w=>next ? rpCheck(P,w) : {room:P.map[w.r]||'', bad:[]}) : [];
   const bad=C.flatMap(c=>c.bad), st=bad.length ? [bad.some(t=>/^(NG |固定)です/.test(t))?'NG あり':'直す所あり','ng'] : rpState(a,x.d,P);
-  const hd=`${rpMD(x.d)}${x.d===today?' 今日':''}${st?`<i class="${st[1]}">${esc(st[0])}</i>`:''}${akChip(a,x.d)}`;
-  const th=`<colgroup><col class="c"></colgroup><thead><tr><th colspan="7" class="${x.d===today?'today':''}">${x.tab && x.d>=today ? `<button type="button" data-act="rw-day" data-d="${x.d}" title="${rpMD(x.d)}の部屋割りを開く">${hd}</button>` : `<span>${hd}</span>`}</th></tr></thead>`;
+  const hd=`${rpMD(x.d)}${x.d===today && !img?' 今日':''}${st?`<i class="${st[1]}">${esc(st[0])}</i>`:''}${akChip(a,x.d)}`;
+  const th=`<colgroup><col class="c"></colgroup><thead><tr><th colspan="7" class="${x.d===today && !img?'today':''}">${x.tab && x.d>=today ? `<button type="button" data-act="rw-day" data-d="${x.d}" title="${rpMD(x.d)}の部屋割りを開く">${hd}</button>` : `<span>${hd}</span>`}</th></tr></thead>`;
   if(!x.tab) return `<table class="miss">${th}<tbody>${`<tr><td class="rm e"></td>${'<td></td>'.repeat(6)}</tr>`.repeat(a.rooms)}</tbody></table>`;
   return `<table class="${x.d<today?'past':''}">${th}<tbody>${rpSort(P,V).map(w=>{
     const c=C[w.r], on=w.ppl.length, cls=!on?'e':c.bad.length?'bad':c.room?'':next?'no':'e', tip=c.bad.length?` title="${esc(c.bad.join('\n'))}"`:'';
@@ -6623,8 +6628,9 @@ function rpWeek(c){
   const pdf=`<button type="button" class="btn sm shplanb" data-act="rw-pdf" title="この店のこの週の表を、この見た目のまま A4 1枚の PDF にする（印刷の画面で「PDFに保存」）">${ico('filedown',15)}PDFで保存</button>`;
   const all=rpAllDays(w), cs=rpCondSt();
   const allb=all.length ? `<button type="button" class="btn sm pri rpallb" data-act="rw-all" ${cs==='ok' && !RP.saving?'':'disabled'} title="${cs==='ok' ? `${rpMD(all[0])}〜${rpMD(all[all.length-1])}を、日ごとに「残りを自動で入れる」→「確定する」まで順に行います。決めてある部屋はそのまま` : 'セラピストDB の固定・NG を読めてから押せます'}">${ico('check',15)}この週をまとめて組む</button>` : '';
-  const wk=`<div class="shsegs">${ws.length>1 ? rpSeg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk])) : ''}${allb}${pdf}</div>`;
-  const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><span><b class="akl">空き</b>3時間以上入れる時間（緑は BOK に出ている）</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）<br>日付を押す：その日の部屋割りを開いて、確定する（今日は見る・印刷だけ）</div></div>`;
+  const tg=htgOn() ? `<button type="button" class="btn sm shplanb" data-act="rw-tg" title="北千住・柏のこの週の表を画像にして、文と一緒に Telegram のグループへ送る（送る前に画像と文を確かめます）">${ico('send',15)}Telegram に送る</button>` : '';
+  const wk=`<div class="shsegs">${ws.length>1 ? rpSeg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk])) : ''}${allb}${pdf}${tg}</div>`;
+  const lg='<div class="rplg"></div>';   // 見方は出さない（2026-12-05 社長「ここはいらんわ」「枠は普通にあっていいんだけど、中身は空欄でいい」。7日の表の横の8つ目の枠は残す）
   const calls=rcList(a);
   RPC={}; const tb=w.days.map(x=>rpWeekTbl(x,a,d.today,calls)).join(''); RPC=null;
   return `${wk}${akHtml()}${calls.map(rcHtml).join('')}<div class="rpwk"><div class="rpsh">${tb}${lg}</div></div>`;
@@ -6889,17 +6895,21 @@ async function rwPrint(ok){
 // 1週間の表を、画面の見た目のまま（黒い表・部屋の欄・まだ・空き）A4 縦1枚の PDF にする（2026-12-05 社長「来週1週間の週間シフトを柏と北千住、それぞれPDFで保存」「この見た目のままで1週間分」）
 // 出している店と週の1枚。印刷の画面で「PDFに保存」を選ぶ（ファイル名は「週間シフト_北千住_12月7日〜12月13日」）。表は幅を決めて組み、紙に収まる大きさに縮める
 const SHPDF_W = 194*96/25.4, SHPDF_H = 280*96/25.4;   // 使える幅・高さ（px）＝A4（210×296mm）から余白 8mm を除いた分
+// 店・週の表の中身（PDF と Telegram の画像で同じ。img のときは読んだ時刻と「今日」の色を出さない）
+const RP_LG_OUT='<div class="rplg"></div>';   // 見方の欄は枠だけ（画面と同じ。2026-12-05 社長「中身は空欄でいい」）
+function rpWeekInner(a, w, img){
+  const s=bk('shift'), calls=rcList(a), now=new Date(), d0=w.days[0].d, d1=w.days[w.days.length-1].d;
+  RPC={}; const tb=w.days.map(x=>rpWeekTbl(x,a,(s.data||{}).today,calls,img)).join(''); RPC=null;
+  return `<div class="shpdfh"><b>週間シフト</b><span class="ar">${esc(a.name)}</span><span>${esc(shpDateJa(d0))}〜${esc(shpDateJa(d1))}</span>${img?'':`<small>${now.getMonth()+1}/${now.getDate()} ${esc(s.at||hmNow())} に読んだ中身</small>`}</div><div class="rpsh">${tb}${RP_LG_OUT}</div>`;
+}
+// 幅：時間の欄（「10.5-16.5」など）が切れない一番狭い幅を、画面の外で組んで探す
+function rpFitW(m){ let W=900; for(; W<1400; W+=50){ m.style.width=W+'px'; if(![...m.querySelectorAll('.rpsh td')].some(td=>td.scrollWidth>td.clientWidth+1)) break; } m.style.width=W+'px'; return W; }
 function rpWeekPdf(){
   const c=shCur(); if(!c || !c.w || !c.a) return;
-  const {d, a, w}=c, s=bk('shift'), calls=rcList(a);
-  RPC={}; const tb=w.days.map(x=>rpWeekTbl(x,a,d.today,calls)).join(''); RPC=null;
-  const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><span><b class="akl">空き</b>3時間以上入れる時間（緑は BOK に出ている）</span></div>`;
-  const md=x=>{ const p=shP(x); return `${p[1]}月${p[2]}日`; }, d0=w.days[0].d, d1=w.days[w.days.length-1].d, now=new Date();
-  const inner=`<div class="shpdfh"><b>週間シフト</b><span class="ar">${esc(a.name)}</span><span>${esc(shpDateJa(d0))}〜${esc(shpDateJa(d1))}</span><small>${now.getMonth()+1}/${now.getDate()} ${esc(s.at||hmNow())} に読んだ中身</small></div><div class="rpsh">${tb}${lg}</div>`;
-  // 幅：時間の欄（「10.5-16.5」など）が切れない一番狭い幅を、画面の外で組んで探す
+  const {a, w}=c, inner=rpWeekInner(a, w, false);
+  const md=x=>{ const p=shP(x); return `${p[1]}月${p[2]}日`; }, d0=w.days[0].d, d1=w.days[w.days.length-1].d;
   const m=document.createElement('div'); m.className='shpdfin'; m.style.cssText='position:absolute;left:-99999px;top:0;visibility:hidden'; m.innerHTML=inner; document.body.appendChild(m);
-  let W=900; for(; W<1400; W+=50){ m.style.width=W+'px'; if(![...m.querySelectorAll('.rpsh td')].some(td=>td.scrollWidth>td.clientWidth+1)) break; }
-  m.style.width=W+'px'; const z=Math.min(SHPDF_W/W, SHPDF_H/m.offsetHeight); m.remove();
+  const W=rpFitW(m), z=Math.min(SHPDF_W/W, SHPDF_H/m.offsetHeight); m.remove();
   let box=document.getElementById('shpdf'); if(!box){ box=document.createElement('div'); box.id='shpdf'; document.body.appendChild(box); }
   box.innerHTML=`<div class="shpdfin" style="width:${W}px;zoom:${z.toFixed(4)}">${inner}</div>`;
   const title=document.title, done=()=>{ document.body.classList.remove('shpdfing'); document.title=title; window.removeEventListener('afterprint', done); };
@@ -6908,6 +6918,137 @@ function rpWeekPdf(){
   window.print();
   setTimeout(done, 1500);   // afterprint が来ない端末でも元に戻す
 }
+// ----- 週間シフトを画像にして Telegram へ送る -----
+// 2026-12-05 社長「Telegramのあるグループに、画像化した北千住と柏のシフトを添付して送りたくて、それにこの文章もつけてほしい」→ ボット「お知らせ」が送る・画像は画面と同じ中身。
+// 選んでいる週の北千住・柏の表を1枚ずつ PNG にして（PDF と同じ組み方）、窓口（gas/telegram）の sendPhotos で「シフト共有・Friendルーム情報」へ。
+// 送り先は窓口が持つ（SHIFT_CHAT_ID）。まだ無いときは、この窓の「送り先を選ぶ」で、ボットが招かれたグループから選ぶ
+const RTG={last:'', at:0, urls:[]};
+async function htgCall(body){
+  // text/plain で送ると、Apps Script へ事前確認なしで届く（パスワード表と同じ）
+  const r=await fetch(S.htg.url,{method:'POST', body:JSON.stringify({key:S.htg.key, ...body}), redirect:'follow'});
+  if(!r.ok) throw new Error(`窓口に接続できませんでした（${r.status}）`);
+  return r.json().catch(()=>{ throw new Error('窓口の返事を読めませんでした'); });
+}
+// 画面に組んだ表を、そのまま canvas に描いて PNG にする（塗り・線・角丸の印・文字。表の線は、重なったら上・左の線が勝つ）
+async function domPng(root, maxSide=2560){
+  if(document.fonts && document.fonts.ready) await document.fonts.ready;
+  const R=root.getBoundingClientRect(), k=Math.min(2, maxSide/Math.max(R.width, R.height));
+  const cv=document.createElement('canvas'); cv.width=Math.round(R.width*k); cv.height=Math.round(R.height*k);
+  const g=cv.getContext('2d'); g.scale(k,k); g.translate(-R.left,-R.top);
+  const clear=c=>!c || c==='transparent' || /rgba\([^)]*,\s*0\)$/.test(c);
+  const box=(r,rad)=>{ g.beginPath(); if(rad>0 && g.roundRect) g.roundRect(r.left,r.top,r.width,r.height,rad); else g.rect(r.left,r.top,r.width,r.height); };
+  const lines=[[],[]], texts=[];
+  const walk=(el, alpha)=>{
+    const cs=getComputedStyle(el); if(cs.display==='none') return;
+    const a=alpha*(cs.opacity===''?1:Number(cs.opacity)), r=el.getBoundingClientRect(), rad=parseFloat(cs.borderTopLeftRadius)||0;
+    g.globalAlpha=a;
+    if(!clear(cs.backgroundColor)){ g.fillStyle=cs.backgroundColor; box(r,rad); g.fill(); }
+    const sh=cs.boxShadow;   // 内側の枠（「空き」の印など）：inset 0 0 0 Npx
+    if(sh && sh!=='none' && /inset/.test(sh)){
+      const col=(sh.match(/rgba?\([^)]*\)/)||[])[0], n=(sh.replace(/rgba?\([^)]*\)/,'').match(/-?[\d.]+px/g)||[]).map(parseFloat);
+      if(col && n.length>=4 && !n[0] && !n[1] && !n[2] && n[3]>0){ g.strokeStyle=col; g.lineWidth=n[3]; box({left:r.left+n[3]/2, top:r.top+n[3]/2, width:r.width-n[3], height:r.height-n[3]}, Math.max(0,rad-n[3]/2)); g.stroke(); }
+    }
+    const t=/^T[DH]$/.test(el.tagName) && el.closest('table'), cell=!!t && getComputedStyle(t).borderCollapse==='collapse';
+    ['Top','Right','Bottom','Left'].forEach((sd,i)=>{
+      const bw=parseFloat(cs[`border${sd}Width`])||0, st=cs[`border${sd}Style`], c=cs[`border${sd}Color`]; if(!bw || st==='none' || st==='hidden' || clear(c)) return;
+      const o=cell ? bw/2 : 0, q=i===0 ? [r.left, r.top-o, r.width, bw] : i===1 ? [r.right-bw+o, r.top, bw, r.height] : i===2 ? [r.left, r.bottom-bw+o, r.width, bw] : [r.left-o, r.top, bw, r.height];
+      if(cell) lines[i===0||i===3 ? 0 : 1].push([c,a,...q]); else { g.fillStyle=c; g.fillRect(...q); }
+    });
+    for(const n of el.childNodes){ if(n.nodeType===1) walk(n,a); else if(n.nodeType===3 && n.data.trim()) texts.push([n,cs,a]); }
+  };
+  walk(root, 1);
+  lines.forEach(L=>L.forEach(([c,a,...q])=>{ g.globalAlpha=a; g.fillStyle=c; g.fillRect(...q); }));
+  const rg=document.createRange();
+  texts.forEach(([n,cs,a])=>{   // 1文字ずつ、画面で置かれた場所に描く（字間・詰め・折り返しもそのまま）
+    g.globalAlpha=a; g.fillStyle=cs.color; g.font=`${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; g.textBaseline='alphabetic';
+    const m=g.measureText('あ'), fs=parseFloat(cs.fontSize)||13, asc=m.fontBoundingBoxAscent ?? fs*.88, dsc=m.fontBoundingBoxDescent ?? fs*.12, t=n.data;
+    for(let i=0; i<t.length; i++){
+      const cc=t.charCodeAt(i), j=cc>=0xd800 && cc<0xdc00 ? i+2 : i+1, ch=t.slice(i,j);
+      if(!/\s/.test(ch)){ rg.setStart(n,i); rg.setEnd(n,Math.min(j,t.length)); const q=rg.getClientRects()[0]; if(q && q.width>0) g.fillText(ch, q.left, q.top+(q.height-asc-dsc)/2+asc); }
+      i=j-1;
+    }
+  });
+  g.globalAlpha=1;
+  return new Promise((ok,ng)=>cv.toBlob(b=>b ? ok({blob:b, w:cv.width, h:cv.height}) : ng(new Error('画像を作れませんでした')), 'image/png'));
+}
+async function rpWeekImg(a, w){
+  const m=document.createElement('div'); m.className='shpdfin shimg'; m.style.cssText='position:absolute;left:-99999px;top:0;padding:18px 20px 20px'; m.innerHTML=rpWeekInner(a, w, true); document.body.appendChild(m);
+  try{
+    rpFitW(m);
+    const {blob, w:pw, h:ph}=await domPng(m);
+    const b64=await new Promise((ok,ng)=>{ const fr=new FileReader(); fr.onload=()=>ok(String(fr.result).split(',')[1]||''); fr.onerror=()=>ng(new Error('画像を読めませんでした')); fr.readAsDataURL(blob); });
+    const url=URL.createObjectURL(blob); RTG.urls.push(url);
+    return {name:a.name, url, b64, size:blob.size, w:pw, h:ph};
+  }finally{ m.remove(); }
+}
+async function rpTgOpen(){
+  const c=shCur(), s=bk('shift').data; if(!c || !c.w || !s) return;
+  if(!htgOn()) return toast('この端末は Telegram の窓口につながっていません（↻ で読み直してください）', true);
+  const mon=c.w.monday, ws=(s.areas||[]).map(a=>[a, (a.weeks||[]).find(x=>x.monday===mon)]).filter(([,w])=>w && w.days.some(x=>x.tab));
+  if(!ws.length) return toast('この週の週間シフトがありません', true);
+  RTG.urls.forEach(u=>URL.revokeObjectURL(u)); RTG.urls=[];
+  const md=x=>{ const p=shP(x); return `${p[1]}/${p[2]}`; }, nx=c.wk>0 ? '来週' : '今週', d0=c.w.days[0].d, d1=c.w.days[c.w.days.length-1].d;
+  const m={type:'rwtg', step:'send', mon, text:`${nx}のシフトです！\n${md(d0)}-${md(d1)}\nささやき\n${nx}もよろしくお願い致します！`, chat:'', pinging:true, imgs:null, error:''};
+  S.modal=m; render();
+  htgCall({action:'ping'}).then(j=>{
+    if(S.modal!==m) return; m.pinging=false;
+    if(!j.ok) m.error=j.error||'窓口に断られました';
+    else if(!('shift' in j)){ m.old=true; m.error='Telegram の窓口（gas/telegram）が古いままなので、画像を送れません。窓口を新しくしてください（SETUP.md の手順16）'; }
+    else { m.chat=j.shift||''; if(!m.chat) m.step='pick'; }
+    render();
+  }).catch(e=>{ if(S.modal!==m) return; m.pinging=false; m.error=e.message; render(); });
+  try{
+    const out=[]; for(const [a,w] of ws) out.push(await rpWeekImg(a,w));
+    if(S.modal===m) m.imgs=out;
+  }catch(e){ console.warn(e); if(S.modal===m) m.imgErr=`画像を作れませんでした（${e.message}）`; }
+  if(S.modal===m) render();
+}
+async function rpTgSend(){
+  const m=S.modal; if(!m || m.type!=='rwtg' || m.saving || !m.imgs || !m.chat || m.old) return;
+  const text=m.text.trim(), fp=`${m.mon}|${text}|${m.imgs.map(x=>x.size).join(',')}`;
+  if(RTG.last===fp && Date.now()-RTG.at<60000){ m.error='同じ画像と文を、さっき送りました'; render(); return; }   // 連打で二重に流さない
+  m.saving=true; m.error=''; render();
+  try{
+    const j=await htgCall({action:'sendPhotos', to:'shift', caption:text, photos:m.imgs.map(x=>x.b64)});
+    if(!j.ok){ if(j.dup){ RTG.last=fp; RTG.at=Date.now(); } if(j.noChat){ m.chat=''; m.step='pick'; } throw new Error(j.error||'送れませんでした'); }
+    RTG.last=fp; RTG.at=Date.now();
+    if(S.modal===m) S.modal=null;
+    toast(`${m.imgs.map(x=>x.name).join('・')}の週間シフトを、Telegram の「${j.chat||m.chat}」に送りました`);
+  }catch(e){ m.error=`送れませんでした（${e.message}）`; if(S.modal!==m) toast(m.error, true); }
+  finally{ m.saving=false; render(); }
+}
+async function rpTgFind(){
+  const m=S.modal; if(!m || m.type!=='rwtg' || m.finding) return; m.finding=true; m.error=''; render();
+  try{ const j=await htgCall({action:'chats'}); if(!j.ok) throw new Error(j.error||'グループを読めませんでした'); m.chats=j.chats||[]; m.now=j.now||''; m.bot=j.bot||''; }
+  catch(e){ m.error=e.message; }
+  finally{ m.finding=false; render(); }
+}
+async function rpTgSet(id){
+  const m=S.modal; if(!m || m.type!=='rwtg' || m.setting || !id) return; m.setting=id; m.error=''; render();
+  try{ const j=await htgCall({action:'setChat', to:'shift', chat_id:id}); if(!j.ok) throw new Error(j.error||'送り先を決められませんでした'); m.chat=j.chat||'（名前なし）'; m.step='send'; toast(`週間シフトの送り先を「${m.chat}」にしました`); }
+  catch(e){ m.error=e.message; }
+  finally{ m.setting=''; render(); }
+}
+BK_MODAL.rwtg = m => {
+  const err=m.error ? `<div class="rverr">${esc(m.error)}</div>` : '';
+  if(m.step==='pick'){
+    const L=m.chats, list=!L ? '' : L.length
+      ? `<div class="rtgchs">${L.map(c=>`<button type="button" class="btn rtgch${c.id===m.now?' on':''}" data-act="rw-tgset" data-id="${esc(c.id)}" ${m.setting?'disabled':''}>${ico('send',14)}${esc(c.title||'（名前なし）')}${m.setting===c.id?' … 決めています':c.id===m.now?'（いまの送り先）':''}</button>`).join('')}</div>`
+      : `<div class="bkwarn">ボットが入っているグループが見つかりませんでした。グループで「/start@${esc(m.bot||'sasayaki_spec_bot')}」と1回送ってから、もう一度「グループを探す」を押してください（招いたときの知らせが届かないことがあります。送った行はあとで消してかまいません）。</div>`;
+    return bkModalWrap('週間シフトの送り先を選ぶ', `<div class="bknote">1. Telegram で、送り先のグループ（シフト共有・Friendルーム情報）に、ボット「お知らせ」（@sasayaki_spec_bot）を入れる<br>2.「グループを探す」を押して、送り先のグループを選ぶ<br>（引き継ぎを送る「北千住新体制」は出ません）</div>
+      <button type="button" class="btn" data-act="rw-tgfind" ${m.finding?'disabled':''}>${m.finding?'探しています…':'グループを探す'}</button>${list}${err}`,
+      `<button type="button" class="btn" data-act="close">やめる</button>${m.chat?'<button type="button" class="btn" data-act="rw-tgback">戻る</button>':''}`);
+  }
+  const imgs=m.imgs
+    ? `<div class="rtgimgs">${m.imgs.map(x=>`<a class="rtgimg" href="${x.url}" target="_blank" rel="noopener" title="押すと大きく見られます"><img src="${x.url}" alt="${esc(x.name)}の週間シフト"><span>${esc(x.name)}</span></a>`).join('')}</div>`
+    : `<div class="bknote">${m.imgErr ? esc(m.imgErr) : '画像を作っています…'}</div>`;
+  const to=m.pinging ? '送り先を確かめています…' : m.chat ? `Telegram の「${esc(m.chat)}」（ボット「お知らせ」から送ります）` : '<span style="color:var(--red)">まだ決まっていません</span>';
+  return bkModalWrap('週間シフトを Telegram に送る', `<div class="field"><label>送り先</label><div class="rtgto"><span>${to}</span>${m.pinging||m.old?'':`<button type="button" class="btn sm" data-act="rw-tgpick">${m.chat?'送り先を変える':'送り先を選ぶ'}</button>`}</div></div>
+    <div class="field"><label>送る画像（押すと大きく見られます）</label>${imgs}</div>
+    <div class="field"><label for="rtgtx">付ける文（ここで直せます）</label><textarea class="inp" id="rtgtx" data-rwtgtx rows="5">${esc(m.text)}</textarea></div>
+    <div class="hint">「送る」を押すと、グループのみんなにすぐ届きます。取り消すときは、Telegram のグループの中で消してください。</div>${err}`,
+    `<button type="button" class="btn" data-act="close">やめる</button><button type="button" class="btn pri" data-act="rw-tgsend" ${m.imgs && m.chat && !m.old && !m.saving?'':'disabled'}>${ico('send',14)}${m.saving?'送っています…':'送る'}</button>`);
+};
 // 部屋割りで選んでいる日を印刷する（北千住・柏を並べる。部屋は確定した割り当て、名前・時間は今の週間シフト。社長 12-05「当日も見れるように」。今日の分を刷り忘れたときにも）
 // ルーム表は使わない（ルーム表は明日の分で、見出しの日付も「今日＋1日」の式のため）。まだ確定していない・部屋の無い段があるときは、先に知らせる
 function rpPrintDay(ok){
@@ -6968,6 +7109,12 @@ function rwAct(a, el){
     case 'rw-print': rwPrint(); break;
     case 'rw-dprint': rpPrintDay(); break;
     case 'rw-pdf': rpWeekPdf(); break;
+    case 'rw-tg': rpTgOpen(); break;
+    case 'rw-tgsend': rpTgSend(); break;
+    case 'rw-tgfind': rpTgFind(); break;
+    case 'rw-tgset': rpTgSet(el.dataset.id); break;
+    case 'rw-tgpick': if(S.modal && S.modal.type==='rwtg'){ S.modal.step='pick'; S.modal.error=''; render(); } break;
+    case 'rw-tgback': if(S.modal && S.modal.type==='rwtg'){ S.modal.step='send'; S.modal.error=''; render(); } break;
     case 'rw-claude': S.modal={type:'rwclaude'}; render(); break;
     case 'rw-clcopy': rwClCopy(); break;
     case 'rw-write': rwWriteSend(); break;
@@ -7721,6 +7868,7 @@ function modalSnap(){
 const domDirty = root => !!root && [...root.querySelectorAll('input,textarea')].some(i=>!i.matches(FOCUS_SEARCH+',[type=file],[type=hidden]') && (isChk(i) ? i.checked!==i.defaultChecked : i.value!==i.defaultValue));
 function modalDirty(){
   const m=S.modal; if(!m) return false;
+  if(m.type==='rwtg') return false;   // Telegram に送る窓：保存するものは無い（文は開くたびに作り直す）
   // 名簿・受け入れNG の詳細は、欄の値の並びではなく「直した欄があるか」で決める（切り替えや PIN の「表示」だけで聞かないように）
   if(/^rd(p|ng)$/.test(m.type)){ if(m.loading || m.loadErr || !m.draft) return false; try{ const p=rdChanges(m); return p.lines.length>0; }catch{ return false; } }
   if(modalForm()){ if(m.draft) syncDraftSafe(); return m.snap0!==undefined && modalSnap()!==m.snap0; }
@@ -8153,6 +8301,7 @@ const supSearch = el => { S.supQ=el.value; const pos=el.selectionStart; render()
 const insSearch = el => { if(S.modal) S.modal.q=el.value; const q=el.value.trim().toLowerCase(); document.querySelectorAll('.insrow').forEach(r=>{ r.style.display = !q || r.dataset.name.toLowerCase().includes(q) ? '' : 'none'; }); };
 document.addEventListener('input', e=>{
   if(e.target.matches('[data-rctx]') && S.modal) S.modal.text=e.target.value;   // LINEで声かけ：送る文
+  if(e.target.matches('[data-rwtgtx]') && S.modal && S.modal.type==='rwtg') S.modal.text=e.target.value;   // Telegram に送る週間シフトの文
   if(e.target.matches('[data-rdnum]') && !e.isComposing) rdCleanNum(e.target);  // セラピストDB の数字の欄：半角にそろえる（下の data-bkf より先に）
   if(e.target.matches('[data-rdq]') && !e.isComposing) rdQ(e.target);
   if(e.target.matches('[data-billsq]') && !e.isComposing) billsSearch(e.target);
@@ -8386,7 +8535,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:aa2af91ac25e';
+const BUILD = 'AOS_BUILD:5280d9d7e133';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
