@@ -6314,7 +6314,7 @@ function rpPlan(a, d){
     });
     const ppl=all.filter(o=>!o.red), stay=ppl.some(o=>o.st.from);
     const trip=ppl.some(o=>/✈/.test(o.n)), from=ppl.map(o=>rpLast(yx,o)).find(k=>k>=0);
-    return {r, all, ppl, stay:stay || (from>=0 && !trip), trip, prevRoom:String(prev[from>=0 ? from : stay ? r : -1]||'')};
+    return {r, all, ppl, stay:stay || (from>=0 && !trip), trip, tai:ppl.some(o=>rpTaiN(o.n)), prevRoom:String(prev[from>=0 ? from : stay ? r : -1]||'')};
   });
   let map;
   if(draft||saved){ map={}; Object.keys(base).forEach(k=>{ if(rows[k] && rows[k].ppl.length) map[k]=base[k]; }); if(draft && d>rpToday()) rpStay(rows, rooms, map); }   // 出勤の人がいなくなった段の部屋は空ける
@@ -6322,15 +6322,23 @@ function rpPlan(a, d){
   return {x, rows, map, rooms, saved, draft};
 }
 const rpWhoKey = (o,r) => `${shNm(o.n)}|${r}|${o.j}`;   // 週間シフトの人が変わったら、選んだ人は使わない
-// 初めて開いたとき：固定 → 店泊（前の日と同じ部屋） → 希望 の順に、入れる部屋を先に入れる。残りは人が選ぶ（「残りを自動で入れる」もある）
+// 体入の人（週間シフトで「体：苗字」。salon-os のシフト作成が入れる形）。体入の段は B・F の部屋を先に、埋まっていれば E（今野さん 12-05「体ってついてる子は、なるべく B か F…B か F か E」。北千住だけ。柏には B・F・E が無い）
+const rpTaiN = n => /^体[：:]/.test(shNm(n));
+const rpTaiRank = room => /^[BF]/.test(room) ? 0 : /^E/.test(room) ? 1 : 2;   // 0＝先・1＝次（E）・2＝体入向きでない
+const rpTaiRooms = rooms => rooms.filter(x=>rpTaiRank(x)<2).sort((a,b)=>rpTaiRank(a)-rpTaiRank(b));
+// 初めて開いたとき：固定 → 店泊（前の日と同じ部屋） → 体入（B・F → E） → 希望 の順に、入れる部屋を先に入れる。残りは人が選ぶ（「残りを自動で入れる」もある）
 function rpFirst(rows, rooms){
   const map={}, used=new Set(), on=rows.filter(w=>w.ppl.length);
   const put=(w, list)=>{ if(map[w.r]) return; const room=list.find(x=>rooms.includes(x) && !used.has(x) && rpCan(w,x,rooms)); if(room){ map[w.r]=room; used.add(room); } };
   const pick=k=>w=>put(w, w.ppl.flatMap(p=>p.cond ? p.cond[k] : []));
-  on.forEach(pick('fix')); on.forEach(w=>{ if(w.prevRoom) put(w, [w.prevRoom]); }); on.forEach(pick('want'));
+  // 体入の部屋は、同じ段の人の希望の B・F・E → ほかの段の人の希望に無い B・F → E → 希望に有る B・F → E の順（「残りを自動で入れる」と同じく、希望もなるべく合うように）
+  const wantOf=w=>w.ppl.flatMap(p=>p.cond ? p.cond.want : []);
+  const tai=w=>{ const o=new Set(on.filter(v=>v!==w).flatMap(wantOf)); put(w, [...wantOf(w).filter(x=>rpTaiRank(x)<2), ...rpTaiRooms(rooms).sort((x,y)=>(o.has(x)*2+rpTaiRank(x))-(o.has(y)*2+rpTaiRank(y)))]); };
+  on.forEach(pick('fix')); on.forEach(w=>{ if(w.prevRoom) put(w, [w.prevRoom]); }); on.forEach(w=>{ if(w.tai) tai(w); }); on.forEach(pick('want'));
   return map;
 }
-// まだ選んでいない段に、空いている部屋を入れる。守る順：固定・NG → 入れられる段がいちばん多い → 店泊（前の日と同じ部屋） → 希望 → 下の決まり（今野さん 12-04）
+// まだ選んでいない段に、空いている部屋を入れる。守る順：固定・NG → 入れられる段がいちばん多い → 店泊（前の日と同じ部屋） → 体入は B・F・E → 希望 → 下の決まり（今野さん 12-04・体入は 12-05）
+// 体入：B・F 以外は E でも +100、B・F・E 以外は +1000（希望は1人 -300・店泊は -3000。体入の段が E に入ると、ほかの段の希望の B・F が合うときは E にする）
 // 北千住：C と D は終わる時間が早い段、F と B は遅い段。同じ建物（A201・A402・A604 など）は、終わる時間をそろえる（まとめて回収できるように）
 // 柏：西は出稼ぎ（✈️）の人、東は在籍の人。毎日は回収しないので、終わる時間はそろえない
 const rpBld = room => room.charAt(0);
@@ -6341,7 +6349,8 @@ function rpFill(P){
   P.rooms.forEach((room,i)=>{ const b=B[rpBld(room)]=B[rpBld(room)]||{free:[], ends:[]}; if(taken[room]) b.ends.push(rpEnd(taken[room])); else b.free.push({room,i}); });
   const end=todo.map(rpEnd), first=Math.min(...end), last=Math.max(...end);
   const like=(w,n,b)=> /[CD]/.test(b) ? 3*(end[n]-first) : /[FB]/.test(b) ? 3*(last-end[n]) : /[西東]/.test(b) && w.trip!==(b==='西') ? (w.ppl.some(p=>p.st.to) ? 80 : 50) : 0;   // その晩泊まる在籍の人は、なるべく東（次の日の西をふさがない）
-  const cost=(w,n,x)=>!rpCan(w,x.room,P.rooms) ? null : -(w.prevRoom===x.room?3000:0)-300*rpWants(w,x.room)+like(w,n,rpBld(x.room))+Math.abs(x.i-w.r)*0.001;
+  const taiOn=P.rooms.some(x=>rpTaiRank(x)<2), tai=(w,room)=>taiOn && w.tai ? [0,100,1000][rpTaiRank(room)] : 0;
+  const cost=(w,n,x)=>!rpCan(w,x.room,P.rooms) ? null : -(w.prevRoom===x.room?3000:0)-300*rpWants(w,x.room)+tai(w,x.room)+like(w,n,rpBld(x.room))+Math.abs(x.i-w.r)*0.001;
   const gap=es=>{ let c=0; for(let a=0;a<es.length;a++) for(let b=a+1;b<es.length;b++) if(es[a]!==es[b]) c+=0.5+Math.abs(es[a]-es[b]); return c; };
   let dp=new Map([[0,{c:0, up:null, got:[]}]]);   // 入れた段の組み合わせごとに、いちばん良い入れ方。建物を1つずつ進める
   Object.entries(B).forEach(([k,b])=>{
@@ -6387,6 +6396,7 @@ function rpCheck(P, w){
     }
   });
   if(w.prevRoom && room!==w.prevRoom) note.push(`${w.trip?'出稼ぎ':'店泊'}なのに、前の日の ${w.prevRoom} と違います`);
+  if(w.tai && rpTaiRank(room)===2){ const open=rpTaiRooms(P.rooms).filter(x=>used[x]===undefined && rpCan(w,x,P.rooms)); if(open.length) note.push(`体入の段です。B・F・E の ${open.join('・')} が空いています`); }
   return {room, bad, note, plain, none:false};
 }
 // ルーム表に書く形：その店の部屋を全部。段の1〜3列目を、部屋の1〜3枠に入れる（使わない部屋と、カットの枠は空）
@@ -8693,7 +8703,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:96a20f119c7d';
+const BUILD = 'AOS_BUILD:eb05f3156b39';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
