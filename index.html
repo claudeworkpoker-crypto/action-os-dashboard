@@ -6128,7 +6128,7 @@ async function rwLoad(){
   if(RW.loading || !rwOn()) return; const gen=RW.gen;
   RW.loading=true; RW.error=''; rwRender();
   if(!rwDemo() && rdOn() && !RD.rows && !RD.loading) rdLoad().then(()=>rwRender());  // フルネームはセラピストDB（在籍）の名前から引く
-  try{ const j=await rwCall('load'); if(gen!==RW.gen) return; RW.sheets=j.sheets||[]; RW.templates=j.templates||{}; RW.msg=typeof j.msg==='string'?j.msg:null; RW.plan=j.plan||null; RW.at=hmNow(); RW.loadedAt=Date.now(); }
+  try{ const j=await rwCall('load'); if(gen!==RW.gen) return; RW.sheets=j.sheets||[]; RW.templates=j.templates||{}; RW.msg=typeof j.msg==='string'?j.msg:null; RW.plan=j.plan||null; RW.reception=!!j.reception; RW.at=hmNow(); RW.loadedAt=Date.now(); }
   catch(e){ if(gen===RW.gen) RW.error=e.message; }
   finally{ if(gen===RW.gen){ RW.loading=false; rwRender(); } }
 }
@@ -6147,6 +6147,9 @@ const rwCleanTime = t => { const v=rwNorm(t).replace(/[〜~ー－]/g,'-'); retur
 const rwHH = m => m<0 ? '' : String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');   // 受付と同じく、24時を超えたら 28:00 のように書く
 // 「2026年12月3日木曜日」→「12/3(木)」
 function rwDate(v){ const m=/(\d{4})年(\d{1,2})月(\d{1,2})日/.exec(v||''); if(!m) return ''; const d=new Date(+m[1], +m[2]-1, +m[3]); return `${+m[2]}/${+m[3]}(${'日月火水木金土'[d.getDay()]})`; }
+// 「2026年12月6日土曜日」→ 受付に渡す「2026-12-06」と、BOK の公開の日付「12/6」
+const rwYmdOf = v => { const m=/(\d{4})年(\d{1,2})月(\d{1,2})日/.exec(v||''); return m ? `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}` : ''; };
+const rwMDOf = v => { const m=/(\d{4})年(\d{1,2})月(\d{1,2})日/.exec(v||''); return m ? `${+m[2]}/${+m[3]}` : ''; };
 // ----- 名前：苗字からフルネームにする -----
 // 照らす名簿：セラピストDB の在籍の人（BOK の配信も在籍の名前と1文字も違わずに一致しないと届かないため）。セラピストDB につないでいない端末では照らせない（注意にする）
 const RW_DEMO_NAMES = ['朝霧ひな','朝霧ゆい','白雪みお','花園りか','月影さら','星野まい','桃瀬あん','若葉のの','紅葉さき','霞みこ','藤波れい','雪村ゆき','水城かな','黒崎りん','神崎えま','望月あや','葉山なな','小鳥遊みゆ','綾瀬もも','七瀬れな',
@@ -6950,7 +6953,8 @@ async function rwMake(){
     sh.rooms.forEach(room=>room.slots.forEach(x=>{ const o=B[x.row]; if(!o) return;
       if(o.st.ok) ok.push({area:sh.area, room:room.room, name:o.st.name, to:o.st.name, body:o.body});
       else bad.push({area:sh.area, room:room.room, name:o.st.name||'（名前なし）', why:o.st.why}); })); });
-  S.modal={type:'rwsend', ok, bad}; render();
+  const fresh=!rpStale().length;
+  S.modal={type:'rwsend', ok, bad, draft:{bok:fresh && rvOn(), rcp:fresh && !!RW.reception}}; render();
 }
 BK_MODAL.rwsend = m => {
   const d=rwDate((rwSheet('k1')||{}).date);
@@ -6961,15 +6965,54 @@ BK_MODAL.rwsend = m => {
   return `<div class="ov" data-act="close-ov"><div class="modal rwsendm"><h2>送る文の確認（翌営業日${d?' '+d:''}）</h2>
     ${rpStaleHtml()}<div class="rwsum"><span class="rwbd ok">OK ${m.ok.length}人</span>${m.bad.length?`<span class="rwbd ng">注意 ${m.bad.length}人（送信表に書きません）</span>`:''}</div>
     ${['北千住','柏'].map(a=>{ const h=areas(a); return h?`<div class="monthhd">${a}</div>${h}`:''; }).join('')||'<div class="plain"><div class="empty">翌営業日のルーム表に、名前と時間が入っていません</div></div>'}
-    <div class="hint" style="margin-top:6px">「送信表に書く」を押すと、松の屋の「送信表」を、この ${m.ok.length}人分で作り直します（前の中身は消えます）。BOK の「本日のルーム配信」と LINE で送るときは、この送信表を使います。</div>
-    <div class="actions"><button type="button" class="btn" data-act="close">やめる</button><button type="button" class="btn pri" data-act="rw-write" ${m.saving||!m.ok.length?'disabled':''}>${m.saving?'書いています…':`送信表に書く（${m.ok.length}人分）`}</button></div></div></div>`;
+    <div class="hint" style="margin-top:6px">「送信表に書く」を押すと、松の屋の「送信表」を、この ${m.ok.length}人分で作り直します（前の中身は消えます）。LINE で送るときも、この送信表を使います。</div>
+    ${rwSendOpts(m)}
+    <div class="actions"><button type="button" class="btn" data-act="close">やめる</button><button type="button" class="btn pri" data-act="rw-write" ${m.saving||!m.ok.length?'disabled':''}>${m.saving?esc(m.step||'書いています…'):`送信表に書く（${m.ok.length}人分）`}</button></div></div></div>`;
 };
+// 送信表に書くのと一緒にやること（2026-12-05 社長）：BOK の「本日のルーム配信」を公開する・受付の明日のルーム割当を入れ替える
+function rwSendOpts(m){
+  const o=m.draft||{}, md=rwMDOf((rwSheet('k1')||{}).date), chk=bkChk;
+  return `<div style="margin-top:10px">`+
+    (rpStale().length ? `<div class="hint" style="margin-bottom:6px">明日の部屋割りがルーム表に入っていない店があるので、下のチェックは外してあります。このままでよければ、入れてから押してください</div>` : '')+
+    (rvOn() ? chk('bok', o.bok, 'BOK にも公開する', `セラピストのアプリに、この送信表の内容が出ます（日付 ${esc(md)}）。いま公開中の分は「過去の配信」に移ります`) : '')+
+    (RW.reception ? chk('rcp', o.rcp, '受付の明日のルーム割当も入れ替える', `受付の ${esc(md)} のルーム割当を、ルーム表の中身に全部入れ替えます（受付で手で直した分は消えます）`)
+      : `<div class="hint">受付のルーム割当にも入れるには、松の屋の窓口に受付の URL を入れます（SETUP.md の手順14）</div>`)+
+    `</div>`;
+}
 async function rwWriteSend(){
   const m=S.modal; if(!m || m.type!=='rwsend' || m.saving || !m.ok.length) return;
-  m.saving=true; render();
-  try{ const j=await rwCall('writeSend', {rows:m.ok.map(x=>[x.name, x.room, x.to, x.body, 'OK'])}, 90000); if(S.modal===m) S.modal=null; render(); toast(`送信表に書きました（${j.count}人分）`); }
-  catch(e){ m.saving=false; if(S.modal===m){ m.error=e.unknown?`${e.message}。書けたかどうか分からないので、松の屋の「送信表」を開いて確かめてください`:e.message; render(); } else toast(e.message, true); }
+  const o=m.draft||{}, date=(rwSheet('k1')||{}).date, ymd=rwYmdOf(date), md=rwMDOf(date);
+  const doBok=!!(o.bok && rvOn() && md), doRcp=!!(o.rcp && RW.reception && ymd);
+  const step=t=>{ m.step=t; render(); };
+  m.saving=true; step('送信表を書いています…');
+  let j;
+  try{ j=await rwCall('writeSend', {rows:m.ok.map(x=>[x.name, x.room, x.to, x.body, 'OK'])}, 90000); }
+  catch(e){ m.saving=false; if(S.modal===m){ m.error=e.unknown?`${e.message}。書けたかどうか分からないので、松の屋の「送信表」を開いて確かめてください`:e.message; render(); } else toast(e.message, true); return; }
+  const res=[{ok:true, text:`送信表に書きました（${j.count}人分）`}];
+  if(doBok){
+    step('BOK に公開しています…');
+    try{
+      let banner=(bk('roomBroadcast').data||{}).bannerText;   // バナーの文は、前に公開したときのまま
+      if(!banner){ try{ banner=(await bokCall('roomBroadcast.get')).bannerText; }catch(e){} }
+      const p=await bokCall('roomBroadcast.publish', {publish:true, dateLabel:md, bannerText:banner||'本日のルーム情報が届いています'});
+      bk('roomBroadcast').data=p; bk('roomBroadcast').at=hmNow();
+      res.push({ok:true, text:`BOK に公開しました（${md}・${(p.rows||[]).length}人分）`});
+    }catch(e){ res.push({ok:false, text:`BOK に公開できませんでした：${e.message}`, fix:'BOK タブの「本日のルーム配信」で「公開する」を押してください'}); }
+  }
+  if(doRcp){
+    step('受付に入れています…');
+    try{ const r=await rwCall('reception', {date:ymd}, 120000);
+      res.push({ok:true, text:`受付の ${md} のルーム割当に入れました（${r.imported}人）`, warn:r.warnings||[]}); }
+    catch(e){ res.push({ok:false, text:`受付に入れられませんでした：${e.message}${e.unknown?'（入ったかどうか分かりません）':''}`, fix:`受付で ${md} を開いて、シフトタブの「スプレッドシートからルーム取込」を押してください`}); }
+  }
+  m.saving=false;
+  if(S.modal===m){ if(res.length===1){ S.modal=null; toast(res[0].text); } else S.modal={type:'rwdone', md, res}; }
+  else toast(res.map(x=>x.text).join(' / '), res.some(x=>!x.ok));
+  render();
 }
+BK_MODAL.rwdone = m => `<div class="ov" data-act="close-ov"><div class="modal"><h2>送信表を作りました（翌営業日 ${esc(m.md)}）</h2>
+  ${m.res.map(x=>`<div class="${x.ok?'bkok-ok':'bkbad'}">${ico(x.ok?'check':'alert',13,'lead')}${esc(x.text)}${x.fix?`<br>${esc(x.fix)}`:''}${x.warn&&x.warn.length?`<div style="margin-top:4px;color:var(--sub)">受付に入らなかった人：<br>${x.warn.map(esc).join('<br>')}</div>`:''}</div>`).join('')}
+  <div class="actions"><button type="button" class="btn pri" data-act="close">閉じる</button></div></div></div>`;
 // ----- Claude に貼る文：明日（翌営業日）に出勤する人と確定連絡の文章を、Claude に貼って LINE で送ってもらう形で出す（2026-12-03 社長） -----
 // LINE は Action OS からは送らない（送る仕組みに外から呼べる口が無い）。コピーして Claude に貼ると、Claude が1人ずつ送る
 // 送る文章は松の屋の「確定連絡」シートから窓口が読む（中の BOK のアプリの URL を、公開しているダッシュボードのコードに載せないため。2026-12-03 社長：A案）
@@ -7268,7 +7311,7 @@ function rwDemoData(){
 }
 function rwDemoBackend(action, p){
   const db=rwDemoData();
-  if(action==='load') return {ok:true, sheets:clone(db.sheets), templates:clone(db.templates), msg:'お疲れ様です！\n明日のルームが確定いたしました！✨\n\n（ここに BOK のアプリの URL）\n\nアプリから詳細確認できますのでご確認よろしくお願いいたします💪', plan:clone(db.plan)};
+  if(action==='load') return {ok:true, reception:true, sheets:clone(db.sheets), templates:clone(db.templates), msg:'お疲れ様です！\n明日のルームが確定いたしました！✨\n\n（ここに BOK のアプリの URL）\n\nアプリから詳細確認できますのでご確認よろしくお願いいたします💪', plan:clone(db.plan)};
   if(action==='planSave'){
     const area=p.area==='s'?'柏':'北千住', cur=(db.plan[p.d]||{})[area], sh=db.sheets.find(x=>x.id===p.area+'1'), back=e=>({ok:false, conflict:true, error:e, sheets:clone(db.sheets), plan:clone(db.plan)});
     if((cur?cur.at:'')!==(p.base||'')) return back('ほかの人が先に確定していました。書いていません');
@@ -7281,6 +7324,7 @@ function rwDemoBackend(action, p){
     return {ok:true, count, sheets:clone(db.sheets), plan:clone(db.plan)};
   }
   if(action==='writeSend'){ db.send=clone(p.rows||[]); return {ok:true, count:db.send.length}; }
+  if(action==='reception'){ const n=(db.send||[]).length; return {ok:true, date:p.date, imported:n, cleared:n, warnings:[]}; }
   return {ok:false, error:'知らない操作です'};
 }
 
@@ -8649,7 +8693,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:a4d1a1257a8d';
+const BUILD = 'AOS_BUILD:18f1175bcc3f';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
