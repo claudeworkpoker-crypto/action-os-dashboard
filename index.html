@@ -4324,6 +4324,9 @@ BOK_DEMO['shift.week'] = () => {
 // 受付の欠勤（BOK v8.09〜）の見本：名前は週間シフトの名前のまま。BOK_DEMO._absentNg＝true で「1人に決まらない」
 BOK_DEMO['shift.absent'] = p => p.undo ? {ok:true, done:true, name:p.undo.name}
   : BOK_DEMO._absentNg ? {ok:true, done:false, why:`受付の出勤に「${p.n}」で始まる人が2人います（${p.n}あ・${p.n}い）`} : {ok:true, done:true, name:p.n, prev:null};
+// 受付の時間の直し・出勤の追加（BOK v8.10〜）の見本：名前は週間シフトの名前のまま。BOK_DEMO._absentNg＝true で「1人に決まらない」
+BOK_DEMO['shift.retime'] = p => p.undo ? {ok:true, done:true, name:p.undo.name}
+  : BOK_DEMO._absentNg ? {ok:true, done:false, why:`受付の出勤に「${p.n}」で始まる人が2人います（${p.n}あ・${p.n}い）`} : {ok:true, done:true, name:p.n, prev:null, added:false};
 BOK_DEMO['shift.save'] = p => {
   const D=shDemo(), after=!!BOK_DEMO._shAfter, name=p.area==='kita'?'北千住':'柏';
   const tab=[after?name+'_前週':name, after?name+'_来週':null].filter(Boolean).map(t=>D.tabs[t]).find(t=>t.some(x=>x.d===p.d));
@@ -6553,25 +6556,70 @@ function rcClose(id){ rcSave('知らせを消しました', o=>{ delete o[id]; }
 //   plan:そのときの部屋割りの確定の時刻（'yyyy-MM-dd HH:mm:ss'。未確定は ''）, same:その日ほかに出ている同じ名前の数, done:{受付 uke・EDC edc・BOK の配信 bok: 済んだ時刻(ms)}} } で持つ（全員で共有）。
 // 声かけ（roomcalls.json）と同じ番号にして、知らせは1枚にまとめる。
 // 消えるとき：手でやることが全部済んだ・本人がその日の出勤に戻った・日が過ぎた（朝7時）・× を押した
+// 時間変更・出勤の追加（2026-12-05 社長「時間変更も同じことできる？」「出勤の追加も一緒に」→ 仕様と見本を見て「おすすめで作る」）も同じ所に持つ：
+//   k:'time'（時間変更。t0:前の時間・t:今の時間）・k:'add'（出勤の追加。t:時間）。休みは k が無い。done には予約の確かめ rsv も入る。
+//   uke：今日の分を受付に自動で書いた結果 {name:受付の名前, prev:書く前の値, s・e:書いた時間, already:前からその時間だった}（BOK v8.10〜）。
+//   消えるとき：手でやることが全部済んだ・元の時間に戻した（受付も戻す）・足した人をまた消した（受付も戻す）・その人がその日にいなくなった・日が過ぎた・× を押した
+const doOff = v => !v.k || v.k==='off';   // 休みの後始末か（時間変更・追加でなく）
+const doLoaded = d => akAreas().some(a=>{ const x=shpDayOf(a,d); return x && x.tab; });
+const doGone = v => doOff(v) ? doBack(v) : doLoaded(v.d) && !rcOn(v.d).some(o=>shSame(o.n,v.n));   // 片づけてよいか（時間変更・追加は、その人がその日にいなくなったとき）
 function doSave(label, fn, msg){
-  const run=o=>{ const t=rpToday(); Object.keys(o).forEach(k=>{ const v=o[k]; if(!v || t && String(v.d||'')<t || doBack(v)) delete o[k]; }); fn(o); return o; };
+  const run=o=>{ const t=rpToday(); Object.keys(o).forEach(k=>{ const v=o[k]; if(!v || t && String(v.d||'')<t || doGone(v)) delete o[k]; }); fn(o); return o; };
   enqueue(label, ()=>{ S.rwOffs=run(JSON.parse(JSON.stringify(S.rwOffs||{}))); }, ()=>mutateFile('dayoffs.json', t=>JSON.stringify(run(rpNames(t)), null, 1)+'\n', msg));
 }
 const doBack = v => rcOn(v.d).filter(o=>shSame(o.n,v.n)).length>(v.same||0);   // 本人がその日の出勤に戻った（元に戻す・名前を入れ直した・別の段や店に入れた）
-// シフトを保存したあと（「元に戻す」のあとも）：休みになった人を覚え、戻った人の分は片づける。覚えたら true
+// 時間が違うか（読める時間どうしは分で比べる。読めなければ字で比べる）
+const doTDiff = (a,b) => { const p=rwParse(a), q=rwParse(b), f=x=>rwNorm(x).replace(/[〜~ー－]/g,'-'); return p && q ? p[0]!==q[0] || p[1]!==q[1] : f(a)!==f(b); };
+// 時間変更・出勤の追加：保存した段の出勤（黒字）の人ごとに、保存の前と比べる。back：その日の休みから戻った人の後始末
+function doChg(m, on, back){
+  const a=akAreas().find(z=>z.k===m.area), x=a && shpDayOf(a,m.d); if(!x || !x.tab || !x.cells[m.r]) return [];
+  const was=[0,1,2].map(j=>({n:shNm(m.was[2*j]), t:String(m.was[2*j+1]??'').trim(), red:!!m.red[j]})).filter(o=>o.n && !o.red);
+  return shSlots(x,m.r).map((o,j)=>({j, n:shNm(o.n), t:rwCleanTime(o.t), red:o.red})).filter(o=>o.n && !o.red).map(o=>{
+    const b=was.find(w=>shSame(w.n,o.n));
+    if(b) return doTDiff(b.t,o.t) ? {k:'time', j:o.j, n:o.n, t:o.t, t0:b.t} : null;          // 同じ段にいた人：時間が変わったか
+    if(on.some(y=>shSame(y.n,o.n) && !(y.a===m.area && y.r===m.r))) return null;             // その日ほかの段にもいる人は、追加ではない
+    const v=back.find(v=>shSame(v.n,o.n));                                                   // 休みにした人を戻した：前と違う時間なら時間変更
+    if(v) return doTDiff(v.t,o.t) ? {k:'time', j:o.j, n:o.n, t:o.t, t0:v.t} : null;
+    return {k:'add', j:o.j, n:o.n, t:o.t};
+  }).filter(Boolean);
+}
+// シフトを保存したあと（「元に戻す」のあとも）：休みになった人・時間が変わった人・出勤に入った人を覚え、戻った人の分は片づける。覚えたら true
 function doAdd(m, vals){
   const t=rpToday(); if(!t || m.d<t) return false;
-  const now=[0,2,4].map(i=>shNm(vals[i])).filter(Boolean), on=rcOn(m.d);
+  const now=[0,2,4].map(i=>shNm(vals[i])).filter(Boolean), on=rcOn(m.d), O=S.rwOffs||{};
   const gone=[0,1,2].map(j=>({j, n:shNm(m.was[2*j]), t:String(m.was[2*j+1]??'').trim(), red:!!m.red[j]}))
     .filter(o=>o.n && !o.red && !now.includes(o.n) && !on.some(y=>y.n===o.n));   // 赤字（カット）の人・カットに変えた人・その日ほかの段で出勤の人は休みではない
-  const back=Object.values(S.rwOffs||{}).filter(v=>v && v.d===m.d && doBack(v));
-  if(!gone.length && !back.length) return false;
-  back.forEach(v=>{ if(v.uke && !v.uke.already) doUkeBack(v); });   // 出勤に戻った人：自動で欠勤にした受付も戻す
-  const a=akAreas().find(z=>z.k===m.area), s=a && rpSaved(m.d,a), at=Date.now();
-  doSave('', o=>{ gone.forEach(g=>{ o[`${m.area}|${m.d}|${m.r}|${g.n}`]={a:m.area, d:m.d, r:m.r, j:g.j, n:g.n, t:g.t, at, now:m.d===t, plan:s?s.at:'', same:on.filter(y=>shSame(y.n,g.n)).length, done:{}}; }); },
-    gone.length ? `dashboard: 休みの後始末（${shMD(m.d)} ${gone.map(g=>g.n).join('・')}）` : `dashboard: 休みの後始末を片づける（${shMD(m.d)} 出勤に戻った）`);
-  if(m.d===t) gone.forEach(g=>doUke(`${m.area}|${m.d}|${m.r}|${g.n}`, {d:m.d, n:g.n}));   // 今日の休みは、受付の欠勤を自動で押す
-  return gone.length>0;
+  const back=Object.values(O).filter(v=>v && doOff(v) && v.d===m.d && doBack(v));
+  const ch=doChg(m, on, back);
+  const ent=(k,n)=>Object.entries(O).find(([,v])=>v && v.d===m.d && (v.k||'off')===k && shSame(v.n,n));   // その日のその人の後始末 [番号, 中身]
+  // 足した人をまた消した：追加の後始末を片づけ、受付に足した分も戻す。EDC に書いたあとなら、休みとして CLOSE にしてもらう
+  const unAdd=gone.map(g=>{ const e=ent('add', g.n); return e && {g, id:e[0], v:e[1]}; }).filter(Boolean);
+  const offs=gone.filter(g=>{ const u=unAdd.find(x=>x.g===g); return !u || (u.v.done||{}).edc; });
+  if(!gone.length && !back.length && !ch.length) return false;
+  const a=akAreas().find(z=>z.k===m.area), s=a && rpSaved(m.d,a), at=Date.now(), today=m.d===t, plan=s?s.at:'';
+  const put=[], drop=unAdd.map(u=>u.id), rev=[];   // 書く後始末 [番号, 中身]・片づける番号・元の時間に戻した後始末（受付も戻す）
+  offs.forEach(g=>{
+    const tm=ent('time', g.n); if(tm) drop.push(tm[0]);   // 時間を変えた人を休みにした：休みの後始末に置き換える
+    put.push([`${m.area}|${m.d}|${m.r}|${g.n}`, {a:m.area, d:m.d, r:m.r, j:g.j, n:g.n, t:g.t, at, now:today, plan, same:on.filter(y=>shSame(y.n,g.n)).length, done:{}, ...(unAdd.some(u=>u.g===g) ? {ukeNone:true} : {})}]);
+  });
+  ch.forEach(c=>{
+    const e=ent('time',c.n) || ent('add',c.n), v=e && e[1];
+    if(v && v.k==='time' && !doTDiff(v.t0, c.t)){ drop.push(e[0]); rev.push(v); return; }   // 元の時間に戻した
+    if(v) put.push([e[0], {...v, t:c.t, at, now:v.now||today, plan, done:{}}]);   // 同じ人をもう一度直した：新しい時間で書き直す（EDC などは、もう一度）
+    else put.push([`${m.area}|${m.d}|${m.r}|${c.n}`, {k:c.k, a:m.area, d:m.d, r:m.r, j:c.j, n:c.n, t:c.t, ...(c.k==='time' ? {t0:c.t0} : {}), at, now:today, plan, done:{}}]);
+  });
+  const nm=(L,w)=>L.length ? [`${w} ${L.join('・')}`] : [];
+  const msg=[...nm(offs.map(g=>g.n),'休み'), ...nm(ch.filter(c=>c.k==='time').map(c=>c.n),'時間変更'), ...nm(ch.filter(c=>c.k==='add').map(c=>c.n),'追加')].join('・');
+  doSave('', o=>{ drop.forEach(k=>{ delete o[k]; }); put.forEach(([k,v])=>{ o[k]=v; }); },
+    msg ? `dashboard: シフト変更の後始末（${shMD(m.d)} ${msg}）` : `dashboard: シフト変更の後始末を片づける（${shMD(m.d)} 戻った）`);
+  // 受付：戻す分を先に済ませてから書く（同じ人の行を、戻すのと書くのが追い越さないように）
+  const undo=[...back.map(v=>v.uke && !v.uke.already ? doUkeBack(v) : null), ...unAdd.map(u=>u.v.uke && !u.v.uke.already ? doRtBack(u.v) : null), ...rev.map(v=>v.uke && !v.uke.already ? doRtBack(v) : null)];
+  if(today){
+    offs.filter(g=>!unAdd.some(u=>u.g===g)).forEach(g=>doUke(`${m.area}|${m.d}|${m.r}|${g.n}`, {d:m.d, n:g.n}));   // 今日の休みは、受付の欠勤を自動で押す
+    const rt=put.filter(([,v])=>!doOff(v));
+    if(rt.length) Promise.all(undo).then(()=>{ rt.forEach(([k,v])=>doRt(k, v)); });   // 今日の時間変更・追加は、受付の時間を自動で直す・足す
+  }
+  return put.length>0;
 }
 // ----- 第2段階（2026-12-05 社長。BOK v8.09〜）：今日の休みは、受付の「この日を欠勤にする」と同じ書き込みを BOK から自動で行う -----
 // 受付の名前（フル）は、BOK がその日の受付の出勤から苗字で1人に決まったときだけ書く。書けなければ訳を残し、「手でやること」に受付を残す。
@@ -6593,10 +6641,33 @@ async function doUkeBack(v){
   try{ const j=await bokCall('shift.absent', {d:v.d, undo:{name:v.uke.name, prev:v.uke.prev||null}}); if(!j.done) toast(`受付の欠勤は戻しませんでした（${j.why}）。受付の画面で確かめてください`, true); }
   catch(e){ toast(`受付の欠勤を戻せませんでした（${e.message}）。受付で「${v.uke.name}」さんの「自動に戻す」を押してください`, true); }
 }
+// 今日の時間変更・出勤の追加は、受付で出勤時間を手で直すのと同じ書き込みを BOK から自動で行う（BOK v8.10〜 shift.retime）。
+// 受付の名前は、その日の受付の出勤 → いなければ BOK のセラピストDB と受付の最近の出勤から、苗字で1人に決まったときだけ書く。書けなければ訳を残し、手でやることに受付を残す。
+// 明日から先は書かない（EDC を書き直せば、次の朝の取り込みで受付に入る）。何度直しても、戻すときは最初の前の値に戻す
+async function doRt(id, v){
+  const p=rwParse(v.t), s=p && rwHH(p[0]), e=p && rwHH(p[1]);
+  if(!p) return doSave('', o=>{ if(o[id]) o[id].ukeWhy=`時間を読めません（${v.t}）`; }, `dashboard: シフト変更の後始末・受付（${v.n}）`);
+  DO.busy[id]=1; render();
+  let j=null, why='';
+  try{ j=await bokCall('shift.retime', {d:v.d, n:v.n, s, e, area:(akAreas().find(z=>z.k===v.a)||{}).name||''}); if(!j.done) why=j.why||'受付に書けませんでした'; }
+  catch(err){ why=/知らない action/.test(err.message) ? 'BOK がまだ古い版です（v8.10 から自動で書けます）' : err.message; }
+  delete DO.busy[id];
+  const x=(S.rwOffs||{})[id];
+  if(j && j.done && !j.already && !x){ doRtBack({d:v.d, uke:{name:j.name, prev:j.prev||null, s, e}}); render(); return; }   // 待っているあいだに片づいていたら、受付も戻す
+  if(!x){ render(); return; }
+  doSave('', o=>{ const y=o[id]; if(!y) return;
+    if(j && j.done){ const old=y.uke && !y.uke.already ? y.uke : null; y.uke=old ? {...old, name:j.name, s, e} : {name:j.name, prev:j.prev||null, s, e, already:!!j.already, added:!!j.added}; delete y.ukeWhy; }
+    else y.ukeWhy=why; }, `dashboard: シフト変更の後始末・受付の時間（${v.n}）`);
+}
+async function doRtBack(v){
+  try{ const j=await bokCall('shift.retime', {d:v.d, undo:{name:v.uke.name, prev:v.uke.prev||null, s:v.uke.s, e:v.uke.e}}); if(!j.done) toast(`受付の時間は戻しませんでした（${j.why}）。受付の画面で確かめてください`, true); }
+  catch(err){ toast(`受付の時間を戻せませんでした（${err.message}）。受付で「${v.uke.name}」さんの時間を確かめてください`, true); }
+}
 // ----- 第4段階（2026-12-05 社長。はじめは Claude が確かめて書く）：EDC のマスを CLOSE にする文を Claude に渡す -----
 // Claude は salon-os の staff/edc_shift/close_cell.py で、対象と今のマスを見せて了承をもらってから書き、runner/offdone.py で「済み」にする（Action OS からは EDC に書かない）。
 // 何回かうまくいったら、ボタンなしの全自動（実行係が書く）に切り替える予定
 function doEdcPrompt(v){
+  if(!doOff(v)) return doEdcPromptT(v);
   const py=/Mac/.test(navigator.platform||navigator.userAgent) ? 'python3' : 'python', aos=aosDir(), q=x=>`"${String(x).replace(/["\\$`]/g,'')}"`, a=akAreas().find(z=>z.k===v.a);
   return `【休みの後始末：EDC を CLOSE にする】
 EDC（ささやき）の ${rpMD(v.d)} の「${v.n}」さんのマスを、CLOSE（休み）にしてください。
@@ -6613,6 +6684,34 @@ ${aos ? `5. 書けたら（または、もう CLOSE になっていたら）、A
 ` : `5. 書けたら、Action OS の知らせの「EDC を CLOSE にする」で「済んだ」を押してもらうよう伝える。
 `}`;
 }
+// 時間変更・出勤の追加：EDC のマスに時間を書く文（close_cell.py の --time。満枠などの状態のマスには書かない＝社長 12-05 の「おすすめで作る」）
+function doEdcPromptT(v){
+  const py=/Mac/.test(navigator.platform||navigator.userAgent) ? 'python3' : 'python', aos=aosDir(), q=x=>`"${String(x).replace(/["\\$`]/g,'')}"`, a=akAreas().find(z=>z.k===v.a), add=v.k==='add';
+  const cmd=`${py} staff/edc_shift/close_cell.py --date ${v.d} --name ${q(v.n)} --time ${q(rwCleanTime(v.t))}${a ? ` --area ${q(a.name)}` : ''}${add ? ' --add' : ''}`;
+  return `【シフト変更の後始末：EDC に時間を書く】
+EDC（ささやき）の ${rpMD(v.d)} の「${v.n}」さんのマスに、${[a&&a.name, doTm(v.t)].filter(Boolean).join(' ')} を書いてください。
+Action OS の週間シフトで${add ? '出勤に入れた人' : `時間を変えた人（前は ${doTm(v.t0)}）`}です。名前は週間シフトの名前で、EDC では名前のフルのことがあります。
+
+進め方：
+1. salon-os のフォルダ（Mac は ~/dev/salon-os、Windows は C:/dev/salon-os）で、まず書かずに見る：
+   ${cmd}
+2. 人が1人に決まらない・今のマスが満枠や残り1枠などの状態・エラーが出たときは、書かずに知らせる（満枠などのマスは、上書きすると埋まった枠が空いて見えるので、EDC の画面で手で直してもらう。同じ苗字が何人もいるときは、だれかを聞いてから、その名前で頼み直す）。
+3. 対象の人・今のマス・書く値を見せて「書いてよいですか？」と聞く。了承をもらうまで書かない。
+4. 了承をもらったら、同じ命令に --apply を付けて書く（書く前の値を控え、書いたあとに読み直して確かめる道具です。だめなら --restore で戻せます）。
+${aos ? `5. 書けたら（または、もう同じ時間だったら）、Action OS の後始末を「済み」にする：
+   ${py} ${q(aos.replace(/[\\/]+$/,'').replace(/\\/g,'/')+'/runner/offdone.py')} ${q(v.id)} edc
+` : `5. 書けたら、Action OS の知らせの EDC の行で「済んだ」を押してもらうよう伝える。
+`}`;
+}
+const doTm = t => { const p=rwParse(t); return p ? rwHH(p[0])+'〜'+rwHH(p[1]) : String(t||''); };   // 「20-26」→「20:00〜26:00」
+// 時間変更で外れた時間（前の時間のうち、今の時間に入らない所）。「19:00〜20:00」。読めなければ ''
+function doOut(t0, t){
+  const p=rwParse(t0), q=rwParse(t); if(!p || !q) return '';
+  const hm=m=>`${Math.floor(m/60)%24}:${String(m%60).padStart(2,'0')}`, L=[];
+  if(p[0]<q[0]) L.push([p[0], Math.min(p[1],q[0])]);
+  if(q[1]<p[1]) L.push([Math.max(p[0],q[1]), p[1]]);
+  return L.filter(x=>x[0]<x[1]).map(x=>`${hm(x[0])}〜${hm(x[1])}`).join('・');
+}
 function doEdc(id){
   const x=(S.rwOffs||{})[id]; if(!x) return; const t=doEdcPrompt({...x, id});
   if(rcHere()){ location.href=deepLink(t); toast('Claude を開きました。Enter を押すと始まります'); return; }
@@ -6624,9 +6723,10 @@ function doItems(v, a){
   const t=rpToday(), today=v.d===t, D=v.done||{}, d7=Date.parse(v.d+'T07:00:00+09:00');
   const s=rpSaved(v.d,a), plan=!!v.plan && v.plan>=shAdd(v.d,-1)+' 07:00:00', re=plan && (!s || s.at!==v.plan);   // plan：前の日（明日のとき）に確定して、ルーム表に名前が書かれていた
   const L=[];
+  if(!doOff(v)) return doItemsT(v, a, {today, D, d7, plan, re});
   // 受付：今日の休み。明日より先の休みは、朝の取り込みの前に EDC を CLOSE にしてあれば受付に入らないので出さない（済んでいないまま今日になったら出す）
   // 自動で欠勤にできたら（v.uke）、手でやることには出さない（「自動で済んだこと」に出す）
-  if(today && !v.uke && (v.now || !(D.edc && D.edc<d7))) L.push({k:'uke', t:'受付で「この日を欠勤にする」を押す',
+  if(today && !v.uke && !v.ukeNone && (v.now || !(D.edc && D.edc<d7))) L.push({k:'uke', t:'受付で「この日を欠勤にする」を押す',
     s:DO.busy[v.id] ? '受付に自動で書いています…' : v.ukeWhy ? `自動で押せませんでした：${v.ukeWhy}` : '受付の画面・お客様の LINE・最短の案内から外れます', ok:!!D.uke});
   L.push({k:'edc', t:`EDC の ${shMD(v.d)} の${v.n}さんを CLOSE にする`, ok:!!D.edc});
   if(!today && plan) L.push({k:'rm', t:`部屋割りで ${shMD(v.d)} の${a.name}を確定し直す`, s:'ルーム表から名前を消すため。確定し直すと自動で「済み」になります', ok:re});
@@ -6634,34 +6734,51 @@ function doItems(v, a){
   if(today && (v.now || plan && !re)) L.push({k:'bok', t:'BOK の「本日のルーム配信」から名前を外して、公開し直す', s:'まだ公開していなければ、そのまま「済んだ」を押す', ok:!!D.bok});
   return L;
 }
+// 時間変更・出勤の追加の手でやること（受付は今日の分だけ。明日から先は、EDC を書き直せば次の朝の取り込みで入る）
+function doItemsT(v, a, {today, D, d7, plan, re}){
+  const add=v.k==='add', tt=doTm(v.t), md=shMD(v.d), L=[];
+  if(today && !v.uke && (v.now || !(D.edc && D.edc<d7))) L.push({k:'uke', t:add ? `受付の ${md} に${v.n}さん（${tt}）を足す` : `受付で${v.n}さんの時間を ${tt} に直す`,
+    s:DO.busy[v.id] ? '受付に自動で書いています…' : v.ukeWhy ? `自動で書けませんでした：${v.ukeWhy}` : '受付の画面・お客様の LINE・最短の案内に出る時間です', ok:!!D.uke});
+  L.push({k:'edc', t:add ? `EDC の ${md} の${v.n}さんに ${tt} を書く` : `EDC の ${md} の${v.n}さんを ${tt} に書き直す`, ok:!!D.edc});
+  if(!today && plan) L.push({k:'rm', t:`部屋割りで ${md} の${a.name}を確定し直す`, s:`ルーム表に${add ? '名前と部屋を入れる' : '新しい時間を書く'}ため。確定し直すと自動で「済み」になります`, ok:re});
+  if(today && (v.now || plan && !re)) L.push({k:'bok', t:add ? `BOK の「本日のルーム配信」に${v.n}さんを足して、公開し直す` : 'BOK の「本日のルーム配信」の時間を直して、公開し直す', s:'まだ公開していなければ、そのまま「済んだ」を押す', ok:!!D.bok});
+  const out=add ? '' : doOut(v.t0, v.t);   // 短くした：外れた時間の予約を確かめる（社長 12-05 の「おすすめで作る」＝自動では調べず、1行出すだけ）
+  if(out) L.push({k:'rsv', t:`${out} が外れました。この時間の予約を受付で確かめる`, s:'入っていたら、お客様に連絡する', ok:!!D.rsv});
+  return L;
+}
 function doList(a){
   const t=rpToday(); if(!t) return [];
-  return Object.entries(S.rwOffs||{}).filter(([,v])=>v && v.a===a.k && v.d>=t && !doBack(v)).map(([id,v])=>{
+  return Object.entries(S.rwOffs||{}).filter(([,v])=>v && v.a===a.k && v.d>=t && !doGone(v)).map(([id,v])=>{
     const items=doItems({...v, id},a); return items.some(o=>!o.ok) ? {...v, id, items} : null;
   }).filter(Boolean);
 }
 function doHtml(v, c){   // c：同じ枠の声かけ（無ければ undefined）
   const t=rpToday(), a=akAreas().find(z=>z.k===v.a), s=a && rpSaved(v.d,a), room=s && s.map[v.r] || '', id=esc(v.id), left=v.items.filter(o=>!o.ok).length;
-  const done=o=>`<button type="button" class="btn sm" data-act="rw-offdone" data-id="${id}" data-k="${o.k}" aria-pressed="false" title="済んだら押す">済んだ</button>`;
+  const done=o=>`<button type="button" class="btn sm" data-act="rw-offdone" data-id="${id}" data-k="${o.k}" aria-pressed="false" title="済んだら押す">${o.k==='rsv' ? '確かめた' : '済んだ'}</button>`;
   const btn=o=>o.k==='rm' ? (o.ok ? `<span class="dok">${ico('check',13)}済み</span>` : `<button type="button" class="btn sm pri" data-act="rw-day" data-d="${v.d}">部屋割りを開く</button>`)
     : o.ok ? `<button type="button" class="dok" data-act="rw-offdone" data-id="${id}" data-k="${o.k}" aria-pressed="true" title="押すと「済み」を外す">${ico('check',13)}済み</button>`
     : o.k==='edc' ? `<span class="dobs"><button type="button" class="btn sm pri" data-act="rw-offedc" data-id="${id}" title="${rcHere() ? 'Claude が開き、今のマスと書く値を見せて、了承をもらってから EDC に書きます' : 'Claude に頼む文をコピーします。PC の Claude に貼ってください'}">${ico('send',14)}Claude で書く</button>${done(o)}</span>`
     : done(o);
   const row=o=>`<div class="dor${o.ok?' ok':''}${o.k==='edc' && !o.ok?' w2':''}"><span class="dot">${o.ok?ico('check',12):''}</span><span class="tx">${esc(o.t)}${o.s?`<small>${esc(o.s)}</small>`:''}</span>${btn(o)}</div>`;
-  const auto=['シフト整形から消した', 'BOK の空き枠に反映した', v.uke && `受付を欠勤にした（${v.uke.name}${v.uke.already?'・前から欠勤':''}）`].filter(Boolean).join('・');
-  return `<div class="rcb dob"><div class="rch">${ico('alert',16)}${rpMD(v.d)}${v.d===t?' 今日':''}　${esc(v.n)}さんが休みになりました<small>${esc([a?a.name:'', (v.r+1)+'段', room, v.t].filter(Boolean).join('・'))}</small></div>`
+  const k=v.k||'off', U=v.uke, tm=k==='time' ? `${doTm(v.t0)} → ${doTm(v.t)}` : k==='add' ? doTm(v.t) : v.t;
+  const auto=(k==='off' ? ['シフト整形から消した', 'BOK の空き枠に反映した', U && `受付を欠勤にした（${U.name}${U.already?'・前から欠勤':''}）`]
+    : [k==='add' ? 'シフト整形に入れた' : 'シフト整形を直した', 'BOK の空き枠に反映した', U && (k==='add' && U.added ? `受付に足した（${U.name}）` : `受付の時間を直した（${U.name}${U.already?'・前からその時間':''}）`)]).filter(Boolean).join('・');
+  const head=k==='time' ? [ico('clock',16), 'さんの時間が変わりました'] : k==='add' ? [ico('plus',16), 'さんが出勤に入りました'] : [ico('alert',16), 'さんが休みになりました'];
+  const note=k==='time' ? '受付は作業なし：EDC を書き直せば、次の朝の取り込みで新しい時間になります' : k==='add' ? '受付は作業なし：EDC に書けば、次の朝の取り込みで入ります'
+    : `受付は押さなくてよい：${v.d===rpTm()?'明日':'その日'}の朝に EDC から取り込むとき、CLOSE のマスは入らないため`;
+  return `<div class="rcb dob"><div class="rch">${head[0]}${rpMD(v.d)}${v.d===t?' 今日':''}　${esc(v.n)}${head[1]}<small>${esc([a?a.name:'', (v.r+1)+'段', room, tm].filter(Boolean).join('・'))}</small></div>`
     +`<div class="dosub">${ico('check',14)}自動で済んだこと：${esc(auto)}</div>`
     +`<div class="dolab">手でやること（あと${left}つ）</div>${v.items.map(row).join('')}`
-    +(v.d>t ? `<div class="donote">受付は押さなくてよい：${v.d===rpTm()?'明日':'その日'}の朝に EDC から取り込むとき、CLOSE のマスは入らないため</div>` : '')
+    +(v.d>t ? `<div class="donote">${esc(note)}</div>` : '')
     +(c ? `<div class="dosep">${rcBody(c)}</div>` : '')
     +`<button type="button" class="rcx" data-act="rw-offx" data-id="${id}" aria-label="この知らせを消す" title="この知らせを消す（後始末と声かけをまとめて）">${ico('x',16)}</button></div>`;
 }
 function doTap(id, k){
   const v=(S.rwOffs||{})[id]; if(!v) return; const on=!(v.done||{})[k];
-  doSave(on ? '「済んだ」にしました' : '「済んだ」を外しました', o=>{ if(!o[id]) return; o[id].done=o[id].done||{}; if(on) o[id].done[k]=Date.now(); else delete o[id].done[k]; }, `dashboard: 休みの後始末の${on?'済み':'済みを外す'}（${v.n}）`);
+  doSave(on ? '「済んだ」にしました' : '「済んだ」を外しました', o=>{ if(!o[id]) return; o[id].done=o[id].done||{}; if(on) o[id].done[k]=Date.now(); else delete o[id].done[k]; }, `dashboard: ${doOff(v)?'休み':'シフト変更'}の後始末の${on?'済み':'済みを外す'}（${v.n}）`);
 }
 function doClose(id){
-  doSave('知らせを消しました', o=>{ delete o[id]; }, 'dashboard: 休みの後始末の知らせを消す');
+  doSave('知らせを消しました', o=>{ delete o[id]; }, 'dashboard: シフト変更の後始末の知らせを消す');
   if((S.rwCalls||{})[id]) rcSave('', o=>{ delete o[id]; }, 'dashboard: ルーム割の空いた枠の知らせを消す');
 }
 // ----- 空き枠：シフトを直して保存すると、変わった日の空き枠を BOK の空室情報へ自動で入れる（今野さん 12-04） -----
@@ -8703,7 +8820,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:eb05f3156b39';
+const BUILD = 'AOS_BUILD:40cfad87517b';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
