@@ -649,6 +649,7 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .rps{font-size:13.5px;line-height:1.4;min-width:0} .rps b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .rps .t{color:var(--sub);font-size:12.5px;font-variant-numeric:tabular-nums}
 .rps .rpch{white-space:normal}
 .rpsel.inp{width:100%;font-size:14px;padding:8px 30px 8px 10px} .rpsel.none{border-color:color-mix(in srgb,var(--red) 45%,var(--line))} .rpsel.bad{border-color:var(--red);color:var(--red);background-color:var(--red-soft)}
+.rpfix{font-size:14px;font-weight:600;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);text-align:center} .rpfix.none{color:var(--faint);font-weight:400}   /* 今日の部屋（見るだけ） */
 .rpwho.inp{width:100%;font-size:12.5px;padding:5px 24px 5px 8px;margin-top:4px;border-color:var(--red)} .rpwho.ok{border-color:var(--line);color:var(--sub)}
 .rpmsg{font-size:13px;line-height:1.5;margin-top:6px;border-radius:8px;padding:5px 9px} .rpmsg.ng{background:var(--red-soft);color:var(--red);font-weight:600} .rpmsg.hp{background:var(--amber-soft);color:var(--amber)}
 @media (min-width:900px){ .shplay.rplay{grid-template-columns:minmax(0,1.9fr) minmax(220px,1fr)} }
@@ -6262,7 +6263,7 @@ function rpStay(rows, rooms, map){
 const rpKeep = (P, map) => Object.fromEntries(Object.entries(map).filter(([r,x])=>{ const w=P.rows[r]; return !(w && w.prevRoom===x && rpCan(w,x,P.rooms)); }));
 // その店のその日の段と割り当て。rows：段ごとの人（all＝カットも・ppl＝出勤だけ）
 function rpPlan(a, d){
-  const x=shpDayOf(a, d), rooms=rpRooms(a), saved=rpSaved(d,a), draft=rpDraft(d,a);
+  const x=shpDayOf(a, d), rooms=rpRooms(a), saved=rpSaved(d,a), draft=d>rpToday() ? rpDraft(d,a) : null;   // 今日から前は、確定した中身だけ（選びかけが残っていても使わない）
   if(!x || !x.tab) return {x, rows:[], map:{}, rooms, saved, draft};
   const stays=shStays(a), y=shAdd(d,-1), yx=shpDayOf(a,y), prev=rpPrev(a,y), who=(draft&&draft.who)||{}, tbl=d===rpTm() ? rwSheet(rpSid(a)+'1') : null;
   const base=(draft||saved||{}).map||{};
@@ -6397,7 +6398,7 @@ function rpWeekTbl(x, a, today, calls){
   const P=rpPlan(a,x.d), next=x.d>today, used=rpUsed(P), C=x.tab ? P.rows.map(w=>next ? rpCheck(P,w) : {room:P.map[w.r]||'', bad:[]}) : [];
   const bad=C.flatMap(c=>c.bad), st=bad.length ? [bad.some(t=>/^(NG |固定)です/.test(t))?'NG あり':'直す所あり','ng'] : rpState(a,x.d,P);
   const hd=`${rpMD(x.d)}${x.d===today?' 今日':''}${st?`<i class="${st[1]}">${esc(st[0])}</i>`:''}${akChip(a,x.d)}`;
-  const th=`<colgroup><col class="c"></colgroup><thead><tr><th colspan="7" class="${x.d===today?'today':''}">${x.tab && next ? `<button type="button" data-act="rw-day" data-d="${x.d}" title="${rpMD(x.d)}の部屋割りを開く">${hd}</button>` : `<span>${hd}</span>`}</th></tr></thead>`;
+  const th=`<colgroup><col class="c"></colgroup><thead><tr><th colspan="7" class="${x.d===today?'today':''}">${x.tab && x.d>=today ? `<button type="button" data-act="rw-day" data-d="${x.d}" title="${rpMD(x.d)}の部屋割りを開く">${hd}</button>` : `<span>${hd}</span>`}</th></tr></thead>`;
   if(!x.tab) return `<table class="miss">${th}<tbody>${`<tr><td class="rm e"></td>${'<td></td>'.repeat(6)}</tr>`.repeat(a.rooms)}</tbody></table>`;
   return `<table class="${x.d<today?'past':''}">${th}<tbody>${rpSort(P,V).map(w=>{
     const c=C[w.r], on=w.ppl.length, cls=!on?'e':c.bad.length?'bad':c.room?'':next?'no':'e', tip=c.bad.length?` title="${esc(c.bad.join('\n'))}"`:'';
@@ -6598,7 +6599,7 @@ function akHtml(){
 function rpWeek(c){
   const {d, a, w}=c, ws=a.weeks||[];
   const wk=ws.length>1 ? `<div class="shsegs">${rpSeg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk]))}</div>` : '';
-  const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><span><b class="akl">空き</b>3時間以上入れる時間（緑は BOK に出ている）</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）<br>日付を押す：その日の部屋割りを開いて、確定する</div></div>`;
+  const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><span><b class="akl">空き</b>3時間以上入れる時間（緑は BOK に出ている）</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）<br>日付を押す：その日の部屋割りを開いて、確定する（今日は見る・印刷だけ）</div></div>`;
   const calls=rcList(a);
   RPC={}; const tb=w.days.map(x=>rpWeekTbl(x,a,d.today,calls)).join(''); RPC=null;
   return `${wk}${akHtml()}${calls.map(rcHtml).join('')}<div class="rpwk"><div class="rpsh">${tb}${lg}</div></div>`;
@@ -6606,8 +6607,9 @@ function rpWeek(c){
 const rpSeg = items => `<div class="vseg sm" role="tablist">${items.map(([act,k,v,l,on])=>`<button type="button" role="tab" class="${on?'on':''}" data-act="${act}" data-${k}="${v}" aria-selected="${on}">${l}</button>`).join('')}</div>`;
 
 // ----- 画面：部屋割り（1日分） -----
-function rpDays(a){ const t=rpToday(), out=[]; (a.weeks||[]).forEach(w=>w.days.forEach(x=>{ if(x.tab && x.d>t && !out.includes(x.d)) out.push(x.d); })); return out.sort(); }
-const rpDayNow = a => { const ds=rpDays(a); return ds.includes(RP.d) ? RP.d : ds[0]||''; };
+// 今日も選べる（見るだけ・印刷。社長 12-05「当日も見れるように」。前の日は要らない）。何も選んでいなければ明日
+function rpDays(a){ const t=rpToday(), out=[]; (a.weeks||[]).forEach(w=>w.days.forEach(x=>{ if(x.tab && x.d>=t && !out.includes(x.d)) out.push(x.d); })); return out.sort(); }
+const rpDayNow = a => { const ds=rpDays(a), t=rpToday(); return ds.includes(RP.d) ? RP.d : ds.find(x=>x>t)||ds[0]||''; };
 // 登録できるか。stop＝登録できない訳
 function rpGate(P){
   const on=P.rows.filter(w=>w.ppl.length), C=P.rows.map(w=>rpCheck(P,w)), stop=[], st=rpCondSt();
@@ -6626,26 +6628,32 @@ function rpDay(a){
   const ds=rpDays(a), d=rpDayNow(a), tm=rpTm();
   if(!d) return `<div class="bkwarn">明日からの週間シフトが、まだありません。来週の分は、金曜にシフト整形が書き換わったあとに出ます。</div>`;
   const P=rpPlan(a,d), G=rpGate(P), used=rpUsed(P), ok=!G.stop.length, isTm=d===tm, diff=isTm ? rpDiff(a,P) : [];
+  const ro=d<=rpToday(), noRoom=P.rows.filter(w=>w.ppl.length && !P.map[w.r]).length;   // ro：今日は見るだけ（部屋を選ぶ・確定は明日から）
   const same=!P.draft && P.saved && !diff.length;   // もう確定したとおりになっている
-  const day=`<select class="inp rpdsel" data-rp-day aria-label="日">${ds.map(x=>`<option value="${x}"${x===d?' selected':''}>${rpMD(x)}${x===tm?' 明日':''}</option>`).join('')}</select>`;
+  const day=`<select class="inp rpdsel" data-rp-day aria-label="日">${ds.map(x=>`<option value="${x}"${x===d?' selected':''}>${rpMD(x)}${x===tm?' 明日':x===rpToday()?' 今日':''}</option>`).join('')}</select>`;
   const save=RP.saving ? '書いています…' : isTm ? `${esc(a.name)}を確定してルーム表に書く` : `${esc(a.name)}の部屋を確定する`;
-  const head=`<div class="rphead">${day}<span class="sp"></span>${G.none && rpCondSt()==='ok' ? `<button type="button" class="btn" data-act="rw-fill" title="固定・NG に当たらない部屋を、選んでいない段に入れる。C・D は早く終わる段を先に、同じ建物は終わる時間をそろえる">残りを自動で入れる</button>`:''}${P.draft?`<button type="button" class="btn" data-act="rw-undo" title="まだ確定していない選びかけを消して、前の中身に戻す">選びかけを消す</button>`:''}<button type="button" class="btn pri" data-act="rw-fix" ${ok && !same && !RP.saving?'':'disabled'}>${save}</button></div>`;
-  const ban = same ? `<div class="rpban ok">${ico('check',15)}${isTm?'ルーム表に書いてあります':'部屋は決まっています。前の日になったら、もう一度開いてルーム表に書いてください'}</div>`
+  const prt=`<button type="button" class="btn" data-act="rw-dprint" title="${rpMD(d)}のルーム割を、北千住・柏を並べて A4 で印刷">${ico('printer',14)}この日を印刷</button>`;
+  const head=ro ? `<div class="rphead">${day}<span class="sp"></span>${prt}</div>`
+    : `<div class="rphead">${day}<span class="sp"></span>${G.none && rpCondSt()==='ok' ? `<button type="button" class="btn" data-act="rw-fill" title="固定・NG に当たらない部屋を、選んでいない段に入れる。C・D は早く終わる段を先に、同じ建物は終わる時間をそろえる">残りを自動で入れる</button>`:''}${P.draft?`<button type="button" class="btn" data-act="rw-undo" title="まだ確定していない選びかけを消して、前の中身に戻す">選びかけを消す</button>`:''}${prt}<button type="button" class="btn pri" data-act="rw-fix" ${ok && !same && !RP.saving?'':'disabled'}>${save}</button></div>`;
+  const ban = ro ? (P.saved ? `<div class="rpban ok">${ico('check',15)}今日（${esc(shpDateJa(d))}）の部屋割りです。見るだけで、部屋は選び直せません${noRoom?`（部屋が決まっていない段 ${noRoom}つ。印刷には出ません）`:''}</div>`
+      : `<div class="rpban ng">${ico('alert',15)}今日の部屋は、Action OS で確定していません（部屋が空で出ます）</div>`)
+    : same ? `<div class="rpban ok">${ico('check',15)}${isTm?'ルーム表に書いてあります':'部屋は決まっています。前の日になったら、もう一度開いてルーム表に書いてください'}</div>`
     : ok ? `<div class="rpban ok">${ico('check',15)}登録できます${G.notes?`（知らせ ${G.notes}件）`:''}${P.saved && !P.draft && diff.length?`。確定したあとにシフトかルーム表が変わっています（${diff.length}か所）`:''}</div>`
     : `<div class="rpban ng">${ico('alert',15)}登録できません　${G.stop.map(esc).join('・')}</div>`;
   const dup=G.dup.length ? `<div class="bkwarn">同じ人が2つの段にいます：${G.dup.map(([n,v])=>`${esc(n)}（${v.join('・')}段）`).join('、')}</div>` : '';
   const row=w=>{
     const c=G.C[w.r];
-    const who=p=>{ const many=p.who.e==='many', cs=many ? p.who.c : p.who.alt; return cs ? `<select class="inp rpwho${many?'':' ok'}" data-rp-who="${esc(rpWhoKey(p,w.r))}" aria-label="${esc(p.n)}はだれか">${many?'<option value="">だれ？</option>':''}${cs.map(n=>`<option${n===p.who.n?' selected':''}>${esc(n)}</option>`).join('')}</select>` : ''; };
+    const who=p=>{ const many=p.who.e==='many', cs=many ? p.who.c : p.who.alt; return cs && !ro ? `<select class="inp rpwho${many?'':' ok'}" data-rp-who="${esc(rpWhoKey(p,w.r))}" aria-label="${esc(p.n)}はだれか">${many?'<option value="">だれ？</option>':''}${cs.map(n=>`<option${n===p.who.n?' selected':''}>${esc(n)}</option>`).join('')}</select>` : ''; };
     const slot=j=>{ const p=w.ppl.find(o=>o.j===j); if(!p)   /* カットの人は出さない（混乱するため。1週間の表で見る。今野さん 12-04） */ return '<div class="rps"></div>';
       return `<div class="rps"><b>${p.st.from?'<i class="shstay in" title="店泊：前の日から同じ部屋">→</i>':''}${esc(p.who.n||p.n)}</b><span class="t">${esc(p.t.trim())}${p.st.to?'<i class="shstay out" title="店泊：次の日も同じ部屋">→</i>':''}</span><div>${rpChips(p)}</div>${who(p)}</div>`; };
-    const msg=c.bad.map(t=>`<div class="rpmsg ng">${ico('alert',13,'lead')}${esc(t)}</div>`).join('')+c.note.map(t=>`<div class="rpmsg hp">${esc(t)}</div>`).join('');
-    const sel=w.ppl.length ? `<select class="inp rpsel${c.bad.length?' bad':c.room?'':' none'}" data-rp-r="${w.r}" aria-label="${w.r+1}段の部屋">${rpOpts(P,w,c,used)}</select>` : '<span class="shpnone">出勤なし</span>';
+    const msg=ro ? '' : c.bad.map(t=>`<div class="rpmsg ng">${ico('alert',13,'lead')}${esc(t)}</div>`).join('')+c.note.map(t=>`<div class="rpmsg hp">${esc(t)}</div>`).join('');
+    const sel=ro ? (w.ppl.length ? `<div class="rpfix${P.map[w.r]?'':' none'}">${esc(P.map[w.r]||'部屋なし')}</div>` : '<span class="shpnone">出勤なし</span>')
+      : w.ppl.length ? `<select class="inp rpsel${c.bad.length?' bad':c.room?'':' none'}" data-rp-r="${w.r}" aria-label="${w.r+1}段の部屋">${rpOpts(P,w,c,used)}</select>` : '<span class="shpnone">出勤なし</span>';
     return `<div class="rprow${w.ppl.length?'':' empty'}"><button type="button" class="rpno" data-act="sh-edit" data-d="${d}" data-r="${w.r}" title="${w.r+1}段目の名前・時間・カットを直す（シフト整形に書きます）">${w.r+1}${ico('edit',12)}</button><div class="rpbody"><div class="rpslots">${[0,1,2].map(slot).join('')}</div>${msg}</div><div class="rpr">${sel}</div></div>`;
   };
-  const paper=`<div class="shpaper"><div class="phd"><span class="pt">${isTm?'ルーム表に書く中身':'できあがり'}</span><span class="pd">${esc(shpDateJa(d))}</span></div><div class="pcols">${shpView(rpTable(a,P), a.k==='kashiwa'?'s':'k')}</div></div>`;
+  const paper=`<div class="shpaper"><div class="phd"><span class="pt">${ro?'この日の部屋割り':isTm?'ルーム表に書く中身':'できあがり'}</span><span class="pd">${esc(shpDateJa(d))}</span></div><div class="pcols">${shpView(rpTable(a,P), a.k==='kashiwa'?'s':'k')}</div></div>`;
   return head+ban+dup+`<div class="shplay rplay"><div class="shplist">${P.rows.map(row).join('')}</div>${paper}</div>`+
-    `<div class="shphint">名前と時間は週間シフト（シフト整形）から出しています。段の番号を押すと、その段の名前・時間・カットを直せます。カットの人は「1週間」で見られます（ルーム表には書きません）。固定と NG に反する部屋は登録できません。</div>`;
+    `<div class="shphint">名前と時間は週間シフト（シフト整形）から出しています。段の番号を押すと、その段の名前・時間・カットを直せます。カットの人は「1週間」で見られます（ルーム表には書きません）。${ro?'今日の分は見るだけです（部屋を選ぶ・確定は明日から）。':'固定と NG に反する部屋は登録できません。'}「この日を印刷」で、この日の北千住・柏を A4 1枚に刷れます（部屋は確定した割り当て、名前・時間は今の週間シフト）。</div>`;
 }
 // できあがりの見本：部屋と、入る人（名前・時間）。空いた部屋は「空き」
 function shpView(sh, cls){
@@ -6798,6 +6806,22 @@ async function rwPrint(ok){
   const k=rwSheet('k1'), sh=rwSheet('s1');
   return rwPrintOut(rwPrintDate((k||sh||{}).date), k, sh);
 }
+// 部屋割りで選んでいる日を印刷する（北千住・柏を並べる。部屋は確定した割り当て、名前・時間は今の週間シフト。社長 12-05「当日も見れるように」。今日の分を刷り忘れたときにも）
+// ルーム表は使わない（ルーム表は明日の分で、見出しの日付も「今日＋1日」の式のため）。まだ確定していない・部屋の無い段があるときは、先に知らせる
+function rpPrintDay(ok){
+  const s=bk('shift').data, a0=rpArea(); if(!s || !a0) return; const d=rpDayNow(a0); if(!d) return;
+  const T={}, warn=[];
+  (s.areas||[]).forEach(a=>{ const P=rpPlan(a,d); if(!P.x || !P.x.tab) return;
+    T[rpSid(a)]=rpTable(a,P);
+    const none=P.rows.filter(w=>w.ppl.length && !P.map[w.r]).length;
+    if(!P.saved) warn.push(`${a.name}：まだ部屋を確定していません${none?`（部屋の無い段 ${none}つは、印刷に出ません）`:''}`);
+    else if(P.draft) warn.push(`${a.name}：確定のあとに選び直しかけた中身です（まだ確定していません）`);
+    else if(none) warn.push(`${a.name}：部屋が決まっていない段が ${none}つあり、印刷に出ません`);
+  });
+  if(!T.k && !T.s) return toast('この日の週間シフトがありません', true);
+  if(!ok && warn.length) return bkConfirm({title:`${rpMD(d)}をこのまま印刷しますか？`, ok:'印刷する', html:`<div class="bkbad">${warn.map(esc).join('<br>')}</div>`, run:()=>rpPrintDay(true)});
+  rwPrintOut(shpDateJa(d), T.k||null, T.s||null);
+}
 // 欄からはみ出す名前と時間（「13.5-20.5」など）は、その欄だけ文字を小さくして収める（切れると時間が読めない。今野さん 12-04）。表の幅＝(210−余白20−間4)÷2＝93mm
 function rwPrintFit(box, fs){
   const cx=document.createElement('canvas').getContext('2d'); cx.font=`700 ${fs}pt "BIZ UDPGothic","BIZ UDPゴシック","Hiragino Sans","Yu Gothic",sans-serif`;
@@ -6838,6 +6862,7 @@ function rwAct(a, el){
     case 'rw-reload': rpLoadAll(true); break;
     case 'rw-make': rwMake(); break;
     case 'rw-print': rwPrint(); break;
+    case 'rw-dprint': rpPrintDay(); break;
     case 'rw-claude': S.modal={type:'rwclaude'}; render(); break;
     case 'rw-clcopy': rwClCopy(); break;
     case 'rw-write': rwWriteSend(); break;
@@ -8255,7 +8280,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:56ba96a6049a';
+const BUILD = 'AOS_BUILD:2e5b61327c0b';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
