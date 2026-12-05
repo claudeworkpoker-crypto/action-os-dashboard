@@ -6630,7 +6630,7 @@ function rpWeek(c){
   const allb=all.length ? `<button type="button" class="btn sm pri rpallb" data-act="rw-all" ${cs==='ok' && !RP.saving?'':'disabled'} title="${cs==='ok' ? `${rpMD(all[0])}〜${rpMD(all[all.length-1])}を、日ごとに「残りを自動で入れる」→「確定する」まで順に行います。決めてある部屋はそのまま` : 'セラピストDB の固定・NG を読めてから押せます'}">${ico('check',15)}この週をまとめて組む</button>` : '';
   const tg=htgOn() ? `<button type="button" class="btn sm shplanb" data-act="rw-tg" title="北千住・柏のこの週の表を画像にして、文と一緒に Telegram のグループへ送る（送る前に画像と文を確かめます）">${ico('send',15)}Telegram に送る</button>` : '';
   const wk=`<div class="shsegs">${ws.length>1 ? rpSeg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk])) : ''}${allb}${pdf}${tg}</div>`;
-  const lg='<div class="rplg"></div>';   // 見方は出さない（2026-12-05 社長「ここはいらんわ」「枠は普通にあっていいんだけど、中身は空欄でいい」。7日の表の横の8つ目の枠は残す）
+  const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><span><b class="akl">空き</b>3時間以上入れる時間（緑は BOK に出ている）</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）<br>日付を押す：その日の部屋割りを開いて、確定する（今日は見る・印刷だけ）</div></div>`;
   const calls=rcList(a);
   RPC={}; const tb=w.days.map(x=>rpWeekTbl(x,a,d.today,calls)).join(''); RPC=null;
   return `${wk}${akHtml()}${calls.map(rcHtml).join('')}<div class="rpwk"><div class="rpsh">${tb}${lg}</div></div>`;
@@ -6896,11 +6896,11 @@ async function rwPrint(ok){
 // 出している店と週の1枚。印刷の画面で「PDFに保存」を選ぶ（ファイル名は「週間シフト_北千住_12月7日〜12月13日」）。表は幅を決めて組み、紙に収まる大きさに縮める
 const SHPDF_W = 194*96/25.4, SHPDF_H = 280*96/25.4;   // 使える幅・高さ（px）＝A4（210×296mm）から余白 8mm を除いた分
 // 店・週の表の中身（PDF と Telegram の画像で同じ。img のときは読んだ時刻と「今日」の色を出さない）
-const RP_LG_OUT='<div class="rplg"></div>';   // 見方の欄は枠だけ（画面と同じ。2026-12-05 社長「中身は空欄でいい」）
+const RP_LG_OUT=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><span><b class="akl">空き</b>3時間以上入れる時間（緑は BOK に出ている）</span></div>`;
 function rpWeekInner(a, w, img){
   const s=bk('shift'), calls=rcList(a), now=new Date(), d0=w.days[0].d, d1=w.days[w.days.length-1].d;
   RPC={}; const tb=w.days.map(x=>rpWeekTbl(x,a,(s.data||{}).today,calls,img)).join(''); RPC=null;
-  return `<div class="shpdfh"><b>週間シフト</b><span class="ar">${esc(a.name)}</span><span>${esc(shpDateJa(d0))}〜${esc(shpDateJa(d1))}</span>${img?'':`<small>${now.getMonth()+1}/${now.getDate()} ${esc(s.at||hmNow())} に読んだ中身</small>`}</div><div class="rpsh">${tb}${RP_LG_OUT}</div>`;
+  return `<div class="shpdfh"><b>週間シフト</b><span class="ar">${esc(a.name)}</span><span>${esc(shpDateJa(d0))}〜${esc(shpDateJa(d1))}</span>${img?'':`<small>${now.getMonth()+1}/${now.getDate()} ${esc(s.at||hmNow())} に読んだ中身</small>`}</div><div class="rpsh">${tb}${img ? '<div class="rplg"></div>' : RP_LG_OUT}</div>`;   // Telegram の画像は、見方の欄を枠だけにする（2026-12-05 社長「ここはいらんわ」「枠は普通にあっていいんだけど、中身は空欄でいい」「送信される画像の参考にして」）
 }
 // 幅：時間の欄（「10.5-16.5」など）が切れない一番狭い幅を、画面の外で組んで探す
 function rpFitW(m){ let W=900; for(; W<1400; W+=50){ m.style.width=W+'px'; if(![...m.querySelectorAll('.rpsh td')].some(td=>td.scrollWidth>td.clientWidth+1)) break; } m.style.width=W+'px'; return W; }
@@ -8535,7 +8535,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:5280d9d7e133';
+const BUILD = 'AOS_BUILD:65b02a11bfcf';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
