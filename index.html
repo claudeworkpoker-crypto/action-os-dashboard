@@ -4199,9 +4199,19 @@ function viewShift(){
 function shCol6(a, r){ const v=a && a[r]; return Array.isArray(v) && v.length===6 && v.every(c=>/^#[0-9a-f]{6}$/i.test(String(c||''))) ? v.map(c=>String(c).toLowerCase()) : null; }
 // 段の中の1〜3列目を、出勤（黒）→ カット（赤字）→ 空き の順に、それぞれ始まりの早い順へ（社長 12-05「横の並び順は、時間が若い順に」）。
 // 時間は受付と同じ読み方（朝10時から。21-4＝夜21時から、1-5＝夜中25時から）。読めない時間はその組の後ろ。返すのは並べたあとの列の番号
-function shOrder(vals, red){
-  return [0,1,2].map(k=>{ const n=String(vals[2*k]||'').trim(), t=String(vals[2*k+1]||'').trim(), q=rwParse(t);
-    return {k, g:!n && !t ? 2 : red[k] ? 1 : 0, s:q ? q[0] : 1e9}; }).sort((a,b)=>a.g-b.g || a.s-b.s || a.k-b.k).map(o=>o.k);
+// at：{a:店, d, r, bg:6マスの塗り}。出勤（黒）が1人だけの段で、その人の前に空き枠があり、後ろの空きより長いときは、
+// その人を2列目に置いて1列目を空ける（今野さん 12-06「3時間以上の空きがある場合は、2列目に配置して、1列目に空きを作って」「前の空きだけ」）。
+// 空きは BOK の空き枠と同じ決まり（akGaps）で見る：店泊・出稼ぎ（✈️）の次の朝は、その人が始まるまで部屋が埋まっている扱いなので空きにならない。
+// 前の日が読めない日・時間が読めない人がいる段・断水の段は、空きが出ないので時間順のまま。後ろの空き（3列目）は作らない（3列目はカットの列。今野さん 12-06）
+function shOrder(vals, red, at){
+  const o=[0,1,2].map(k=>{ const n=String(vals[2*k]||'').trim(), t=String(vals[2*k+1]||'').trim(), q=rwParse(t);
+    return {k, g:!n && !t ? 2 : red[k] ? 1 : 0, s:q ? q[0] : 1e9}; }).sort((a,b)=>a.g-b.g || a.s-b.s || a.k-b.k);
+  const ord=o.map(v=>v.k), blk=o.filter(v=>v.g===0), emp=o.find(v=>v.g===2);
+  if(!at || !at.a || !at.bg || blk.length!==1 || !emp) return ord;
+  const p=blk[0], pn=shNm(vals[2*p.k]), slots=[0,1,2].map(j=>({n:String(vals[2*j]||''), t:String(vals[2*j+1]||''), red:!!red[j], bg:shBg(at.bg[2*j])||shBg(at.bg[2*j+1])}));
+  const got=akGaps(at.a, at.d, 0, {a:at.a.k, d:at.d, r:at.r, slots}); if(!got || !pn) return ord;
+  const len=g=>g ? g.e-g.s : 0, pre=got.find(g=>g.r===at.r && g.nx===pn), post=got.find(g=>g.r===at.r && g.pv===pn && g.nx==='');
+  return pre && len(pre)>len(post) ? [emp.k, p.k, ...o.filter(v=>v!==emp && v!==p).map(v=>v.k)] : ord;
 }
 function shOpen(d0, r){
   const c=shCur(); if(!c || !c.w || bkBusy('shift')) return;
@@ -4213,7 +4223,7 @@ function shOpen(d0, r){
   render();
 }
 BK_MODAL.shedit = m => bkModalWrap(`${shMD(m.d)}（${shDow(m.d)}）${esc(m.areaName)}・${m.r+1}段目`,
-  `<div class="hint" style="margin-bottom:10px">スプシ「シフト整形」の「${esc(m.tab)}」に書きます。時間は 12-20・21.5-5 のように書きます。「カット」に印を付けた列は赤字（シフトに入っていない人）、外した列は黒（出勤）になります。${(bk('shift').data||{}).cellsOk?'保存すると、1〜3列目は時間の早い順に並び替わります（カットの人は後ろ。店泊の水色も人と一緒に動きます。塗りを変えるときはスプシで）。':'塗り（店泊）は変わりません（変えるときはスプシで）。'}</div>`+
+  `<div class="hint" style="margin-bottom:10px">スプシ「シフト整形」の「${esc(m.tab)}」に書きます。時間は 12-20・21.5-5 のように書きます。「カット」に印を付けた列は赤字（シフトに入っていない人）、外した列は黒（出勤）になります。${(bk('shift').data||{}).cellsOk?'保存すると、1〜3列目は時間の早い順に並び替わります（カットの人は後ろ。出勤が1人だけで、その人の前の空き枠が後ろの空きより長いときは、2列目に置いて1列目を空けます。店泊の水色も人と一緒に動きます。塗りを変えるときはスプシで）。':'塗り（店泊）は変わりません（変えるときはスプシで）。'}</div>`+
   [0,1,2].map(j=>`<div class="field shf"><div class="shflab"><label>${j+1}列目</label><label class="shcutchk" title="印を付けると、この列の名前と時間を赤字（カット）にします"><input type="checkbox" data-bkf="c${j}" ${m.draft['c'+j]?'checked':''}>カット（赤字）</label>${String(m.draft['n'+j]??'').trim()||String(m.draft['t'+j]??'').trim()?`<button type="button" class="btn sm shclr" data-act="sh-clear" data-j="${j}" ${m.saving?'disabled':''} title="この列の名前と時間を消して、すぐスプシに保存します（キャンセル・当日欠勤のとき）">${ico('trash',13)}消す</button>`:''}</div><div class="shpair">${bkIn('n'+j, m.draft['n'+j], '名前')}${bkIn('t'+j, m.draft['t'+j], '時間（12-20）')}</div></div>`).join('')+
   (m.error?`<div class="bkbad">${esc(m.error)}</div>`:''),
   `<button type="button" class="btn" data-act="close">キャンセル</button><button type="button" class="btn pri" data-act="sh-save" ${m.saving?'disabled':''}>${m.saving?'保存中…':'スプシに保存'}</button>`);
@@ -4249,14 +4259,16 @@ async function shSave(opt={}){
   const sameRed=red.every((v,j)=>v===!!m.red[j]);
   // 時間の早い順に並べ替える（社長 12-05）。並びが変わるときは、6マスの文字の色と塗り（店泊の水色）も人と一緒に動かす（BOK v8.08〜。cellsOk が無い古い BOK では並べ替えない）。
   // 中身を変えずに「スプシに保存」を押しても、並びが時間順でなければ並べ替えて保存する（前から入っている段を直すため）
-  const ord=shOrder(vals, red), moved=ord.some((k,i)=>k!==i) && !!(bk('shift').data||{}).cellsOk && !!m.fc0 && !!m.bg0;
+  // 出勤が1人の段で前に空きがあれば、その人を2列目に（今野さん 12-06。shOrder）
+  const ord=shOrder(vals, red, {a:akAreas().find(z=>z.k===m.area), d:m.d, r:m.r, bg:m.bg0}), moved=ord.some((k,i)=>k!==i) && !!(bk('shift').data||{}).cellsOk && !!m.fc0 && !!m.bg0;
   if(!moved && sameRed && vals.every((v,i)=>v===String(m.was[i]).trim())){ S.modal=null; render(); toast('変わっていないので、保存しませんでした'); return; }
   let body, wrote=vals;
   if(moved){
     const fc=m.fc0.slice(); [0,1,2].forEach(j=>{ if(red[j]!==!!m.red[j]) fc[2*j]=fc[2*j+1]=red[j]?'#ff0000':'#000000'; });   // カットの印を変えた列の色
     const pick=a=>ord.flatMap(k=>[a[2*k], a[2*k+1]]);
     wrote=pick(vals);
-    body={area:m.area, d:m.d, r:m.r, vals:wrote, was:m.was, fc:pick(fc), bg:pick(m.bg0), wasFc:m.fc0, wasBg:m.bg0};
+    const fc2=pick(fc); [0,1,2].forEach(i=>{ if(!wrote[2*i] && !wrote[2*i+1]) fc2[2*i]=fc2[2*i+1]=i===2?'#ff0000':'#000000'; });   // 空いたマスの文字は列の基本の色（1・2列目は黒、3列目は赤）。あとで書いた人がカットと見まちがえられないように
+    body={area:m.area, d:m.d, r:m.r, vals:wrote, was:m.was, fc:fc2, bg:pick(m.bg0), wasFc:m.fc0, wasBg:m.bg0};
   } else {
     // red：1〜3列目をカット（赤字）にするか。wasRed：開いたときの赤字（ほかの人が先に色を変えていたら BOK が止める）。BOK v8.07〜
     body={area:m.area, d:m.d, r:m.r, vals, was:m.was, red, wasRed:m.red.map(Boolean)};
@@ -4266,10 +4278,10 @@ async function shSave(opt={}){
     const j=await bokCall('shift.save', body);
     const s=bk('shift'), ak=akNow(); s.data=j; s.loadedAt=Date.now(); s.at=hmNow(); s.error='';
     m.saving=false; if(S.modal===m) S.modal=null;
-    const off=doAdd(m, wrote) ? '。後始末はルーム割の1週間に出しました' : '';   // 休みの後始末を覚えたら、そう添える
+    const off=doAdd(m, wrote) ? '。後始末はルーム割の1週間に出しました' : '', sec=moved && !wrote[0] && !wrote[1] && !!wrote[2];   // sec：前の空きのため2列目に置いた   // 休みの後始末を覚えたら、そう添える
     if(!sameRed && !j.redOk) toast('名前と時間は保存しましたが、BOK がまだ古い版（v8.06）のため、カットの切り替えは保存されていません。BOK を公開し直すと使えます。', true);
-    else if(opt.gone){ const p={area:m.area, d:m.d, r:m.r, wrote:wrote.map(v=>String(v??'').trim()), back:m.was.map(v=>String(v??'')), backRed:m.red.map(Boolean), backFc:m.fc0, backBg:m.bg0}; toast(`${shMD(m.d)} ${m.r+1}段目の「${opt.gone}」を消しました${moved?'（時間順に詰めました）':''}${off}`, false, {undo:()=>shUndo(p), ms:10000}); }
-    else toast((moved ? 'シフト整形に保存しました（時間の早い順に並べ替えました）' : 'シフト整形に保存しました')+off);
+    else if(opt.gone){ const p={area:m.area, d:m.d, r:m.r, wrote:wrote.map(v=>String(v??'').trim()), back:m.was.map(v=>String(v??'')), backRed:m.red.map(Boolean), backFc:m.fc0, backBg:m.bg0}; toast(`${shMD(m.d)} ${m.r+1}段目の「${opt.gone}」を消しました${moved?(sec?'（前が空いているので、2列目に置きました）':'（時間順に詰めました）'):''}${off}`, false, {undo:()=>shUndo(p), ms:10000}); }
+    else toast((moved ? (sec ? 'シフト整形に保存しました（前が空いているので、2列目に置きました）' : 'シフト整形に保存しました（時間の早い順に並べ替えました）') : 'シフト整形に保存しました')+off);
     rcAdd(m, wrote); akPush(ak);
     render();
   }catch(e){
@@ -6836,26 +6848,33 @@ function doClose(id){
 // 「断水」の部屋は外す。同じ時間・ほかに含まれる時間は1つにして、長い順に3つまで。時間を読めない人がいる段と、前の日が読めない日は出さない（間違えると、空いていない部屋に来てしまう）
 const AK = {busy:0, q:Promise.resolve(), log:null};   // log：入れた結果 {list:[{room,d,old,now,why}]}、だめだったとき {ng:わけ, ks, back}
 const akAreas = () => (bk('shift').data||{}).areas||[];
-function akPpl(a, d){
+// ov：{a:店の番号, d, r, slots}。その段だけ、保存する前の中身（slots＝shSlots と同じ形）に差し替えて数える（保存のときの並べ替え用）
+const akRow = (x, a, d, r, ov) => ov && ov.a===a.k && ov.d===d && ov.r===r ? ov.slots : shSlots(x,r);
+function akPpl(a, d, ov){
   const x=shpDayOf(a,d); if(!x || !x.tab) return [];
-  return x.cells.flatMap((_,r)=>shSlots(x,r).filter(o=>shNm(o.n) && !o.red).map(o=>{ const p=rwParse(o.t)||[NaN,NaN]; return {a:a.k, r, n:shNm(o.n), s:p[0]/60, e:p[1]/60, stay:shBlue(o.bg) || /✈/.test(o.n)}; }));
+  return x.cells.flatMap((_,r)=>akRow(x,a,d,r,ov).filter(o=>shNm(o.n) && !o.red).map(o=>{ const p=rwParse(o.t)||[NaN,NaN]; return {a:a.k, r, n:shNm(o.n), s:p[0]/60, e:p[1]/60, stay:shBlue(o.bg) || /✈/.test(o.n)}; }));
 }
 // 当日は、もう過ぎた時間を出さない（30分ごとに切り上げ。朝7時までは前の日の続き＝24時〜）
 const akHour = () => Math.ceil((Date.now()-Date.parse(rpToday()+'T00:00:00+09:00'))/18e5)/2;
-function akDay(a, d, h=akHour()){
+// 段ごとの空き（長い順に絞る前）。null：出さない日。h：当日の過ぎた時間（並べ替えでは 0＝過ぎた時間も数える）
+function akGaps(a, d, h, ov){
   const x=shpDayOf(a,d), y=shAdd(d,-1), z=shpDayOf(a,y), now=d===rpToday(), miss=!z || !z.tab; if(!x || !x.tab || (miss && !now)) return null;
-  const stay=f=>akAreas().flatMap(b=>akPpl(b,f)).filter(o=>o.stay), today=stay(d), ppl=akPpl(a,d), got=[], from=!now ? 10 : Math.max(10, h, ...(miss ? today.map(o=>o.s||30) : []));   // 月曜の当日は前の日が読めず、だれがどの部屋に泊まったか分からないので、店泊の人が始まるまで出さない
+  const stay=f=>akAreas().flatMap(b=>akPpl(b,f,ov)).filter(o=>o.stay), today=stay(d), ppl=akPpl(a,d,ov), got=[], from=!now ? 10 : Math.max(10, h, ...(miss ? today.map(o=>o.s||30) : []));   // 月曜の当日は前の日が読めず、だれがどの部屋に泊まったか分からないので、店泊の人が始まるまで出さない
   stay(y).filter(o=>!(o.e<24)).forEach(o=>{   // 店泊の朝
     const t=today.filter(v=>shSame(v.n,o.n)).sort((v,w)=>v.s-w.s)[0]; if(!t || t.s<=10) return;
     [o,t].forEach(v=>{ if(v.a===a.k) ppl.push({r:v.r, n:t.n, s:10, e:t.s}); });
   });
   x.cells.forEach((_,r)=>{
-    const L=ppl.filter(o=>o.r===r); if(L.some(o=>isNaN(o.s)) || shSlots(x,r).some(o=>/断水/.test(o.n+o.t))) return;
+    const L=ppl.filter(o=>o.r===r); if(L.some(o=>isNaN(o.s)) || akRow(x,a,d,r,ov).some(o=>/断水/.test(o.n+o.t))) return;
     let e=0, pv='';
     const put=(to,nx)=>{ const s=Math.max(from, e ? e+1 : 10); if(e<26 && to-s>=3) got.push({s, e:to, r, pv, nx}); };
     L.sort((v,w)=>v.s-w.s).forEach(o=>{ put(o.s-1, o.n); const f=o.stay && o.e>=24 ? 30 : o.e; if(f>=e){ e=f; pv=o.n; } });
     put(30,'');
   });
+  return got;
+}
+function akDay(a, d, h=akHour()){
+  const got=akGaps(a, d, h); if(!got) return null;
   const keep=got.filter((v,i)=>!got.some((w,j)=>w.s<=v.s && v.e<=w.e && (w.s<v.s || v.e<w.e || j<i)));
   return keep.sort((v,w)=>(w.e-w.s)-(v.e-v.s) || v.s-w.s).slice(0,3).sort((v,w)=>v.s-w.s).map(v=>({...v, t:`${v.s}-${v.e}`}));
 }
@@ -8869,7 +8888,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:906316cb2bb5';
+const BUILD = 'AOS_BUILD:4dfc9f381885';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
