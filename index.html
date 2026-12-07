@@ -1678,6 +1678,7 @@ const DEFAULT_REPO = 'claudeworkpoker-crypto/action-os';
 const BRANCH = 'main';
 
 const ICON = {
+  link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   check:'<polyline points="20 6 9 17 4 12"/>',
   plus:'<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
   refresh:'<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.5 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>',
@@ -5168,6 +5169,38 @@ function rdFillCast(m, cast){
     m.cinit[f.name]=rdCastOut(f, m.draft['c:'+f.name], m);
   });
 }
+// ----- 個人の URL（2026-12-07 ユーザー指定。前のセラピストDB の ?p=annai&id=T0012・?id=S0012 と同じ働き） -----
+// 特徴の詳細は #db/annai/<特徴DB の ID>、名簿の詳細は #db/cast/<名簿の ID>。URL には ID だけを入れる（名前は入れない）。
+// 詳細を開くとアドレス欄もその人の URL になり、ブラウザの「戻る」で詳細が閉じる。開いて中身が見えるのは、セラピストDB につないである端末だけ
+const RD_LSUB = ['annai','cast'];
+const rdLink = (sub, id) => location.origin + location.pathname + '#db/' + sub + '/' + encodeURIComponent(id);
+const hashParse = () => { const [k, sub, id] = decodeURIComponent(location.hash.slice(1)).split('/'); return {k, sub: RD_LSUB.includes(sub) ? sub : '', id: id || ''}; };
+// 今開いている詳細（特徴・名簿）。無ければ null
+const rdOpenNow = () => !S.modal ? null : S.modal.type==='rdan' ? {sub:'annai', id:S.modal.id} : S.modal.type==='rdp' && S.modal.id ? {sub:'cast', id:S.modal.id} : null;
+// URL で頼まれた人を、一覧が届いたら開く（見つからなければ知らせる）
+function rdWantTry(){
+  const w=RD.want; if(!w || S.modal || S.tab!=='db' || !rdOn()) return;
+  const rows = w.sub==='annai' ? RD.an.rows : RD.rows; if(!rows) return;   // まだ読み込み中
+  RD.want=null;
+  if(w.sub==='annai' && rows.some(r=>r.ID===w.id)){ S.modal={type:'rdan', id:w.id}; render(); }
+  else if(w.sub==='cast' && rows.some(r=>r.id===w.id)) rdOpen(w.id);
+  else { render(); toast('URL の人が見つかりませんでした（退店などで一覧に無い人かもしれません）', true); }
+}
+// 描き直すたびに、アドレス欄を開いている詳細に合わせる
+let rdHashBack = 0;
+function rdHashSync(){
+  if(S.tab!=='db' || Date.now()<rdHashBack) return;
+  const o=rdOpenNow(), w=o||RD.want, want=w ? '#db/'+w.sub+'/'+encodeURIComponent(w.id) : '', cur=location.hash, isP=/^#db\//.test(cur);
+  if(want){ if(cur!==want){ if(isP) history.replaceState(history.state,'',want); else history.pushState({rdp:1},'',want); } }
+  else if(isP){ if(history.state && history.state.rdp){ rdHashBack=Date.now()+1500; history.back(); } else history.replaceState(null,'','#db'); }
+}
+// ブラウザの「戻る」「進む」：URL に人があれば開き、無ければ詳細を閉じる
+function rdHashPop(h){
+  rdHashBack=0;
+  const o=rdOpenNow();
+  if(h.sub && h.id){ if(o && o.sub===h.sub && o.id===h.id) return; if(o){ if(modalDirty()) return; S.modal=null; } RD.sub=h.sub; RD.want={sub:h.sub, id:h.id}; render(); rdWantTry(); }
+  else if(o) tryCloseModal();
+}
 function rdOpen(id, pane){
   const r=(RD.rows||[]).find(x=>x.id===id) || {id, name:id};
   const m={type:'rdp', id, pane:pane||'cast', step:'edit', loading:true, saving:false, error:'', notice:'', showPin:false, hist:null};
@@ -5297,7 +5330,8 @@ function rdProfHtml(m){
   const meta=[['ID',r.id],['店舗',r.shop],['在籍の変更日',r.changed],['特徴DB',r.castId]].filter(([,v])=>String(v||'').trim());
   return `<div class="rdprof"><span class="rdpho big">${photo?`<img src="${esc(photo)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">`:''}<span>${esc(String(r.name||'？').slice(0,1))}</span></span>
     <div class="rdprofb"><div class="rdnmline">${rdStTag(r.status)}${rdIsBlank(r)?'<span class="bktag pink">条件未入力</span>':''}${r.pri?`<span class="rdsubn">シフト優先度 ${rdStars(r.pri)}</span>`:''}</div>
-    <dl class="rdprofm">${meta.map(([l,v])=>`<dt>${l}</dt><dd>${esc(v)}</dd>`).join('')}</dl></div></div>`;
+    <dl class="rdprofm">${meta.map(([l,v])=>`<dt>${l}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
+    ${m.id?`<div class="rdbtns"><button type="button" class="btn sm" data-act="rd-link" data-k="cast" data-id="${esc(m.id)}">${icon('link')} リンクをコピー</button></div>`:''}</div></div>`;
 }
 // 詳細の中の切り替え（名簿｜特徴｜変更履歴）
 const rdPaneTabs = (m, tabs) => `<div class="vseg rdpane" role="tablist">${tabs.map(([k,l])=>`<button type="button" role="tab" class="${(m.pane||'cast')===k?'on':''}" data-act="rd-pane" data-k="${k}" aria-selected="${(m.pane||'cast')===k}">${l}</button>`).join('')}</div>`;
@@ -5464,6 +5498,7 @@ function viewDb(){
     : RD.sub==='ng' ? `<button type="button" class="btn pri rdadd" data-act="rd-ngnew">${icon('plus')}NGに追加</button>`
     : `<button type="button" class="btn rdadd" data-act="rd-pdf">${icon('clip')}成績表を取り込む</button>`;
   const head=`<div class="rdhead"><div class="vseg" role="tablist" aria-label="セラピストDB の画面">${subs.map(([k,l,ic])=>`<button type="button" role="tab" class="${RD.sub===k?'on':''}" data-act="rd-sub" data-k="${k}" aria-selected="${RD.sub===k}">${icon(ic)}${l}</button>`).join('')}</div>${add}</div>`;
+  if(RD.want) setTimeout(rdWantTry,0);
   return head + (RD.sub==='annai' ? rdViewAn() : RD.sub==='ng' ? rdViewNg() : rdViewCast());
 }
 const rdStTag = st => `<span class="bktag ${st==='在籍'?'green':st==='休み中'?'amber':''}">${esc(st||'未設定')}</span>`;
@@ -5591,7 +5626,7 @@ BK_MODAL.rdan = m => {
       <div class="rdnmline">${rdAnStars(r['おすすめ度'])}${rdAnDone(r)}</div>
       <div class="rdprofspec">${esc(rdAnSpec(r))}</div>
       <div class="rdspec">${esc(r._st||'名簿に無し')}・更新 ${esc(r['更新日時']||'—')}・${esc(r.ID)}</div>
-      <div class="rdbtns"><button type="button" class="btn sm pri" data-act="rd-guide" data-id="${esc(r.ID)}">${icon('copy')} 案内文をコピー</button>${prof?`<a class="btn sm" href="${esc(rdSafeUrl(r[prof.name]))}" target="_blank" rel="noopener">公式のページ</a><button type="button" class="btn sm" data-act="rd-url" data-id="${esc(r.ID)}">${icon('copy')} URLをコピー</button>`:''}${r._sid?`<button type="button" class="btn sm" data-act="rd-edit" data-id="${esc(r._sid)}">${icon('edit')} 特徴を直す</button>`:''}</div>
+      <div class="rdbtns"><button type="button" class="btn sm pri" data-act="rd-guide" data-id="${esc(r.ID)}">${icon('copy')} 案内文をコピー</button>${prof?`<a class="btn sm" href="${esc(rdSafeUrl(r[prof.name]))}" target="_blank" rel="noopener">公式のページ</a>`:''}<button type="button" class="btn sm" data-act="rd-link" data-k="annai" data-id="${esc(r.ID)}">${icon('link')} リンクをコピー</button>${r._sid?`<button type="button" class="btn sm" data-act="rd-edit" data-id="${esc(r._sid)}">${icon('edit')} 特徴を直す</button>`:''}</div>
     </div></div>
     <div class="rdgnote">名前と、${RD_GBADGE} の札が付いた項目がそのままコピーされます。${RD_MBADGE} の項目は案内文を書くための元で、コピーには入りません</div>
     <section class="rdsec"><h3>案内文 ${RD_GBADGE}</h3>${annai?`<div class="rdannaitxt">${esc(annai)}</div>`:'<div class="hint">まだ書かれていません。「特徴を直す」の「案内文」の欄に書くと、ここに出てコピーにも入ります（今コピーされるのは名前と年齢・身長・カップだけです）</div>'}</section>
@@ -5759,7 +5794,7 @@ function rdAct(a, el){
     case 'rd-revert': rdRevert(el.dataset.log); break;
     case 'rd-an': S.modal={type:'rdan', id:el.dataset.id}; render(); break;
     case 'rd-guide': { const r=(RD.an.rows||[]).find(x=>x.ID===el.dataset.id); if(r) pwCopy(rdGuideText(r), '案内文'); break; }
-    case 'rd-url': { const r=(RD.an.rows||[]).find(x=>x.ID===el.dataset.id), f=r && RD.an.fields.find(f=>f.type==='url' && rdSafeUrl(r[f.name])); if(f) pwCopy(rdSafeUrl(r[f.name]), '公式ページのURL'); break; }   // 公式プロフィールのURLだけ（2026-12-07）
+    case 'rd-link': pwCopy(rdLink(el.dataset.k, el.dataset.id), 'この人のリンク'); break;
     case 'rd-edit': S.modal=null; rdOpen(el.dataset.id, 'feat'); break;
     case 'rd-ng': rdNgOpen(el.dataset.id); break;
     case 'rd-ngnew': rdNgNew(); break;
@@ -8051,11 +8086,12 @@ function navGo(k){
   if(k==='bok' && S.tab==='bok') S.bok=null;  // BOK を開いているときにもう一度押すと、機能の一覧へ戻る
   S.tab=k; safeSet(LS.tab,S.tab);
   if(k==='db') setTimeout(()=>rdFresh(),0);  // セラピストDB：前に読んでから1分より古ければ読み直す
+  else RD.want=null;
   if(location.hash!=='#'+k) history.pushState(null,'','#'+k);
   if(!navWide() || !S.navPin) navSet(false);
   render(); window.scrollTo(0,0);
 }
-window.addEventListener('popstate', ()=>{ const k=decodeURIComponent(location.hash.slice(1)); if(k && NAV_DEF[k] && k!==S.tab){ S.tab=k; safeSet(LS.tab,k); navSet(false); render(); } });
+window.addEventListener('popstate', ()=>{ const h=hashParse(), k=h.k; if(k && NAV_DEF[k] && k!==S.tab){ S.tab=k; safeSet(LS.tab,k); navSet(false); render(); } if(k==='db') rdHashPop(h); });
 // 今の画面の名前（上の帯の見出しと、ブラウザのタブの題に出す）
 function pageTitle(){ const d=NAV_DEF[S.tab]; return d ? d.l : 'Action OS'; }
 // ===== 描き直してもスクロールの位置を保つ（2026-11-28） =====
@@ -8200,6 +8236,7 @@ function render(){
   if(fsel && !S.modal){ const x=app.querySelector(fsel); if(x && !x.readOnly){ x.focus({preventScroll:true}); try{ x.setSelectionRange(fpos[0], fpos[1]); }catch{} } }
   document.body.classList.toggle('navopen', !!S.nav); document.body.classList.toggle('navpin', !!S.navPin);
   document.title = S.be ? `${pageTitle()}｜Action OS` : 'Action OS';
+  if(S.be) rdHashSync();
   renderToast();
   if(S.modal && S.modal.snap0===undefined){ if(S.modal.draft) syncDraftSafe(); S.modal.snap0 = modalSnap(); }
   if(S.modal && S.modal.draft && S.modal.draft0===undefined) S.modal.draft0 = JSON.stringify(S.modal.draft);
@@ -8889,7 +8926,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:acc16895e685';
+const BUILD = 'AOS_BUILD:85bc69918aef';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
@@ -8929,7 +8966,7 @@ addEventListener('pageshow', e=>{ if(e.persisted) checkUpdate(true); });  // 戻
   const q=new URLSearchParams(location.search);
   if(q.has('demo')) S.be=demoBackend();
   else { const tk=safeGet(LS.token); if(tk) S.be=githubBackend(tk, safeGet(LS.repo)||DEFAULT_REPO); }
-  const hk=decodeURIComponent(location.hash.slice(1)); if(hk && NAV_DEF[hk]){ S.tab=hk; safeSet(LS.tab,hk); } else if(S.be) history.replaceState(null,'',location.pathname+location.search+'#'+S.tab);
+  const h=hashParse(), hk=h.k; if(hk && NAV_DEF[hk]){ S.tab=hk; safeSet(LS.tab,hk); if(hk==='db' && h.sub && h.id){ RD.sub=h.sub; RD.want={sub:h.sub, id:h.id}; } } else if(S.be) history.replaceState(null,'',location.pathname+location.search+'#'+S.tab);
   render();
   if(S.be) loadAll(true);
   setInterval(pollRuns, 12000);
