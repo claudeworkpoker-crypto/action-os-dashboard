@@ -4200,19 +4200,24 @@ function viewShift(){
 function shCol6(a, r){ const v=a && a[r]; return Array.isArray(v) && v.length===6 && v.every(c=>/^#[0-9a-f]{6}$/i.test(String(c||''))) ? v.map(c=>String(c).toLowerCase()) : null; }
 // 段の中の1〜3列目を、出勤（黒）→ カット（赤字）→ 空き の順に、それぞれ始まりの早い順へ（社長 12-05「横の並び順は、時間が若い順に」）。
 // 時間は受付と同じ読み方（朝10時から。21-4＝夜21時から、1-5＝夜中25時から）。読めない時間はその組の後ろ。返すのは並べたあとの列の番号
-// at：{a:店, d, r, bg:6マスの塗り}。出勤（黒）が1人だけの段で、その人の前に空き枠があり、後ろの空きより長いときは、
-// その人を2列目に置いて1列目を空ける（今野さん 12-06「3時間以上の空きがある場合は、2列目に配置して、1列目に空きを作って」「前の空きだけ」）。
-// 空きは BOK の空き枠と同じ決まり（akGaps）で見る：店泊・出稼ぎ（✈️）の次の朝は、その人が始まるまで部屋が埋まっている扱いなので空きにならない。
-// 前の日が読めない日・時間が読めない人がいる段・断水の段は、空きが出ないので時間順のまま。後ろの空き（3列目）は作らない（3列目はカットの列。今野さん 12-06）
+// at：{a:店, d, r, bg:6マスの塗り}。空いた列は、その段の空き時間のある所に置く：出勤（黒）の人の前・あいだに空きがあり、
+// それが後ろの空きより長ければ、そこを空ける（今野さん 12-06「3時間以上の空きがある場合は、2列目に配置して、1列目に空きを作って」、
+// 社長 12-07「愛野の後ろに 15:00〜21:00 の空きが配置される状態が正しい」＝ 愛野 10.5-14｜空き｜須藤 22-5）。
+// 何か所かあれば、いちばん長い所。同じ長さなら後ろ寄り（後ろの空きと同じ長さなら、今までどおり空いた列は後ろ）。
+// 空きは BOK の空き枠と同じ決まり（akGaps）で見る：前の人が終わってから1時間あけ、次の人が始まる1時間前までで、3時間以上。
+// 店泊・出稼ぎ（✈️）の次の朝は、その人が始まるまで部屋が埋まっている扱いなので空きにならない。
+// 前の日が読めない日・時間が読めない人がいる段・断水の段は、空きが出ないので時間順のまま。カットの人がいる段は、空いた列はカットの人より後ろ（3列目はカットの列。今野さん 12-06）
 function shOrder(vals, red, at){
   const o=[0,1,2].map(k=>{ const n=String(vals[2*k]||'').trim(), t=String(vals[2*k+1]||'').trim(), q=rwParse(t);
     return {k, g:!n && !t ? 2 : red[k] ? 1 : 0, s:q ? q[0] : 1e9}; }).sort((a,b)=>a.g-b.g || a.s-b.s || a.k-b.k);
   const ord=o.map(v=>v.k), blk=o.filter(v=>v.g===0), emp=o.find(v=>v.g===2);
-  if(!at || !at.a || !at.bg || blk.length!==1 || !emp) return ord;
-  const p=blk[0], pn=shNm(vals[2*p.k]), slots=[0,1,2].map(j=>({n:String(vals[2*j]||''), t:String(vals[2*j+1]||''), red:!!red[j], bg:shBg(at.bg[2*j])||shBg(at.bg[2*j+1])}));
-  const got=akGaps(at.a, at.d, 0, {a:at.a.k, d:at.d, r:at.r, slots}); if(!got || !pn) return ord;
-  const len=g=>g ? g.e-g.s : 0, pre=got.find(g=>g.r===at.r && g.nx===pn), post=got.find(g=>g.r===at.r && g.pv===pn && g.nx==='');
-  return pre && len(pre)>len(post) ? [emp.k, p.k, ...o.filter(v=>v!==emp && v!==p).map(v=>v.k)] : ord;
+  if(!at || !at.a || !at.bg || !blk.length || !emp) return ord;
+  const nm=blk.map(v=>shNm(vals[2*v.k])), slots=[0,1,2].map(j=>({n:String(vals[2*j]||''), t:String(vals[2*j+1]||''), red:!!red[j], bg:shBg(at.bg[2*j])||shBg(at.bg[2*j+1])}));
+  const got=akGaps(at.a, at.d, 0, {a:at.a.k, d:at.d, r:at.r, slots}); if(!got || nm.some(n=>!n)) return ord;
+  // 空いた列を置く所：i 番目の出勤の人の前（i＝出勤の人数なら、いちばん後ろ＝今のまま）
+  let at0=blk.length, len=0;
+  got.filter(g=>g.r===at.r).forEach(g=>{ const i=g.nx ? nm.indexOf(g.nx) : blk.length, l=g.e-g.s; if(i>=0 && (l>len || l===len && i>at0)){ at0=i; len=l; } });
+  return at0<blk.length ? [...blk.slice(0,at0), emp, ...blk.slice(at0), ...o.filter(v=>v.g!==0 && v!==emp)].map(v=>v.k) : ord;
 }
 function shOpen(d0, r){
   const c=shCur(); if(!c || !c.w || bkBusy('shift')) return;
@@ -4224,7 +4229,7 @@ function shOpen(d0, r){
   render();
 }
 BK_MODAL.shedit = m => bkModalWrap(`${shMD(m.d)}（${shDow(m.d)}）${esc(m.areaName)}・${m.r+1}段目`,
-  `<div class="hint" style="margin-bottom:10px">スプシ「シフト整形」の「${esc(m.tab)}」に書きます。時間は 12-20・21.5-5 のように書きます。「カット」に印を付けた列は赤字（シフトに入っていない人）、外した列は黒（出勤）になります。${(bk('shift').data||{}).cellsOk?'保存すると、1〜3列目は時間の早い順に並び替わります（カットの人は後ろ。出勤が1人だけで、その人の前の空き枠が後ろの空きより長いときは、2列目に置いて1列目を空けます。店泊の水色も人と一緒に動きます。塗りを変えるときはスプシで）。':'塗り（店泊）は変わりません（変えるときはスプシで）。'}</div>`+
+  `<div class="hint" style="margin-bottom:10px">スプシ「シフト整形」の「${esc(m.tab)}」に書きます。時間は 12-20・21.5-5 のように書きます。「カット」に印を付けた列は赤字（シフトに入っていない人）、外した列は黒（出勤）になります。${(bk('shift').data||{}).cellsOk?'保存すると、1〜3列目は時間の早い順に並び替わります（カットの人は後ろ。空いた列は、空き時間〔前後の人と1時間ずつあけて3時間以上〕のある所に置きます。人の前やあいだの空きが後ろの空きより長いときは、そこを空けます。店泊の水色も人と一緒に動きます。塗りを変えるときはスプシで）。':'塗り（店泊）は変わりません（変えるときはスプシで）。'}</div>`+
   [0,1,2].map(j=>`<div class="field shf"><div class="shflab"><label>${j+1}列目</label><label class="shcutchk" title="印を付けると、この列の名前と時間を赤字（カット）にします"><input type="checkbox" data-bkf="c${j}" ${m.draft['c'+j]?'checked':''}>カット（赤字）</label>${String(m.draft['n'+j]??'').trim()||String(m.draft['t'+j]??'').trim()?`<button type="button" class="btn sm shclr" data-act="sh-clear" data-j="${j}" ${m.saving?'disabled':''} title="この列の名前と時間を消して、すぐスプシに保存します（キャンセル・当日欠勤のとき）">${ico('trash',13)}消す</button>`:''}</div><div class="shpair">${bkIn('n'+j, m.draft['n'+j], '名前')}${bkIn('t'+j, m.draft['t'+j], '時間（12-20）')}</div></div>`).join('')+
   (m.error?`<div class="bkbad">${esc(m.error)}</div>`:''),
   `<button type="button" class="btn" data-act="close">キャンセル</button><button type="button" class="btn pri" data-act="sh-save" ${m.saving?'disabled':''}>${m.saving?'保存中…':'スプシに保存'}</button>`);
@@ -4279,10 +4284,13 @@ async function shSave(opt={}){
     const j=await bokCall('shift.save', body);
     const s=bk('shift'), ak=akNow(); s.data=j; s.loadedAt=Date.now(); s.at=hmNow(); s.error='';
     m.saving=false; if(S.modal===m) S.modal=null;
-    const off=doAdd(m, wrote) ? '。後始末はルーム割の1週間に出しました' : '', sec=moved && !wrote[0] && !wrote[1] && !!wrote[2];   // sec：前の空きのため2列目に置いた   // 休みの後始末を覚えたら、そう添える
+    const off=doAdd(m, wrote) ? '。後始末はルーム割の1週間に出しました' : '';   // 休みの後始末を覚えたら、そう添える
+    // sec：空き時間のため、空いた列を人の前（1列目）か、人と人のあいだ（2列目）に置いたとき、その知らせ（shOrder）
+    const ec=j=>!String(wrote[2*j]??'').trim() && !String(wrote[2*j+1]??'').trim(), gi=moved ? [0,1].find(j=>ec(j) && !ec(j+1)) : undefined, pn=j=>shNm(wrote[2*j]);
+    const sec=gi===0 ? '前が空いているので、2列目に置きました' : gi===1 ? (pn(0) && pn(2) ? `${pn(0)}さんと${pn(2)}さんのあいだが空いているので、2列目を空けました` : '人と人のあいだが空いているので、2列目を空けました') : '';
     if(!sameRed && !j.redOk) toast('名前と時間は保存しましたが、BOK がまだ古い版（v8.06）のため、カットの切り替えは保存されていません。BOK を公開し直すと使えます。', true);
-    else if(opt.gone){ const p={area:m.area, d:m.d, r:m.r, wrote:wrote.map(v=>String(v??'').trim()), back:m.was.map(v=>String(v??'')), backRed:m.red.map(Boolean), backFc:m.fc0, backBg:m.bg0}; toast(`${shMD(m.d)} ${m.r+1}段目の「${opt.gone}」を消しました${moved?(sec?'（前が空いているので、2列目に置きました）':'（時間順に詰めました）'):''}${off}`, false, {undo:()=>shUndo(p), ms:10000}); }
-    else toast((moved ? (sec ? 'シフト整形に保存しました（前が空いているので、2列目に置きました）' : 'シフト整形に保存しました（時間の早い順に並べ替えました）') : 'シフト整形に保存しました')+off);
+    else if(opt.gone){ const p={area:m.area, d:m.d, r:m.r, wrote:wrote.map(v=>String(v??'').trim()), back:m.was.map(v=>String(v??'')), backRed:m.red.map(Boolean), backFc:m.fc0, backBg:m.bg0}; toast(`${shMD(m.d)} ${m.r+1}段目の「${opt.gone}」を消しました${moved?(sec?`（${sec}）`:'（時間順に詰めました）'):''}${off}`, false, {undo:()=>shUndo(p), ms:10000}); }
+    else toast((moved ? (sec ? `シフト整形に保存しました（${sec}）` : 'シフト整形に保存しました（時間の早い順に並べ替えました）') : 'シフト整形に保存しました')+off);
     rcAdd(m, wrote); akPush(ak);
     render();
   }catch(e){
@@ -6507,7 +6515,8 @@ function rpWeekTbl(x, a, today, calls, img){   // img：Telegram に送る画像
     const c=C[w.r], on=w.ppl.length, cls=!on?'e':c.bad.length?'bad':c.room?'':next?'no':'e', tip=c.bad.length?` title="${esc(c.bad.join('\n'))}"`:'';
     const sel=on && next ? `<select data-rp-r="${w.r}" data-rp-d="${x.d}" aria-label="${rpMD(x.d)}${w.r+1}段の部屋"${tip}>${rpOpts(P,w,c,used,true)}</select>` : '';
     return `<tr><td class="rm ${cls}">${on ? esc(c.room)||(next?'未':'') : V.some(v=>v.r===w.r) && P.saved ? esc(P.saved.map[w.r]||'') : ''}${sel}</td>${shSlots(x,w.r).map((o,j)=>{
-      if(V.some(v=>v.r===w.r && v.at===j)) return `<td class="n vac" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">空き</td><td class="t vac" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"></td>`;
+      const vc=V.find(v=>v.r===w.r && v.at===j);
+      if(vc) return `<td class="n vac" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">空き</td><td class="t vac" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">${esc(vc.gt||'')}</td>`;
       const k=`${o.bg?' pt':''}${o.red?' cut':''}`, at=`data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"${o.bg?` style="background:${o.bg}"`:''}`;
       return `<td class="n${k}" ${at}>${esc(o.n)}</td><td class="t${k}" ${at}>${esc(o.t)}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table>`;
 }
@@ -6540,8 +6549,12 @@ function rcList(a){
     }));
     if(!c.length) return null;
     c.sort((y,z)=>z.ov-y.ov || (z.t===v.t)-(y.t===v.t));
-    const sl=shSlots(x,v.r);
-    return {...v, id, c, at:[v.j,0,1,2].find(j=>!shNm(sl[j].n))};
+    const sl=shSlots(x,v.r), at=[v.j,0,1,2].find(j=>!shNm(sl[j].n));
+    // 空きのマスの時間（社長 12-07）：その列の空き時間（BOK の空き枠と同じ決まり。前後の人と1時間ずつあけて3時間以上）。
+    // 空きの列のすぐ後ろの出勤の人の前の空き（後ろに人がいなければ、いちばん後ろの空き）。見つからなければ、休んだ人の時間
+    const nx=at===undefined ? '' : (sl.slice(at+1).find(o=>shNm(o.n) && !o.red)||{}).n, hs=h=>h>=24 ? h-24 : h;
+    const g=at===undefined ? null : (akGaps(a, v.d, v.d===t ? akHour() : 0)||[]).find(y=>y.r===v.r && y.nx===(nx ? shNm(nx) : ''));
+    return {...v, id, c, at, gt:g ? `${hs(g.s)}-${hs(g.e)}` : rwCleanTime(v.t)};
   }).filter(Boolean).sort((v,w)=>v.d<w.d?-1:v.d>w.d?1:v.r-w.r);
 }
 // 声をかける人の並びと「LINEで声かけ」（休みの後始末の知らせの下にも、そのまま出す）
@@ -8926,7 +8939,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:85bc69918aef';
+const BUILD = 'AOS_BUILD:4f3086498186';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
