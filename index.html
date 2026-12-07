@@ -618,6 +618,10 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .rcx{position:absolute;top:5px;right:5px;width:36px;height:36px;border:0;background:none;color:var(--sub);cursor:pointer;display:grid;place-items:center}
 @media (max-width:600px){ .rcb .rcl>span{width:100%} }
 .rcln{margin-top:12px;font-weight:700} .rcln svg{vertical-align:-3px}
+/* 声かけ済みの札（2026-12-07 社長「声かけが済んだら声かけのカードを消すなり、声かけ済みにするなり」）：薄い灰色にして、名前の並びはたたむ */
+.rcb.fin{background:color-mix(in srgb,var(--sub) 7%,var(--panel));border-color:var(--line)} .rcb.fin .rch svg{color:var(--green)}
+.rcb .rcsum{margin-top:6px;font-size:13.5px} .rcb .rcsum small{margin-left:4px} .rcb .rcmore{margin-top:10px}
+.rcn small.oth{color:var(--amber)} .rcp small.oth{color:var(--amber)}
 /* 休みの後始末（声かけの知らせと1枚にまとめる） */
 .dob .dosub{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12.5px;color:var(--sub)} .dob .dosub svg{color:var(--green);flex:none}
 .dob .dolab{margin-top:10px;font-size:12.5px;color:var(--sub)}
@@ -6546,6 +6550,8 @@ function rcAdd(m, vals){
   const key=`${m.area}|${m.d}|${m.r}|`, old=came.length>gone.length ? Object.keys(S.rwCalls||{}).filter(k=>k.startsWith(key)).slice(0, came.length-gone.length) : [];   // 埋まった枠の分は片づける
   if(add.length || old.length) rcSave('', o=>{ old.forEach(k=>delete o[k]); add.forEach(v=>{ o[key+v.n]=v; }); }, `dashboard: ルーム割の空いた枠（${shMD(m.d)}）`);
 }
+// 同じ日のほかの空いた枠（ほかの店も）で、もう声かけ済みの人か（2026-12-07 社長。LINE の窓では、はじめから印を付けない）
+const rcOth = (id, d, n) => Object.entries(S.rwCalls||{}).some(([k,w])=>k!==id && w && w.d===d && Object.keys(w.done||{}).some(m=>(w.done||{})[m] && shSame(m,n)));
 function rcList(a){
   const t=rpToday();
   return Object.entries(S.rwCalls||{}).filter(([,v])=>v && v.a===a.k && v.d>=t).map(([id,v])=>{
@@ -6554,7 +6560,7 @@ function rcList(a){
     const p=rwParse(v.t), seen={}, c=[];
     x.cells.forEach((_,r)=>shSlots(x,r).forEach(o=>{
       const n=shNm(o.n); if(!n || !o.red || seen[n] || shSame(n,v.n) || on.some(y=>shSame(y.n,n))) return; seen[n]=1;   // すでに出勤の人には声をかけない
-      const q=rwParse(o.t); c.push({n, t:o.t.trim(), ov:p && q ? Math.max(0, Math.min(p[1],q[1])-Math.max(p[0],q[0])) : 0, done:!!(v.done||{})[n]});
+      const q=rwParse(o.t); c.push({n, t:o.t.trim(), ov:p && q ? Math.max(0, Math.min(p[1],q[1])-Math.max(p[0],q[0])) : 0, done:!!(v.done||{})[n], oth:rcOth(id, v.d, n)});
     }));
     if(!c.length) return null;
     c.sort((y,z)=>z.ov-y.ov || (z.t===v.t)-(y.t===v.t));
@@ -6567,18 +6573,37 @@ function rcList(a){
   }).filter(Boolean).sort((v,w)=>v.d<w.d?-1:v.d>w.d?1:v.r-w.r);
 }
 // 声をかける人の並びと「LINEで声かけ」（休みの後始末の知らせの下にも、そのまま出す）
+// 声をかけた時刻（声かけ済みの印に入れる。前の印〔1〕には時刻が無い）。今日でなければ日付も
+function rcAt(ts){
+  if(!(Number(ts)>1e12)) return '';
+  const f=o=>new Date(Number(ts)).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',...o}), md=f({month:'numeric',day:'numeric'}), now=new Date().toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric'});
+  return (md===now ? '' : md+' ')+f({hour:'2-digit',minute:'2-digit'});
+}
+// LINE で送った記録（送ったあとに名前を押して外した人は除く）
+const rcLines = v => (v.line||[]).map(l=>({at:l.at, n:(l.n||[]).filter(n=>(v.done||{})[n])})).filter(l=>l.n.length);
+// 声かけ済みの札か：LINE で声をかけた、または時間が合う人が全員声かけ済み
+const rcFin = v => { const ov=v.c.filter(o=>o.ov); return rcLines(v).length>0 || (ov.length>0 && ov.every(o=>o.done)); };
+const RC_OPEN = {};   // 声かけ済みの札で「ほかの人にも声をかける」を開いているか（この端末だけ）
 function rcBody(v){
-  const li=(l,c,off)=>c.length ? `<div class="rcl"><span>${l}</span>${c.map(o=>`<button type="button" class="rcn${o.done?' dn':off?' off':''}" data-act="rw-call" data-id="${esc(v.id)}" data-n="${esc(o.n)}" aria-pressed="${o.done}" title="${o.done?'押すと「声かけ済み」を外す':'声をかけたら押す'}">${o.done?ico('check',14):''}${esc(o.n)}<small>${o.done?'声かけ済み':esc(o.t)}</small></button>`).join('')}</div>` : '';
+  const li=(l,c,off)=>c.length ? `<div class="rcl"><span>${l}</span>${c.map(o=>`<button type="button" class="rcn${o.done?' dn':off?' off':''}" data-act="rw-call" data-id="${esc(v.id)}" data-n="${esc(o.n)}" aria-pressed="${o.done}" title="${o.done?'押すと「声かけ済み」を外す':'声をかけたら押す'}">${o.done?ico('check',14):''}${esc(o.n)}<small${!o.done && o.oth?' class="oth"':''}>${o.done ? '声かけ済み'+(rcAt((v.done||{})[o.n]) ? ' '+rcAt((v.done||{})[o.n]) : '') : esc(o.t)+(o.oth?'・別の枠で声かけ済み':'')}</small></button>`).join('')}</div>` : '';
   const tm=rcTm(v), gap=tm ? `<div class="rcgap"><span>空いている枠</span><b>${esc(tm)}</b>${v.gf ? '' : `<small>（${esc(v.n)}さんの時間）</small>`}</div>` : '';   // 空き時間を出せないとき（前後の人との間が足りないなど）は、休んだ人の時間
-  return `${gap}${li('時間が合う人', v.c.filter(o=>o.ov), false)}${li('時間が違う人', v.c.filter(o=>!o.ov), true)}${v.c.some(o=>!o.done) ? `<button type="button" class="btn pri rcln" data-act="rw-line" data-id="${esc(v.id)}">${ico('send',16)}LINEで声かけ</button>` : ''}`;
+  const rest=v.c.filter(o=>!o.done).length;
+  if(rcFin(v) && !RC_OPEN[v.id]){   // 声かけ済み：だれにいつ声をかけたかだけ出して、名前の並びはたたむ
+    const L=rcLines(v), hand=v.c.filter(o=>o.done && !L.some(l=>l.n.includes(o.n))).map(o=>o.n);
+    return `${gap}${L.length ? L.map(l=>`<div class="rcsum">${ico('check',13,'lead')}${rcAt(l.at) ? esc(rcAt(l.at))+' に ' : ''}LINE：${l.n.map(esc).join('・')}<small>（${l.n.length}人）</small></div>`).join('') : ''}${hand.length ? `<div class="rcsum">${ico('check',13,'lead')}声かけ済み：${hand.map(esc).join('・')}</div>` : ''}`
+      +`<button type="button" class="btn sm rcmore" data-act="rw-callopen" data-id="${esc(v.id)}">${rest ? `ほかの人にも声をかける<small>（まだ ${rest}人）</small>` : '声をかけた人を見る・直す'}</button>`;   // 送れなかった人の「声かけ済み」を外すときも、ここから開く
+  }
+  return `${gap}${li('時間が合う人', v.c.filter(o=>o.ov), false)}${li('時間が違う人', v.c.filter(o=>!o.ov), true)}${rest ? `<button type="button" class="btn pri rcln" data-act="rw-line" data-id="${esc(v.id)}">${ico('send',16)}LINEで声かけ</button>` : ''}${rcFin(v) ? ` <button type="button" class="btn sm rcmore" data-act="rw-callopen" data-id="${esc(v.id)}">たたむ</button>` : ''}`;
 }
 function rcHtml(v){
   const s=rpSaved(v.d, (bk('shift').data.areas||[]).find(a=>a.k===v.a)), room=s && s.map[v.r] || '';
-  return `<div class="rcb"><div class="rch">${ico('phone',16)}${rpMD(v.d)}${esc(v.n)}さんの枠が空きました<small>${esc([room,v.t].filter(Boolean).join('　'))}</small></div>${rcBody(v)}<button type="button" class="rcx" data-act="rw-callx" data-id="${esc(v.id)}" aria-label="この知らせを消す" title="この知らせを消す">${ico('x',16)}</button></div>`;
+  const fin=rcFin(v);
+  return `<div class="rcb${fin?' fin':''}"><div class="rch">${fin ? ico('check',16)+rpMD(v.d)+esc(v.n)+'さんの枠　声かけ済み・返事待ち' : ico('phone',16)+rpMD(v.d)+esc(v.n)+'さんの枠が空きました'}<small>${esc([room,v.t].filter(Boolean).join('　'))}</small></div>${rcBody(v)}<button type="button" class="rcx" data-act="rw-callx" data-id="${esc(v.id)}" aria-label="この知らせを消す" title="この知らせを消す">${ico('x',16)}</button></div>`;
 }
+// 名前を押して「声かけ済み」を付け外しする。外した人は、LINE で送った記録からも消す（送れなかった人）
 function rcTap(id, n){
   const v=(S.rwCalls||{})[id]; if(!v) return; const on=!(v.done||{})[n];
-  rcSave(on ? `${n}さんを「声かけ済み」にしました` : `${n}さんの「声かけ済み」を外しました`, o=>{ if(!o[id]) return; o[id].done=o[id].done||{}; if(on) o[id].done[n]=1; else delete o[id].done[n]; }, `dashboard: ルーム割の声かけ（${n}）`);
+  rcSave(on ? `${n}さんを「声かけ済み」にしました` : `${n}さんの「声かけ済み」を外しました`, o=>{ if(!o[id]) return; o[id].done=o[id].done||{}; if(on) o[id].done[n]=Date.now(); else { delete o[id].done[n]; if(o[id].line) o[id].line=o[id].line.map(l=>({...l, n:(l.n||[]).filter(m=>m!==n)})).filter(l=>l.n.length); } }, `dashboard: ルーム割の声かけ（${n}）`);
 }
 // ----- LINEで声かけ：送る人と文を決めて、Claude に渡す。LINE は Claude が、相手と文を見せて了承をもらってから1人ずつ送る（Action OS からは送らない。今野さん 12-04） -----
 const rcOne = id => ((bk('shift').data||{}).areas||[]).flatMap(rcList).find(v=>v.id===id);
@@ -6591,14 +6616,13 @@ function rcText(v){
 }
 function rcLine(id){
   const v=rcOne(id); if(!v) return; const on={};
-  v.c.forEach(o=>{ if(o.ov && !o.done) on[o.n]=1; });
+  v.c.forEach(o=>{ if(o.ov && !o.done && !o.oth) on[o.n]=1; });   // 別の枠で声かけ済みの人は、はじめは選ばない
   S.modal={type:'rwline', id, on, text:rcText(v)}; render();
 }
 const rcSel = (m,v) => v ? v.c.filter(o=>!o.done && m.on[o.n]).map(o=>o.n) : [];
 const rcHere = () => IS_MAC_DESKTOP && !!workDir();   // この端末で Claude を開けるか（スマホなどは、文をコピーして PC の Claude に貼る）
 function rcPrompt(m, names){
   const full=n=>{ const w=rpWho(n); return w.e==='many' ? `${n}（${w.c.join('・')} のだれか分からない。送る前にだれかを聞く）` : w.n!==n ? `${w.n}（シフトの名前：${n}）` : n; };
-  const py=/Mac/.test(navigator.platform||navigator.userAgent) ? 'python3' : 'python', aos=aosDir(), q=x=>`"${String(x).replace(/["\\$`]/g,'')}"`;
   return `【ルーム割の声かけ】下の${names.length}人に、ささやき公式の LINE で、下の文を1人ずつ送ってください。
 
 送る相手：
@@ -6613,24 +6637,29 @@ ${RW_CL_LINE}
 1. salon-os の .claude/skills/salon-shift-send/SKILL.md の送り方（1人ずつ・まとめない・失敗しても勝手に送り直さない・1人目を確かめてから続ける）を守る。使うのは送り方だけで、曜日の定型文と、スプシからの対象者の選び出しは使わない。送る相手は上の人だけ。
 2. 相手のチャットは line_chat_cache.json から探す（LINE には名字だけ・下の名前だけの人もいる）。見つからない人・だれか決められない人には送らず、最後に知らせる。
 3. 送る前に、相手（LINE の名前）と文を見せて「送ってよいですか？」と聞く。了承をもらうまで送らない。
-${aos ? `4. 送り終わったら、送れた人だけをルーム割で「声かけ済み」にする（シフトの名前を並べる）：
-   ${py} ${q(aos.replace(/[\\/]+$/,'').replace(/\\/g,'/')+'/runner/called.py')} ${q(m.id)} ${names.map(q).join(' ')}
-` : ''}`;
+4. ルーム割では、上の人をもう「声かけ済み」にしてある（このスレッドを開いた時点で）。送れなかった人・送るのをやめた人がいたら、最後にその人のシフトの名前を挙げて「Action OS のルーム割の札で、その名前を押して『声かけ済み』を外してください」と伝える。
+`;
 }
 BK_MODAL.rwline = m => {
   const v=rcOne(m.id), L=v ? v.c.filter(o=>!o.done) : [], n=rcSel(m,v).length, here=rcHere();
   return bkModalWrap('LINEで声かけ', `${L.length ? '' : '<div class="bkwarn">声をかける人が、もういません。</div>'}
-    <div class="field"><label>だれに送るか</label><div class="rcps">${L.map(o=>`<label class="rcp"><input type="checkbox" data-rcp="${esc(o.n)}"${m.on[o.n]?' checked':''}>${esc(o.n)}<small>${esc(o.t)}</small></label>`).join('')}</div></div>
+    <div class="field"><label>だれに送るか</label><div class="rcps">${L.map(o=>`<label class="rcp"><input type="checkbox" data-rcp="${esc(o.n)}"${m.on[o.n]?' checked':''}>${esc(o.n)}<small${o.oth?' class="oth"':''}>${esc(o.t)}${o.oth?'・別の枠で声かけ済み':''}</small></label>`).join('')}</div></div>
     <div class="field"><label for="rctx">送る文（ここで直せます）</label><textarea class="inp" id="rctx" data-rctx rows="10">${esc(m.text)}</textarea></div>
     <div class="hint">${here ? 'Claude が開くので、Enter を押してください。相手と文をもう一度見せてから送ります。' : 'コピーして、PC の Claude に貼ってください。相手と文をもう一度見せてから送ります。'}</div>`,
     `<button type="button" class="btn" data-act="close">やめる</button><button type="button" class="btn pri" data-act="rw-linego" ${n && m.text.trim() ? '' : 'disabled'}>${here ? `Claude で${n}人に送る` : `コピー（${n}人）`}</button>`);
 };
+// 「Claude で○人に送る」「コピー」を押した時点で、選んだ人を声かけ済みにし、送った記録（時刻と人）を残す（2026-12-07 社長。
+// 前は Claude が送り終えたあとに runner/called.py で済みにしていたので、その間や、コピーして自分で送ったときに「まだ」のままで、何度も声をかけてしまった）
+function rcMark(id, names){
+  const at=Date.now();
+  rcSave('', o=>{ const x=o[id]; if(!x) return; x.done=x.done||{}; names.forEach(n=>{ x.done[n]=at; }); (x.line=x.line||[]).push({at, n:names}); }, `dashboard: ルーム割の声かけ（LINE・${names.length}人）`);
+}
 function rcGo(){
   const m=S.modal, names=m && m.type==='rwline' ? rcSel(m, rcOne(m.id)) : []; if(!names.length || !m.text.trim()) return;
   const t=rcPrompt(m, names);
-  if(rcHere()){ S.modal=null; render(); location.href=deepLink(t); toast('Claude を開きました。Enter を押すと始まります'); return; }
+  if(rcHere()){ S.modal=null; delete RC_OPEN[m.id]; rcMark(m.id, names); render(); location.href=deepLink(t); toast(`${names.length}人を声かけ済みにして、Claude を開きました。Enter を押すと始まります`); return; }
   if(!copyNow(t)) return toast('コピーできませんでした', true);
-  S.modal=null; render(); toast(`コピーしました（${names.length}人）。PC の Claude に貼ってください`);
+  S.modal=null; delete RC_OPEN[m.id]; rcMark(m.id, names); render(); toast(`${names.length}人を声かけ済みにして、コピーしました。PC の Claude に貼ってください`);
 }
 function rcClose(id){ rcSave('知らせを消しました', o=>{ delete o[id]; }, 'dashboard: ルーム割の空いた枠の知らせを消す'); }
 // ----- 休みの後始末（2026-12-05 社長。第1段階＝Action OS の中だけ。受付・EDC・BOK・松の屋は書き換えない） -----
@@ -7525,6 +7554,7 @@ function rwAct(a, el){
     case 'rw-akhide': akHide(akDiff()); render(); break;
     case 'rw-akback': { const L=AK.log.list, o={}; L.forEach(v=>{ o[v.k]=v.old; }); akHide(L.map(v=>({...v, why:akDay(akAreas().find(a=>a.name===v.room),v.d)||[]}))); akRun(Object.keys(o), o); break; }
     case 'rw-line': rcLine(el.dataset.id); break;
+    case 'rw-callopen': RC_OPEN[el.dataset.id]=!RC_OPEN[el.dataset.id]; render(); break;
     case 'rw-linego': rcGo(); break;
     case 'rw-undo': { const a=rpArea(); if(a){ rpPut(rpDayNow(a), a, null); render(); } break; }
     case 'rw-fix': rpFixAsk(); break;
@@ -8961,7 +8991,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:7a6186fdb25d';
+const BUILD = 'AOS_BUILD:d219d1a3f600';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
