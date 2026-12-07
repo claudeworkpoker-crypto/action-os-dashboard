@@ -5591,7 +5591,7 @@ BK_MODAL.rdan = m => {
       <div class="rdnmline">${rdAnStars(r['おすすめ度'])}${rdAnDone(r)}</div>
       <div class="rdprofspec">${esc(rdAnSpec(r))}</div>
       <div class="rdspec">${esc(r._st||'名簿に無し')}・更新 ${esc(r['更新日時']||'—')}・${esc(r.ID)}</div>
-      <div class="rdbtns"><button type="button" class="btn sm pri" data-act="rd-guide" data-id="${esc(r.ID)}">${icon('copy')} 案内文をコピー</button>${prof?`<a class="btn sm" href="${esc(rdSafeUrl(r[prof.name]))}" target="_blank" rel="noopener">公式のページ</a>`:''}${r._sid?`<button type="button" class="btn sm" data-act="rd-edit" data-id="${esc(r._sid)}">${icon('edit')} 特徴を直す</button>`:''}</div>
+      <div class="rdbtns"><button type="button" class="btn sm pri" data-act="rd-guide" data-id="${esc(r.ID)}">${icon('copy')} 案内文をコピー</button>${prof?`<a class="btn sm" href="${esc(rdSafeUrl(r[prof.name]))}" target="_blank" rel="noopener">公式のページ</a><button type="button" class="btn sm" data-act="rd-url" data-id="${esc(r.ID)}">${icon('copy')} URLをコピー</button>`:''}${r._sid?`<button type="button" class="btn sm" data-act="rd-edit" data-id="${esc(r._sid)}">${icon('edit')} 特徴を直す</button>`:''}</div>
     </div></div>
     <div class="rdgnote">名前と、${RD_GBADGE} の札が付いた項目がそのままコピーされます。${RD_MBADGE} の項目は案内文を書くための元で、コピーには入りません</div>
     <section class="rdsec"><h3>案内文 ${RD_GBADGE}</h3>${annai?`<div class="rdannaitxt">${esc(annai)}</div>`:'<div class="hint">まだ書かれていません。「特徴を直す」の「案内文」の欄に書くと、ここに出てコピーにも入ります（今コピーされるのは名前と年齢・身長・カップだけです）</div>'}</section>
@@ -5759,6 +5759,7 @@ function rdAct(a, el){
     case 'rd-revert': rdRevert(el.dataset.log); break;
     case 'rd-an': S.modal={type:'rdan', id:el.dataset.id}; render(); break;
     case 'rd-guide': { const r=(RD.an.rows||[]).find(x=>x.ID===el.dataset.id); if(r) pwCopy(rdGuideText(r), '案内文'); break; }
+    case 'rd-url': { const r=(RD.an.rows||[]).find(x=>x.ID===el.dataset.id), f=r && RD.an.fields.find(f=>f.type==='url' && rdSafeUrl(r[f.name])); if(f) pwCopy(rdSafeUrl(r[f.name]), '公式ページのURL'); break; }   // 公式プロフィールのURLだけ（2026-12-07）
     case 'rd-edit': S.modal=null; rdOpen(el.dataset.id, 'feat'); break;
     case 'rd-ng': rdNgOpen(el.dataset.id); break;
     case 'rd-ngnew': rdNgNew(); break;
@@ -8888,7 +8889,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:4dfc9f381885';
+const BUILD = 'AOS_BUILD:acc16895e685';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
