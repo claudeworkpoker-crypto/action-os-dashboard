@@ -456,6 +456,7 @@ main.wrap,header .wrap{max-width:1080px}
 .chip.run.busy{background:var(--accent-soft);color:var(--accent)}
 .chip.run.busy svg{animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.3}}
+@keyframes rwvac{50%{background:#8a6618}}   /* ルーム割の「空き」のマス：字はそのまま、地の茶色がゆっくり明るくなって戻る（社長 12-07「ゆっくり点滅」の B） */
 .chip.run.review{background:var(--amber-soft);color:var(--amber);font-weight:600}
 .chip.run.ok{background:var(--green-soft);color:var(--green);font-weight:600}
 .chip.run.ng{background:var(--red-soft);color:var(--red);font-weight:600}
@@ -646,7 +647,7 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .rpsh col.c{width:13%} .rpsh .rm{position:relative;text-align:center;font-weight:600;background:#17304d;color:#a9d1ff;border-right-color:#6b6e76}
 .rpsh .rm.e{background:none} .rpsh .rm.no{background:#3d2f10;color:#ffcf75;font-weight:400} .rpsh .rm.bad{background:#d93a32;color:#fff}
 .rpsh .rm select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px} .rpsh .rm:focus-within{box-shadow:inset 0 0 0 2px #6b9bff}
-.rpsh td.vac{background:#4d3a10;color:#ffcf75;font-weight:600} .rpsh .cut{color:#ff6f69} .rpsh .pt{color:#101010} .rpsh .pt.cut{color:#b80000} .rpsh .past{opacity:.38} .rpsh .miss td{background:#17181b}
+.rpsh td.vac{background:#4d3a10;color:#ffcf75;font-weight:600} .rpsh td.vac.blink{animation:rwvac 2.4s ease-in-out infinite} .rpsh td.rpnone{text-align:center;color:#9a9890;font-size:13px;padding:10px 6px}.rpsh .cut{color:#ff6f69} .rpsh .pt{color:#101010} .rpsh .pt.cut{color:#b80000} .rpsh .past{opacity:.38} .rpsh .miss td{background:#17181b}
 .rplg{display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px 14px;padding:12px;font-size:12px;line-height:20px}
 .rplg b{display:inline-block;font-weight:600;padding:0 6px;margin-right:5px} .rplg div{flex:1 1 100%;color:#c9c8c2}
 @media (min-width:1000px){ .rpsh table{font-size:13px} .rpsh td{height:23px;padding:0 5px} }
@@ -1680,6 +1681,7 @@ const BRANCH = 'main';
 const ICON = {
   link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   check:'<polyline points="20 6 9 17 4 12"/>',
+  filter:'<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',
   plus:'<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
   refresh:'<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.5 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
@@ -6504,19 +6506,24 @@ function rpSort(P, V){
   const at=w=>{ const i=w.ppl.length || V.some(v=>v.r===w.r) ? P.rooms.indexOf(P.saved.map[w.r]) : -1; return i<0 ? 1000+(w.ppl.length?0:100)+w.r : i; };
   return [...P.rows].sort((v,w)=>at(v)-at(w));
 }
-function rpWeekTbl(x, a, today, calls, img){   // img：Telegram に送る画像用（「今日」の色と文字を出さない）
+function rpWeekTbl(x, a, today, calls, img, only){   // img：Telegram に送る画像用（「今日」の色と文字を出さない・「空き」を点滅させない）。only：空き部屋だけ（社長 12-07）
   const V=calls.filter(v=>v.d===x.d);   // 休みで空いた枠
   const P=rpPlan(a,x.d), next=x.d>today, used=rpUsed(P), C=x.tab ? P.rows.map(w=>next ? rpCheck(P,w) : {room:P.map[w.r]||'', bad:[]}) : [];
   const bad=C.flatMap(c=>c.bad), st=bad.length ? [bad.some(t=>/^(NG |固定)です/.test(t))?'NG あり':'直す所あり','ng'] : rpState(a,x.d,P);
   const hd=`${rpMD(x.d)}${x.d===today && !img?' 今日':''}${st?`<i class="${st[1]}">${esc(st[0])}</i>`:''}${akChip(a,x.d)}`;
   const th=`<colgroup><col class="c"></colgroup><thead><tr><th colspan="7" class="${x.d===today && !img?'today':''}">${x.tab && x.d>=today ? `<button type="button" data-act="rw-day" data-d="${x.d}" title="${rpMD(x.d)}の部屋割りを開く">${hd}</button>` : `<span>${hd}</span>`}</th></tr></thead>`;
-  if(!x.tab) return `<table class="miss">${th}<tbody>${`<tr><td class="rm e"></td>${'<td></td>'.repeat(6)}</tr>`.repeat(a.rooms)}</tbody></table>`;
-  return `<table class="${x.d<today?'past':''}">${th}<tbody>${rpSort(P,V).map(w=>{
+  const msg=t=>`<tr><td colspan="7" class="rpnone">${t}</td></tr>`;
+  if(!x.tab) return `<table class="miss">${th}<tbody>${only ? msg('シフト整形にまだありません') : `<tr><td class="rm e"></td>${'<td></td>'.repeat(6)}</tr>`.repeat(a.rooms)}</tbody></table>`;
+  // 空き部屋だけ：日付の横の「空き」と同じ決まり（akGaps。前後の人と1時間ずつあけて3時間以上。誰もいない段も）で空きのある段と、休みで空いた「空き」のマスがある段
+  const G=only ? akGaps(a, x.d, x.d===today ? akHour() : 0) : null, rows=rpSort(P,V).filter(w=>!only || V.some(v=>v.r===w.r) || G && G.some(g=>g.r===w.r));
+  const none=only && !rows.length ? msg(G ? '空き部屋なし' : '前の日のシフトが読めないので、空きを数えられません') : '';
+  return `<table class="${x.d<today?'past':''}">${th}<tbody>${none}${rows.map(w=>{
     const c=C[w.r], on=w.ppl.length, cls=!on?'e':c.bad.length?'bad':c.room?'':next?'no':'e', tip=c.bad.length?` title="${esc(c.bad.join('\n'))}"`:'';
     const sel=on && next ? `<select data-rp-r="${w.r}" data-rp-d="${x.d}" aria-label="${rpMD(x.d)}${w.r+1}段の部屋"${tip}>${rpOpts(P,w,c,used,true)}</select>` : '';
     return `<tr><td class="rm ${cls}">${on ? esc(c.room)||(next?'未':'') : V.some(v=>v.r===w.r) && P.saved ? esc(P.saved.map[w.r]||'') : ''}${sel}</td>${shSlots(x,w.r).map((o,j)=>{
       const vc=V.find(v=>v.r===w.r && v.at===j);
-      if(vc) return `<td class="n vac" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">空き</td><td class="t vac" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">${esc(vc.gt||'')}</td>`;
+      const vk=img ? 'vac' : 'vac blink';   // 画面ではゆっくり点滅（社長 12-07）。Telegram の画像は止めたまま
+      if(vc) return `<td class="n ${vk}" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">空き</td><td class="t ${vk}" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">${esc(vc.gt||'')}</td>`;
       const k=`${o.bg?' pt':''}${o.red?' cut':''}`, at=`data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"${o.bg?` style="background:${o.bg}"`:''}`;
       return `<td class="n${k}" ${at}>${esc(o.n)}</td><td class="t${k}" ${at}>${esc(o.t)}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table>`;
 }
@@ -7003,12 +7010,16 @@ function rpWeek(c){
   const all=rpAllDays(w), cs=rpCondSt();
   const allb=all.length ? `<button type="button" class="btn sm pri rpallb" data-act="rw-all" ${cs==='ok' && !RP.saving?'':'disabled'} title="${cs==='ok' ? `${rpMD(all[0])}〜${rpMD(all[all.length-1])}を、日ごとに「残りを自動で入れる」→「確定する」まで順に行います。決めてある部屋はそのまま` : 'セラピストDB の固定・NG を読めてから押せます'}">${ico('check',15)}この週をまとめて組む</button>` : '';
   const tg=htgOn() ? `<button type="button" class="btn sm shplanb" data-act="rw-tg" title="北千住・柏のこの週の表を画像にして、文と一緒に Telegram のグループへ送る（送る前に画像と文を確かめます）">${ico('send',15)}Telegram に送る</button>` : '';
-  const wk=`<div class="shsegs">${ws.length>1 ? rpSeg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk])) : ''}${allb}${tg}</div>`;
+  // 空き部屋だけ（社長 12-07「空き部屋フィルターを押すと、空室の部屋のみ表示」）：押すたびに切り替え。読み込み直すと全部に戻る（入れっぱなしで段が消えたと思わないように）
+  const only=!!RP.akOnly, akb=`<button type="button" class="btn sm${only?' pri':''}" data-act="rw-akonly" aria-pressed="${only}" title="${only?'押すと全部の段に戻ります':'3時間以上入れる時間がある段と、休みで空いた段だけを出します'}">${ico('filter',15)}空き部屋だけ</button>`;
+  const wk=`<div class="shsegs">${ws.length>1 ? rpSeg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk])) : ''}${akb}${allb}${tg}</div>`
+    +(only ? '<div class="hint" style="margin:0 0 10px">空き部屋だけを表示しています（3時間以上入れる時間がある段と、休みで空いた「空き」のある段。過ぎた日は出しません）。もう一度「空き部屋だけ」を押すと、全部の段に戻ります。</div>' : '');
   const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><span><b class="akl">空き</b>3時間以上入れる時間（緑は BOK に出ている）</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）<br>日付を押す：その日の部屋割りを開いて、確定する（今日は見る・印刷だけ）</div></div>`;
   const calls=rcList(a), offs=doList(a), oid=new Set(offs.map(v=>v.id));   // 休みの後始末があれば、同じ枠の声かけはその下にまとめる
   const cards=[...offs.map(v=>[v, doHtml(v, calls.find(c=>c.id===v.id))]), ...calls.filter(c=>!oid.has(c.id)).map(v=>[v, rcHtml(v)])]
     .sort(([v],[w])=>v.d<w.d?-1:v.d>w.d?1:v.r-w.r).map(x=>x[1]).join('');
-  RPC={}; const tb=w.days.map(x=>rpWeekTbl(x,a,d.today,calls)).join(''); RPC=null;
+  const ds=only ? w.days.filter(x=>x.d>=d.today) : w.days;
+  RPC={}; const tb=ds.length ? ds.map(x=>rpWeekTbl(x,a,d.today,calls,false,only)).join('') : '<div class="hint">この週は、もう過ぎた日だけです。</div>'; RPC=null;
   return `${wk}${akHtml()}${cards}<div class="rpwk"><div class="rpsh">${tb}${lg}</div></div>`;
 }
 const rpSeg = items => `<div class="vseg sm" role="tablist">${items.map(([act,k,v,l,on])=>`<button type="button" role="tab" class="${on?'on':''}" data-act="${act}" data-${k}="${v}" aria-selected="${on}">${l}</button>`).join('')}</div>`;
@@ -7491,6 +7502,7 @@ function rwAct(a, el){
     case 'rw-day': { RP.view='day'; RP.d=el.dataset.d||rpTm(); rpWkOf(RP.d); if(S.tab!=='rw') navGo('rw'); else render(); window.scrollTo(0,0); break; }
     case 'rw-fill': rpFillDo(); break;
     case 'rw-all': rpAllAsk(); break;
+    case 'rw-akonly': RP.akOnly=!RP.akOnly; render(); break;
     case 'rw-all-go': rpAllRun(); break;
     case 'rw-call': rcTap(el.dataset.id, el.dataset.n); break;
     case 'rw-callx': rcClose(el.dataset.id); break;
@@ -8939,7 +8951,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:4f3086498186';
+const BUILD = 'AOS_BUILD:fae01a2ccb39';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
