@@ -610,6 +610,8 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .rcb{position:relative;background:color-mix(in srgb,var(--amber) 10%,var(--panel));border:1px solid color-mix(in srgb,var(--amber) 45%,var(--line));border-radius:12px;padding:12px 46px 13px 14px;margin:0 0 10px}
 .rcb .rch{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;font-weight:700;font-size:15px} .rcb .rch svg{color:var(--amber);flex:none} .rcb small{font-weight:400;font-size:12.5px;color:var(--sub)}
 .rcb .rcl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px} .rcb .rcl>span{width:6.6em;font-size:12.5px;color:var(--sub)}
+/* 空いている枠（2026-12-07 社長）：何時〜何時が空いているか。LINE の文・表の「空き」のマスと同じ時間 */
+.rcb .rcgap{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;margin-top:8px} .rcb .rcgap>span{width:6.6em;font-size:12.5px;color:var(--sub)} .rcb .rcgap b{font-size:15px}
 .rcn{display:inline-flex;align-items:center;gap:6px;border:1px solid color-mix(in srgb,var(--amber) 55%,var(--line));border-radius:999px;background:none;color:var(--text);font:inherit;font-size:14px;font-weight:700;padding:5px 12px;min-height:34px;cursor:pointer}
 .rcn.off{border-color:var(--line);color:var(--sub);font-weight:400} .rcn.dn{border-color:transparent;background:var(--green-soft);color:var(--green);font-weight:400} .rcn.dn small{color:inherit}
 @media (hover:hover){ .rcn:hover{border-color:var(--amber)} }
@@ -6561,13 +6563,14 @@ function rcList(a){
     // 空きの列のすぐ後ろの出勤の人の前の空き（後ろに人がいなければ、いちばん後ろの空き）。見つからなければ、休んだ人の時間
     const nx=at===undefined ? '' : (sl.slice(at+1).find(o=>shNm(o.n) && !o.red)||{}).n, hs=h=>h>=24 ? h-24 : h;
     const g=at===undefined ? null : (akGaps(a, v.d, v.d===t ? akHour() : 0)||[]).find(y=>y.r===v.r && y.nx===(nx ? shNm(nx) : ''));
-    return {...v, id, c, at, gt:g ? `${hs(g.s)}-${hs(g.e)}` : rwCleanTime(v.t)};
+    return {...v, id, c, at, gt:g ? `${hs(g.s)}-${hs(g.e)}` : rwCleanTime(v.t), gf:!!g};
   }).filter(Boolean).sort((v,w)=>v.d<w.d?-1:v.d>w.d?1:v.r-w.r);
 }
 // 声をかける人の並びと「LINEで声かけ」（休みの後始末の知らせの下にも、そのまま出す）
 function rcBody(v){
   const li=(l,c,off)=>c.length ? `<div class="rcl"><span>${l}</span>${c.map(o=>`<button type="button" class="rcn${o.done?' dn':off?' off':''}" data-act="rw-call" data-id="${esc(v.id)}" data-n="${esc(o.n)}" aria-pressed="${o.done}" title="${o.done?'押すと「声かけ済み」を外す':'声をかけたら押す'}">${o.done?ico('check',14):''}${esc(o.n)}<small>${o.done?'声かけ済み':esc(o.t)}</small></button>`).join('')}</div>` : '';
-  return `${li('時間が合う人', v.c.filter(o=>o.ov), false)}${li('時間が違う人', v.c.filter(o=>!o.ov), true)}${v.c.some(o=>!o.done) ? `<button type="button" class="btn pri rcln" data-act="rw-line" data-id="${esc(v.id)}">${ico('send',16)}LINEで声かけ</button>` : ''}`;
+  const tm=rcTm(v), gap=tm ? `<div class="rcgap"><span>空いている枠</span><b>${esc(tm)}</b>${v.gf ? '' : `<small>（${esc(v.n)}さんの時間）</small>`}</div>` : '';   // 空き時間を出せないとき（前後の人との間が足りないなど）は、休んだ人の時間
+  return `${gap}${li('時間が合う人', v.c.filter(o=>o.ov), false)}${li('時間が違う人', v.c.filter(o=>!o.ov), true)}${v.c.some(o=>!o.done) ? `<button type="button" class="btn pri rcln" data-act="rw-line" data-id="${esc(v.id)}">${ico('send',16)}LINEで声かけ</button>` : ''}`;
 }
 function rcHtml(v){
   const s=rpSaved(v.d, (bk('shift').data.areas||[]).find(a=>a.k===v.a)), room=s && s.map[v.r] || '';
@@ -6580,9 +6583,10 @@ function rcTap(id, n){
 // ----- LINEで声かけ：送る人と文を決めて、Claude に渡す。LINE は Claude が、相手と文を見せて了承をもらってから1人ずつ送る（Action OS からは送らない。今野さん 12-04） -----
 const rcOne = id => ((bk('shift').data||{}).areas||[]).flatMap(rcList).find(v=>v.id===id);
 // 文のひな形（2026-12-07 社長が決めた文。【エリア名】＝店の名前・日付＝12/11（金）・時間＝「空き」のマスと同じ空き時間〔24時を過ぎたら 5:00 のように〕）
+// 空き時間の書き方（15:00~5:00。札の「空いている枠」と LINE の文で同じにする）
+function rcTm(v){ const q=rwParse(v.gt||v.t), hm=m=>{ const h=Math.floor(m/60)%24; return `${h}:${String(m%60).padStart(2,'0')}`; }; return q ? `${hm(q[0])}~${hm(q[1])}` : String(v.gt||v.t||'').trim(); }
 function rcText(v){
-  const area=(akAreas().find(z=>z.k===v.a)||{}).name||'', q=rwParse(v.gt||v.t), hm=m=>{ const h=Math.floor(m/60)%24; return `${h}:${String(m%60).padStart(2,'0')}`; };
-  const tm=q ? `${hm(q[0])}~${hm(q[1])}` : String(v.gt||v.t||'').trim();
+  const area=(akAreas().find(z=>z.k===v.a)||{}).name||'', tm=rcTm(v);
   return `お疲れ様です！\n一斉送信で失礼します\n\n【${area}】${rpMD(v.d)}${tm}\n\n上記ルームに空室がでました！\nご都合よろしければ追加のご出勤いかがですか？？\nご検討よろしくお願いいたします！\n\n難しい場合はご返信不要です🙆‍♂️`;
 }
 function rcLine(id){
@@ -8957,7 +8961,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:08fa0bff9048';
+const BUILD = 'AOS_BUILD:7a6186fdb25d';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
