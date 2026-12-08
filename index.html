@@ -653,7 +653,7 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .rpsh col.c{width:13%} .rpsh .rm{position:relative;text-align:center;font-weight:600;background:#17304d;color:#a9d1ff;border-right-color:#6b6e76}
 .rpsh .rm.e{background:none} .rpsh .rm.no{background:#3d2f10;color:#ffcf75;font-weight:400} .rpsh .rm.bad{background:#d93a32;color:#fff}
 .rpsh .rm select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px} .rpsh .rm:focus-within{box-shadow:inset 0 0 0 2px #6b9bff}
-.rpsh td.vac{background:#4d3a10;color:#ffcf75;font-weight:600} .rpsh td.vac.blink{animation:rwvac 1.8s ease-in-out infinite} .rpsh td.rpnone{text-align:center;color:#9a9890;font-size:13px;padding:10px 6px}.rpsh .cut{color:#ff6f69} .rpsh .pt{color:#101010} .rpsh .pt.cut{color:#b80000} .rpsh .past{opacity:.38} .rpsh .miss td{background:#17181b}
+.rpsh td.vac{background:#4d3a10;color:#ffcf75;font-weight:600} .rpsh td.vac.blink{animation:rwvac 1.8s ease-in-out infinite} .rpsh td.akv{color:#8fe0a6;font-weight:600} .rplg .vacl{background:#4d3a10;color:#ffcf75;border-radius:4px} .rpsh td.rpnone{text-align:center;color:#9a9890;font-size:13px;padding:10px 6px}.rpsh .cut{color:#ff6f69} .rpsh .pt{color:#101010} .rpsh .pt.cut{color:#b80000} .rpsh .past{opacity:.38} .rpsh .miss td{background:#17181b}
 .rplg{display:flex;flex-wrap:wrap;align-content:flex-start;gap:8px 14px;padding:12px;font-size:12px;line-height:20px}
 .rplg b{display:inline-block;font-weight:600;padding:0 6px;margin-right:5px} .rplg div{flex:1 1 100%;color:#c9c8c2}
 @media (min-width:1000px){ .rpsh table{font-size:13px} .rpsh td{height:23px;padding:0 5px} }
@@ -4271,7 +4271,8 @@ async function shUndo(p){
     const j=await bokCall('shift.save', cells ? {area:p.area, d:p.d, r:p.r, vals:p.back, was:cur, fc:p.backFc, bg:p.backBg, wasFc:curFc, wasBg:curBg}
       : {area:p.area, d:p.d, r:p.r, vals:p.back, was:cur, red:p.backRed, wasRed:curRed});
     const s=bk('shift'); s.data=j; s.loadedAt=Date.now(); s.at=hmNow(); s.error='';
-    toast('元に戻しました');
+    const st=await tpNear(p.area, p.d, p.r, p.wrote, p.back);   // 店泊の水色も決まりでそろえ直す
+    toast('元に戻しました'+st);
     rcAdd({area:p.area, d:p.d, r:p.r, was:cur, red:curRed}, p.back); doAdd({area:p.area, d:p.d, r:p.r, was:cur, red:curRed}, p.back); akPush(ak);
     render();
   }catch(e){ toast(`元に戻せませんでした（${e.message}）。窓を開いて直してください`, true); }
@@ -4284,7 +4285,13 @@ async function shSave(opt={}){
   // 中身を変えずに「スプシに保存」を押しても、並びが時間順でなければ並べ替えて保存する（前から入っている段を直すため）
   // 出勤が1人の段で前に空きがあれば、その人を2列目に（今野さん 12-06。shOrder）
   const ord=shOrder(vals, red, {a:akAreas().find(z=>z.k===m.area), d:m.d, r:m.r, bg:m.bg0}), moved=ord.some((k,i)=>k!==i) && !!(bk('shift').data||{}).cellsOk && !!m.fc0 && !!m.bg0;
-  if(!moved && sameRed && vals.every((v,i)=>v===String(m.was[i]).trim())){ S.modal=null; render(); toast('変わっていないので、保存しませんでした'); return; }
+  if(!moved && sameRed && vals.every((v,i)=>v===String(m.was[i]).trim())){
+    // 中身は変わっていなくても、店泊の水色が決まりと違えばそろえる（今野さん 12-08「ボタンはなしで大丈夫」。水色がおかしい段は開いて保存を押せば直る）
+    S.modal=null; render(); const ak=akNow(), st=await tpNear(m.area, m.d, m.r, m.was);
+    if(st && !/られません/.test(st)){ toast('中身は変わっていませんが、'+st.replace(/^。店泊の水色も/,'店泊の水色を')); akPush(ak); render(); }
+    else toast('変わっていないので、保存しませんでした'+st, !!st);
+    return;
+  }
   let body, wrote=vals;
   if(moved){
     const fc=m.fc0.slice(); [0,1,2].forEach(j=>{ if(red[j]!==!!m.red[j]) fc[2*j]=fc[2*j+1]=red[j]?'#ff0000':'#000000'; });   // カットの印を変えた列の色
@@ -4301,7 +4308,8 @@ async function shSave(opt={}){
     const j=await bokCall('shift.save', body);
     const s=bk('shift'), ak=akNow(); s.data=j; s.loadedAt=Date.now(); s.at=hmNow(); s.error='';
     m.saving=false; if(S.modal===m) S.modal=null;
-    const off=doAdd(m, wrote) ? '。後始末はルーム割の1週間に出しました' : '';   // 休みの後始末を覚えたら、そう添える
+    render(); const st=await tpNear(m.area, m.d, m.r, m.was, wrote);   // 店泊の水色を決まりでそろえる（その日と前後の日。今野さん 12-08）
+    const off=(doAdd(m, wrote) ? '。後始末はルーム割の1週間に出しました' : '')+st;   // 休みの後始末を覚えたら、そう添える
     // sec：空き時間のため、空いた列を人の前（1列目）か、人と人のあいだ（2列目）に置いたとき、その知らせ（shOrder）
     const ec=j=>!String(wrote[2*j]??'').trim() && !String(wrote[2*j+1]??'').trim(), gi=moved ? [0,1].find(j=>ec(j) && !ec(j+1)) : undefined, pn=j=>shNm(wrote[2*j]);
     const sec=gi===0 ? '前が空いているので、2列目に置きました' : gi===1 ? (pn(0) && pn(2) ? `${pn(0)}さんと${pn(2)}さんのあいだが空いているので、2列目を空けました` : '人と人のあいだが空いているので、2列目を空けました') : '';
@@ -4347,7 +4355,8 @@ function shDemo(){
     if(b){ b.cells[r][0]=nm; b.cells[r][1]='10-16'; b.bg[r][0]=b.bg[r][1]=BL; } };
   const stays=(days, rooms, nx)=>{ (rooms>4 ? [[2,0],[2,2],[7,3],[2,6]] : [[1,1],[1,6]]).forEach(([r,i])=>stay(days, r, i, i===6 ? nx : null)); return days; };
   const nk=mk(12,5,add(mon,7)), nks=mk(4,6,add(mon,7));
-  BOK_DEMO._sh={today, mon, tabs:{
+  const ps=(rooms, seed)=>{ const x=mk(rooms, seed, add(mon,-7))[6]; x.cells[0]=['泊Z','14-2','','','','']; x.bg[0]=['#4dd0e1','#4dd0e1','#ffffff','#ffffff','#ffffff','#ffffff']; return x; };   // 前の週の日曜（1段目に泊まり）
+  BOK_DEMO._sh={today, mon, prevSun:{'北千住':ps(12,9), '柏':ps(4,8)}, tabs:{
     '北千住':stays(mk(12,0,mon),12,nk), '柏':stays(mk(4,3,mon),4,nks), '北千住_前週':stays(mk(12,0,mon),12,nk), '柏_前週':stays(mk(4,3,mon),4,nks), '北千住_来週':nk, '柏_来週':nks}};
   return BOK_DEMO._sh;
 }
@@ -4357,7 +4366,8 @@ BOK_DEMO['shift.week'] = () => {
     const cur=(after?D.tabs[name+'_前週']:D.tabs[name]).map(x=>({...x, tab:after?name+'_前週':name}));
     const weeks=[{monday:D.mon, days:cur}];
     if(after) weeks.push({monday:D.tabs[name+'_来週'][0].d, days:D.tabs[name+'_来週'].map(x=>({...x, tab:name}))});
-    return {k, name, rooms, weeks};
+    const ps=!after && D.today===D.mon && D.prevSun && D.prevSun[name];   // BOK v8.12〜：今日が月曜のときだけ、前の週の日曜
+    return {k, name, rooms, weeks, prevSun:ps ? {...ps, tab:name+'_前週'} : null};
   });
   return clone({ok:true, today:D.today, monday:D.mon, areas, now:Date.now(), cellsOk:true});
 };
@@ -6521,8 +6531,21 @@ function rpSort(P, V){
   const at=w=>{ const i=w.ppl.length || V.some(v=>v.r===w.r) ? P.rooms.indexOf(P.saved.map[w.r]) : -1; return i<0 ? 1000+(w.ppl.length?0:100)+w.r : i; };
   return [...P.rows].sort((v,w)=>at(v)-at(w));
 }
+// 空き枠（BOK の空き枠と同じ決まり。akGaps）を出す列 { '段|列': '11-18' }（今野さん 12-07「月青さんの前、空き表示しちゃっていいよ」「新山さんの後も空き表示にして」）。
+// 前の空きはその人のすぐ左、後ろの空きはその人のすぐ右の列が空いているときだけ（その段にだれもいなければ1列目）。空いていなければ日付の横の「空き」だけ。当日は過ぎた時間を除く。
+// 3列目には出さない（カットの列。そこに人を書くと赤字＝いない扱いになるおそれ。今野さん 12-06「前の空きだけ」と同じ考え）
+function akCells(a, x){
+  const g=akGaps(a, x.d, akHour()), o={}; if(!g) return o;
+  g.forEach(v=>{
+    const sl=shSlots(x,v.r), on=j=>!!(shNm(sl[j].n) || String(sl[j].t).trim()), me=n=>sl.findIndex(s=>shNm(s.n)===n && !s.red);
+    const k=v.nx ? me(v.nx) : (v.pv ? me(v.pv) : -1), j=v.nx ? k-1 : k+1;
+    if((!v.nx || k>0) && j>=0 && j<2 && !on(j) && !o[v.r+'|'+j]) o[v.r+'|'+j]=`${v.s}-${v.e}`;
+  });
+  return o;
+}
 function rpWeekTbl(x, a, today, calls, img, only){   // img：Telegram に送る画像用（「今日」の色と文字を出さない・「空き」を点滅させない）。only：空き部屋だけ（社長 12-07）
   const V=calls.filter(v=>v.d===x.d);   // 休みで空いた枠
+  const AC=!img && x.tab && x.d>=today ? akCells(a, x) : {};   // 空き枠（画像には出さない）
   const P=rpPlan(a,x.d), next=x.d>today, used=rpUsed(P), C=x.tab ? P.rows.map(w=>next ? rpCheck(P,w) : {room:P.map[w.r]||'', bad:[]}) : [];
   const bad=C.flatMap(c=>c.bad), st=bad.length ? [bad.some(t=>/^(NG |固定)です/.test(t))?'NG あり':'直す所あり','ng'] : rpState(a,x.d,P);
   const hd=`${rpMD(x.d)}${x.d===today && !img?' 今日':''}${st?`<i class="${st[1]}">${esc(st[0])}</i>`:''}${akChip(a,x.d)}`;
@@ -6539,6 +6562,7 @@ function rpWeekTbl(x, a, today, calls, img, only){   // img：Telegram に送る
       const vc=V.find(v=>v.r===w.r && v.at===j);
       const vk=img ? 'vac' : 'vac blink';   // 画面ではゆっくり点滅（社長 12-07）。Telegram の画像は止めたまま
       if(vc) return `<td class="n ${vk}" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">空き</td><td class="t ${vk}" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">${esc(vc.gt||'')}</td>`;
+      const g=AC[w.r+'|'+j]; if(g) return `<td class="n akv" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}" title="空き枠（3時間以上入れる時間）">空き</td><td class="t akv" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">${esc(g)}</td>`;
       const k=`${o.bg?' pt':''}${o.red?' cut':''}`, at=`data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"${o.bg?` style="background:${o.bg}"`:''}`;
       return `<td class="n${k}" ${at}>${esc(o.n)}</td><td class="t${k}" ${at}>${esc(o.t)}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table>`;
 }
@@ -6954,15 +6978,18 @@ const AK = {busy:0, q:Promise.resolve(), log:null};   // log：入れた結果 {
 const akAreas = () => (bk('shift').data||{}).areas||[];
 // ov：{a:店の番号, d, r, slots}。その段だけ、保存する前の中身（slots＝shSlots と同じ形）に差し替えて数える（保存のときの並べ替え用）
 const akRow = (x, a, d, r, ov) => ov && ov.a===a.k && ov.d===d && ov.r===r ? ov.slots : shSlots(x,r);
+// その日のシフト。週の表に無い日は、月曜だけ BOK が付けてくる前の週の日曜（prevSun。「_前週」から。BOK v8.12〜）を使う。
+// 月曜の空き枠で、日曜の夜にだれがどの部屋に泊まったかを見るため（今野さん 12-07「月青さんの前、空き表示しちゃっていいよ」）。週の表には出さない
+const akDayOf = (a, d) => shpDayOf(a,d) || (a.prevSun && a.prevSun.d===d && a.prevSun.tab && Array.isArray(a.prevSun.cells) ? a.prevSun : null);
 function akPpl(a, d, ov){
-  const x=shpDayOf(a,d); if(!x || !x.tab) return [];
+  const x=akDayOf(a,d); if(!x || !x.tab) return [];
   return x.cells.flatMap((_,r)=>akRow(x,a,d,r,ov).filter(o=>shNm(o.n) && !o.red).map(o=>{ const p=rwParse(o.t)||[NaN,NaN]; return {a:a.k, r, n:shNm(o.n), s:p[0]/60, e:p[1]/60, stay:shBlue(o.bg) || /✈/.test(o.n)}; }));
 }
 // 当日は、もう過ぎた時間を出さない（30分ごとに切り上げ。朝7時までは前の日の続き＝24時〜）
 const akHour = () => Math.ceil((Date.now()-Date.parse(rpToday()+'T00:00:00+09:00'))/18e5)/2;
 // 段ごとの空き（長い順に絞る前）。null：出さない日。h：当日の過ぎた時間（並べ替えでは 0＝過ぎた時間も数える）
 function akGaps(a, d, h, ov){
-  const x=shpDayOf(a,d), y=shAdd(d,-1), z=shpDayOf(a,y), now=d===rpToday(), miss=!z || !z.tab; if(!x || !x.tab || (miss && !now)) return null;
+  const x=shpDayOf(a,d), y=shAdd(d,-1), z=akDayOf(a,y), now=d===rpToday(), miss=!z || !z.tab; if(!x || !x.tab || (miss && !now)) return null;
   const stay=f=>akAreas().flatMap(b=>akPpl(b,f,ov)).filter(o=>o.stay), today=stay(d), ppl=akPpl(a,d,ov), got=[], from=!now ? 10 : Math.max(10, h, ...(miss ? today.map(o=>o.s||30) : []));   // 月曜の当日は前の日が読めず、だれがどの部屋に泊まったか分からないので、店泊の人が始まるまで出さない
   stay(y).filter(o=>!(o.e<24)).forEach(o=>{   // 店泊の朝
     const t=today.filter(v=>shSame(v.n,o.n)).sort((v,w)=>v.s-w.s)[0]; if(!t || t.s<=10) return;
@@ -7043,6 +7070,76 @@ function akChip(a, d){
   const s=rpSaved(d,a), tip=g.map(v=>`${v.t}　${s && s.map[v.r] || (v.r+1)+'段'}${v.nx?`・${v.nx}さんの前`:v.pv?`・${v.pv}さんの後`:''}`).join('\n');
   return `<i class="ak${on?' on':''}" title="${esc(tip)}">空き ${g.map(v=>esc(v.t)).join('・')}</i>`;
 }
+// ----- 店泊の水色を決まりでそろえる（今野さん 12-08「この決まりで変更があったら変えれるように」） -----
+// 決まり（salon-os の weekly_check.py の find_stays と同じ。ボス 12-04・ユーザー 11-28）：同じ人が前の日に0時以降まで働いて、
+// 次の日の始まりまでのあきが13時間以内なら店泊。✈️（出稼ぎ）の連日は、あきに関係なく店泊。
+// 塗るのは、前の日のいちばん遅く終わる組と、次の日のいちばん早く始まる組の「名前と時間」の2マス（凡例と同じ水色 #4dd0e1）。
+// 決まりに合わない水色（人がいないマス・カットの人・店泊でない人）は白に戻す。水色以外の塗りは、店泊の人なら水色にし、そうでなければ触らない。
+// 時間が読めない人の組は触らない。今日より前の日と、先週の写しの日曜（prevSun）には書かない（日曜は、月曜の朝が店泊かを決めるのに読むだけ）
+const TP_BG='#4dd0e1', TP_END=24, TP_GAP=13;
+const tpK = (a, d, r, j) => `${a}|${d}|${r}|${j}`;
+function tpWant(){
+  const L=[];
+  akAreas().forEach(a=>[...(a.weeks||[]).flatMap(w=>w.days), ...(a.prevSun && a.prevSun.tab ? [a.prevSun] : [])].forEach(x=>{
+    if(!x.tab || !Array.isArray(x.cells)) return;
+    x.cells.forEach((_,r)=>shSlots(x,r).forEach((o,j)=>{ const n=shNm(o.n); if(!n || o.red) return; const p=rwParse(o.t);
+      L.push({k:tpK(a.k,x.d,r,j), d:x.d, n, raw:String(o.n).trim(), s:p ? p[0]/60 : NaN, e:p ? p[1]/60 : NaN}); }));
+  }));
+  const want=new Set(), skip=new Set(L.filter(c=>isNaN(c.s) || isNaN(c.e)).map(c=>c.k)), by={};
+  // 読めている日（どの店もその日を読めている）。隣の日が読めていないマスは、店泊かどうか決められないので触らない（来週の月曜が無い日曜の夜など）
+  const as=akAreas(), seen=as.map(a=>new Set([...(a.weeks||[]).flatMap(w=>w.days), ...(a.prevSun && a.prevSun.tab ? [a.prevSun] : [])].filter(x=>x.tab && Array.isArray(x.cells)).map(x=>x.d)));
+  const ok=d=>seen.length>0 && seen.every(s=>s.has(d));
+  L.forEach(c=>{ const p=by[c.n]=by[c.n]||{}; (p[c.d]=p[c.d]||[]).push(c); });
+  Object.values(by).forEach(dd=>Object.keys(dd).forEach(d=>{
+    const A=dd[d], B=dd[shAdd(d,1)]; if(!B) return;
+    if(A.some(c=>isNaN(c.e)) || B.some(c=>isNaN(c.s))){ [...A, ...B].forEach(c=>skip.add(c.k)); return; }   // 時間が読めないときは決めない
+    const last=A.reduce((p,c)=>c.e>p.e ? c : p), first=B.reduce((p,c)=>c.s<p.s ? c : p), guest=[last, first].every(c=>/^(✈|🛫)/.test(c.raw));
+    if(last.e>=TP_END && (first.s+24-last.e<=TP_GAP || guest)){ want.add(last.k); want.add(first.k); }
+  }));
+  L.forEach(c=>{ if(!want.has(c.k) && (!ok(shAdd(c.d,-1)) || c.e>=TP_END && !ok(shAdd(c.d,1)))) skip.add(c.k); });
+  return {want, skip};
+}
+// 水色を直す段 [{a, d, r, vals, fc, bg（今）, nb（直したあと）, ch:[{n, t, on}]}]。days：見る日（省くと今日から先の読めている日ぜんぶ）。
+// only：{names, row}＝その名前の人のマスと、その段（'店|日|段'）だけを見る（保存のあとの自動。関係ない段は勝手に直さない）
+function tpTodo(days, only){
+  const t=rpToday(), s=bk('shift').data||{}; if(!t || !s.cellsOk) return [];
+  const {want, skip}=tpWant(), out=[];
+  akAreas().forEach(a=>(a.weeks||[]).forEach(w=>w.days.forEach(x=>{
+    if(!x.tab || x.d<t || (days && !days.includes(x.d))) return;
+    x.cells.forEach((_,r)=>{
+      const bg=shCol6(x.bg,r), fc=shCol6(x.fc,r); if(!bg || !fc) return;
+      const nb=bg.slice(), ch=[];
+      shSlots(x,r).forEach((o,j)=>{
+        const k=tpK(a.k,x.d,r,j); if(skip.has(k)) return;
+        if(only && !only.names.has(shNm(o.n)) && only.row!==`${a.k}|${x.d}|${r}`) return;
+        const on=want.has(k), cur=[bg[2*j], bg[2*j+1]];
+        if(on && !cur.every(c=>shBlue(c))){ nb[2*j]=nb[2*j+1]=TP_BG; ch.push({n:o.n, t:o.t, on}); }
+        else if(!on && cur.some(c=>shBlue(c))){ cur.forEach((c,i)=>{ if(shBlue(c)) nb[2*j+i]='#ffffff'; }); ch.push({n:o.n, t:o.t, on}); }
+      });
+      if(ch.length) out.push({a, d:x.d, r, vals:x.cells[r].map(v=>String(v??'')), fc, bg, nb, ch});
+    });
+  })));
+  return out;
+}
+// 書く（BOK v8.08〜の shift.save に、文字と文字の色はそのまま・塗りだけ変えて渡す）。返すのは直した段の数。だめなら投げる（そこまで直した分は残る）
+async function tpRun(days, only){
+  const L=tpTodo(days, only); if(!L.length) return 0;
+  let n=0;
+  try{
+    for(const u of L){
+      const j=await bokCall('shift.save', {area:u.a.k, d:u.d, r:u.r, vals:u.vals.map(v=>v.trim()), was:u.vals, fc:u.fc, bg:u.nb, wasFc:u.fc, wasBg:u.bg});
+      const s=bk('shift'); s.data=j; s.loadedAt=Date.now(); s.at=hmNow(); s.error=''; n++;
+    }
+  } finally { if(!S.modal) render(); }
+  return n;
+}
+// シフトを保存したあと：その日と前後の日で、保存した段にいた人・入れた人のマスと、保存した段の水色をそろえる（知らせの文に足す一言を返す）。
+// area・d・r：保存した段、cells：前と後の6マス（名前を拾う）
+async function tpNear(area, d, r, ...cells){
+  const names=new Set(cells.flatMap(v=>[0,2,4].map(i=>shNm(String((v||[])[i]??'')))).filter(Boolean));
+  try{ const n=await tpRun([shAdd(d,-1), d, shAdd(d,1)], {names, row:`${area}|${d}|${r}`}); return n ? `。店泊の水色も${n}段そろえました` : ''; }
+  catch(e){ return `。店泊の水色はそろえられませんでした（${e.message}）`; }
+}
 function akHtml(){
   if(AK.busy) return `<div class="rcb ak"><div class="rch">${ico('refresh',16)}空き枠を最新に更新しています…</div></div>`;
   const L=AK.log, x=a=>`<button type="button" class="rcx" data-act="${a}" aria-label="この知らせを消す" title="この知らせを消す">${ico('x',16)}</button>`;
@@ -7062,7 +7159,7 @@ function rpWeek(c){
   const only=!!RP.akOnly, akb=`<button type="button" class="btn sm${only?' pri':''}" data-act="rw-akonly" aria-pressed="${only}" title="${only?'押すと全部の段に戻ります':'3時間以上入れる時間がある段と、休みで空いた段だけを出します'}">${ico('filter',15)}空き部屋だけ</button>`;
   const wk=`<div class="shsegs">${ws.length>1 ? rpSeg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk])) : ''}${akb}${allb}${tg}</div>`
     +(only ? '<div class="hint" style="margin:0 0 10px">空き部屋だけを表示しています（3時間以上入れる時間がある段と、休みで空いた「空き」のある段。過ぎた日は出しません）。もう一度「空き部屋だけ」を押すと、全部の段に戻ります。</div>' : '');
-  const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><span><b class="akl">空き</b>3時間以上入れる時間（緑は BOK に出ている）</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）<br>日付を押す：その日の部屋割りを開いて、確定する（今日は見る・印刷だけ）</div></div>`;
+  const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><span><b class="akl">空き</b>3時間以上入れる時間（日付の横は、緑なら BOK に出ている。表の中は、その部屋の空いている時間）</span><span><b class="vacl">空き</b>休みで空いた枠（声かけ）</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）<br>日付を押す：その日の部屋割りを開いて、確定する（今日は見る・印刷だけ）</div></div>`;
   const calls=rcList(a), offs=doList(a), oid=new Set(offs.map(v=>v.id));   // 休みの後始末があれば、同じ枠の声かけはその下にまとめる
   const cards=[...offs.map(v=>[v, doHtml(v, calls.find(c=>c.id===v.id))]), ...calls.filter(c=>!oid.has(c.id)).map(v=>[v, rcHtml(v)])]
     .sort(([v],[w])=>v.d<w.d?-1:v.d>w.d?1:v.r-w.r).map(x=>x[1]).join('');
@@ -9051,7 +9148,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:19cbc648ea61';
+const BUILD = 'AOS_BUILD:610b6b5c3608';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
