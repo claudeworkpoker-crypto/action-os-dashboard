@@ -3627,6 +3627,12 @@ function gasPost(url, body, timeoutMs, resend=[]){
     send();
   });
 }
+// Apps Script の窓口が「リクエストされたドキュメントにアクセスする権限がありません」を返したときの文（2026-12-08 社長「いかなる更新があった時にも、すべてのパソコンから操作、変更閲覧ができるようにしたい」）。
+// 窓口は「最後に公開した Google アカウント」の権限で動く。12-08 にスタッフの PC のアカウントで BOK を公開し直したら、そのアカウントがシフト整形の編集者に入っておらず、週間シフトの保存がどの PC からも止まった。
+// Google の文だけでは直し方が分からないので、原因と直し方を添える（Google の文はそのまま残す）
+const gasPermMsg = (who, msg, ex='') => /アクセスする権限がありません|do not have permission/i.test(msg)
+  ? `${who}が書き込めませんでした。${who}は、最後に公開した Google アカウントの権限で動きます。そのアカウントが、使うファイル${ex}の共有に「編集者」で入っていないためです。そのアカウントを編集者に入れるか、編集者に入っているアカウントで${who}を公開し直してください。分からなければ社長に知らせてください（Google の文：${msg}）`
+  : msg;
 // ===== BOK の窓口（ささやきのウェブアプリ）。どの機能も同じ URL・同じ鍵で呼ぶ =====
 // デモ（?demo で、接続先が未設定のとき）は、BOK_DEMO の見本のデータで、画面の中だけで動かす
 const BOK_DEMO = {};
@@ -3652,7 +3658,7 @@ async function bokCall(action, payload={}, timeoutMs=45000){
   if(j && j.ok===false && j.needConfirm) return j;  // 設定のルーム一覧など：確かめてから送り直す返事は、そのまま返す
   if(!j || !j.ok){
     const msg=(j&&j.error)||'BOK でエラーが出ました';
-    const e=new Error(msg==='鍵が違います' ? '鍵が違います。設定画面の「BOK（ささやき）につなぐ」の鍵を確かめてください。' : msg);
+    const e=new Error(msg==='鍵が違います' ? '鍵が違います。設定画面の「BOK（ささやき）につなぐ」の鍵を確かめてください。' : gasPermMsg('BOK', msg, '（シフト整形・受付の DB など）'));
     e.res=j; throw e;
   }
   return j;
@@ -4982,7 +4988,7 @@ async function rdCall(action, payload={}, timeoutMs=45000){
   }
   if(!j || !j.ok){
     const msg=(j&&j.error)||'セラピストDB でエラーが出ました';
-    const e=new Error(msg==='鍵が違います' ? '鍵が違います。設定画面の「セラピストDB につなぐ」の鍵を確かめてください' : msg);
+    const e=new Error(msg==='鍵が違います' ? '鍵が違います。設定画面の「セラピストDB につなぐ」の鍵を確かめてください' : gasPermMsg('セラピストDB の窓口', msg));
     e.res=j; e.conflict=!!(j&&j.conflict); e.resent=sent>1; throw e;
   }
   return j;
@@ -6210,7 +6216,7 @@ async function rwCall(action, payload={}, timeoutMs=60000){
   }
   if(!j || !j.ok){
     const msg=(j&&j.error)||'ルーム割のシートでエラーが出ました';
-    const e=new Error(msg==='鍵が違います' ? '鍵が違います。設定画面の「ルーム割（松の屋）」の鍵を確かめてください' : msg);
+    const e=new Error(msg==='鍵が違います' ? '鍵が違います。設定画面の「ルーム割（松の屋）」の鍵を確かめてください' : gasPermMsg('ルーム割（松の屋）の窓口', msg));
     e.res=j; e.conflict=!!(j&&j.conflict); throw e;
   }
   return j;
@@ -9148,7 +9154,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:610b6b5c3608';
+const BUILD = 'AOS_BUILD:48b9ddd2716d';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
