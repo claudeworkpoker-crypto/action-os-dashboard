@@ -931,9 +931,14 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
   .whobar>*{flex:none}
 }
 @media (min-width:1100px){ body.navpin .toolbar .tabs{display:none} }
-.navmv{display:flex;flex:none}
-.navmv .pinbtn{color:var(--sub);width:30px}
-.navmv .pinbtn.dn svg{transform:rotate(180deg)}
+/* メニューのドラッグ並べ替え（2026-12-08 社長「マウスでつかんでドラッグアンドドロップで移動できるように」）：鉛筆を押したときだけ、つまみ（⋮⋮）を出す */
+.drow.medit{cursor:grab;user-select:none;-webkit-user-select:none} .drow.medit .navi{cursor:grab}
+.mgrip{flex:none;width:24px;height:30px;display:flex;align-items:center;justify-content:center;color:var(--faint);border-radius:6px;touch-action:none;cursor:grab}
+.mgrip svg{width:16px;height:16px}
+.drow.mdrag-src{opacity:.35}
+.mdrag-ghost{background:var(--panel);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.mdrop{height:2px;margin:1px 10px;border-radius:2px;background:var(--accent)}
+body.mdragging, body.mdragging *{cursor:grabbing !important}
 .dedit{padding:10px 12px 6px;font-size:12px;color:var(--sub);display:flex;flex-direction:column;gap:8px;flex:none}
 .dedbtn{display:flex;gap:6px;justify-content:flex-end}
 .dempty{font-size:12px;color:var(--faint);padding:6px 10px 8px}
@@ -8109,42 +8114,79 @@ function navLayout(){
   for(const [g,ks] of def) for(const k of ks) if(!seen.has(k)){ out.find(x=>x[0]===g)[1].push(k); seen.add(k); }
   return out;
 }
-// ▲▼で1つずつ動かす。まとまりの端を越えると、隣のまとまりへ移る（出ていない画面は飛ばす）
-function navMove(k, dir){
-  const pins=navPins();
-  if(pins.includes(k)){   // ピン留めの中の順番（上の帯の順番も同じ）
-    const pv=pins.filter(navAvail), j=pv.indexOf(k)+dir; if(j<0 || j>=pv.length) return;
-    const ia=pins.indexOf(k), ib=pins.indexOf(pv[j]); pins[ia]=pv[j]; pins[ib]=k;
+// 動かした先に置く（g＝まとまりの名前か NAV_PIN_G、index＝そのまとまりで見えている行の何番目の前か）
+const NAV_PIN_G = '__pin';
+function navPlace(k, g, index){
+  let pins=navPins().filter(x=>x!==k);
+  if(g===NAV_PIN_G){   // ピン留めへ：★を付け、ピン留めの中のその場所へ（もとのまとまりの場所は覚えたまま）
+    const pv=pins.filter(navAvail);
+    if(index<pv.length) pins.splice(pins.indexOf(pv[index]),0,k); else if(pv.length) pins.splice(pins.indexOf(pv[pv.length-1])+1,0,k); else pins.push(k);
     safeSet(LS.pins, JSON.stringify(pins)); render(); return;
   }
-  const L=navLayout(); const gi=L.findIndex(x=>x[1].includes(k)); if(gi<0) return;
-  const ks=L[gi][1], i=ks.indexOf(k), vis=ks.filter(x=>navAvail(x) && !pins.includes(x)), vi=vis.indexOf(k);
-  ks.splice(i,1);
-  if(dir<0){
-    if(vi>0){ ks.splice(ks.indexOf(vis[vi-1]),0,k); }
-    else if(gi>0){ L[gi-1][1].push(k); }
-    else { ks.unshift(k); }
-  } else {
-    if(vi>=0 && vi<vis.length-1){ ks.splice(ks.indexOf(vis[vi+1])+1,0,k); }
-    else if(gi<L.length-1){ L[gi+1][1].unshift(k); }
-    else { ks.push(k); }
-  }
-  safeSet(LS.navLayout, JSON.stringify(L)); render();
+  const L=navLayout(); for(const x of L){ const i=x[1].indexOf(k); if(i>=0) x[1].splice(i,1); }   // ピン留めから出すときは★を外す
+  const G=L.find(x=>x[0]===g); if(!G) return;
+  const vis=G[1].filter(x=>navAvail(x) && !pins.includes(x));
+  if(index<vis.length) G[1].splice(G[1].indexOf(vis[index]),0,k); else if(vis.length) G[1].splice(G[1].indexOf(vis[vis.length-1])+1,0,k); else G[1].push(k);
+  safeSet(LS.pins, JSON.stringify(pins)); safeSet(LS.navLayout, JSON.stringify(L)); render();
 }
+// ===== メニューのドラッグ並べ替え（鉛筆を押したときだけ。マウスは行のどこでも、指は左のつまみ） =====
+let MDRAG=null;
+document.addEventListener('pointerdown', e=>{
+  if(!S.navEdit || MDRAG || !e.target.closest) return;
+  const src=e.target.closest('.drawer .drow.medit'); if(!src) return;
+  if(e.pointerType==='mouse' ? e.button!==0 : !e.target.closest('.mgrip')) return;
+  e.preventDefault();
+  const r=src.getBoundingClientRect(), ghost=src.cloneNode(true); ghost.classList.add('mdrag-ghost');
+  ghost.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;z-index:60;pointer-events:none;margin:0`;
+  document.body.appendChild(ghost);
+  const line=document.createElement('div'); line.className='mdrop';
+  src.classList.add('mdrag-src'); document.body.classList.add('mdragging');
+  MDRAG={k:src.dataset.k, src, ghost, line, dy:e.clientY-r.top, y:e.clientY, id:e.pointerId, target:null};
+  try{ src.setPointerCapture(e.pointerId); }catch{}
+  mdragMove(e.clientY); requestAnimationFrame(mdragLoop);
+});
+function mdragMove(y){
+  const d=MDRAG; if(!d) return; d.y=y; d.ghost.style.top=(y-d.dy)+'px';
+  const body=document.querySelector('.drawer .dbody'); if(!body) return;
+  const hs=[...body.querySelectorAll('[data-g]')]; if(!hs.length) return;
+  let h=hs[0]; for(const x of hs){ if(x.getBoundingClientRect().top<=y) h=x; }   // 指の高さより上で、いちばん下のまとまり
+  const rows=[], els=[]; for(let n=h.nextElementSibling; n && !n.matches('[data-g]'); n=n.nextElementSibling){ if(n.matches('.drow') && n!==d.src) rows.push(n); if(n.matches('.drow,.dempty')) els.push(n); }
+  let i=rows.findIndex(x=>{ const r=x.getBoundingClientRect(); return y < r.top+r.height/2; }); if(i<0) i=rows.length;
+  if(i<rows.length) rows[i].before(d.line); else (els.filter(x=>x!==d.src).pop()||h).after(d.line);
+  d.target={g:h.dataset.g, index:i};
+}
+// メニューの上下の端まで持っていくと、自動でスクロールする
+function mdragLoop(){
+  const d=MDRAG; if(!d) return;
+  const body=document.querySelector('.drawer .dbody');
+  if(body){ const r=body.getBoundingClientRect(), m=40; let v=0; if(d.y<r.top+m) v=-Math.ceil((r.top+m-d.y)/4); else if(d.y>r.bottom-m) v=Math.ceil((d.y-(r.bottom-m))/4); if(v){ body.scrollTop+=v; mdragMove(d.y); } }
+  requestAnimationFrame(mdragLoop);
+}
+function mdragEnd(ok){
+  const d=MDRAG; if(!d) return; MDRAG=null;
+  d.ghost.remove(); d.line.remove(); d.src.classList.remove('mdrag-src'); document.body.classList.remove('mdragging');
+  if(!ok || !d.target || !document.body.contains(d.src)) return;   // 途中で描き直されたときは何もしない
+  navPlace(d.k, d.target.g, d.target.index);
+}
+document.addEventListener('pointermove', e=>{ if(MDRAG && e.pointerId===MDRAG.id){ e.preventDefault(); mdragMove(e.clientY); } }, {passive:false});
+document.addEventListener('pointerup', e=>{ if(MDRAG && e.pointerId===MDRAG.id) mdragEnd(true); });
+document.addEventListener('pointercancel', e=>{ if(MDRAG && e.pointerId===MDRAG.id) mdragEnd(false); });
+document.addEventListener('keydown', e=>{ if(MDRAG && e.key==='Escape') mdragEnd(false); });
 function viewNav(st){
   const pins=navPins();
   const row = k => { const d=NAV_DEF[k], b=navBadge(k,st), on=S.tab===k, pin=pins.includes(k);
-    return `<div class="drow" data-label="${esc(d.l)}"><button class="navi ${on?'on':''}" data-act="tab" data-k="${k}"><span class="ic">${icon(d.ic)}</span><span class="lb">${esc(d.l)}</span>${b.n!==''&&b.n!==undefined?`<span class="nb ${b.red?'red':''}">${esc(b.n)}</span>`:''}</button>
-      ${S.navEdit ? `<span class="navmv"><button class="pinbtn" data-act="nav-up" data-k="${k}" title="上へ" aria-label="上へ">${icon('up')}</button><button class="pinbtn dn" data-act="nav-down" data-k="${k}" title="下へ" aria-label="下へ">${icon('up')}</button></span>`
-        : `<button class="pinbtn ${pin?'on':''}" data-act="nav-pin" data-k="${k}" title="${pin?'ピン留めを外す（上の帯からも外れる）':'ピン留めする（メニューのいちばん上と上の帯に出る）'}">${icon('star')}</button>`}</div>`; };
+    const inner=`<span class="ic">${icon(d.ic)}</span><span class="lb">${esc(d.l)}</span>${b.n!==''&&b.n!==undefined?`<span class="nb ${b.red?'red':''}">${esc(b.n)}</span>`:''}`;
+    if(S.navEdit) return `<div class="drow medit" data-label="${esc(d.l)}" data-k="${k}"><span class="mgrip" title="つかんで動かす">${icon('grip')}</span><span class="navi ${on?'on':''}">${inner}</span></div>`;   // 並べ替えの間は、押しても画面に移らない
+    return `<div class="drow" data-label="${esc(d.l)}"><button class="navi ${on?'on':''}" data-act="tab" data-k="${k}">${inner}</button>
+      <button class="pinbtn ${pin?'on':''}" data-act="nav-pin" data-k="${k}" title="${pin?'ピン留めを外す（上の帯からも外れる）':'ピン留めする（メニューのいちばん上と上の帯に出る）'}">${icon('star')}</button></div>`; };
   // 見本の画面（?demo）でだけ、これから入るアプリの置き場所を見せる
   // ピン留め（2026-12-08 社長「優先して上の方に表示したいものをピン留めできるように」）：★を付けた画面を、★を付けた順に、いちばん上に並べる（もとのまとまりからは外す）
-  const pv=pins.filter(navAvail), pinGrp=pv.length ? `<div class="dgrp" data-grp>ピン留め</div>${pv.map(row).join('')}` : '';
-  const groups = pinGrp + navLayout().map(([g,ks],gi,L)=>{ const rows=ks.filter(k=>navAvail(k) && !pins.includes(k)).map(row).join(''); return rows||S.navEdit ? `<div class="dgrp" data-grp>${esc(g)}</div>${rows||'<div class="dempty">（ここへ移せます）</div>'}` : ''; }).join('');
+  const pv=pins.filter(navAvail), pinGrp=pv.length||S.navEdit ? `<div class="dgrp" data-grp data-g="${NAV_PIN_G}">ピン留め</div>${pv.map(row).join('')||'<div class="dempty">（ここへ動かすとピン留めになります）</div>'}` : '';
+  const groups = pinGrp + navLayout().map(([g,ks],gi,L)=>{ const rows=ks.filter(k=>navAvail(k) && !pins.includes(k)).map(row).join(''); return rows||S.navEdit ? `<div class="dgrp" data-grp data-g="${esc(g)}">${esc(g)}</div>${rows||'<div class="dempty">（ここへ移せます）</div>'}` : ''; }).join('');
   return `<div class="scrim" data-act="nav-close"></div>
   <aside class="drawer" aria-label="メニュー">
     <div class="dhd"><span class="brand">Action OS</span><span class="sp"></span>${S.navEdit?'':`<button class="iconbtn" data-act="nav-edit" title="メニューを並べ替える" aria-label="並べ替える">${icon('edit')}</button>`}<button class="iconbtn" data-act="nav-toggle" title="メニューを閉じる">${icon('x')}</button></div>
-    ${S.navEdit ? `<div class="dedit"><span>▲▼で並べ替え。まとまりの端を越えると隣のまとまりへ移ります。ピン留めの中は、ピン留めの中で入れ替わります（上の帯の順番も同じ。この端末に覚えます）</span><div class="dedbtn"><button type="button" class="btn sm" data-act="nav-reset">元に戻す</button><button type="button" class="btn sm pri" data-act="nav-edit">完了</button></div></div>`
+    ${S.navEdit ? `<div class="dedit"><span>行をつかんで動かすと並べ替えられます（スマホは左のつまみをつかむ）。ピン留めへ動かすとピン留めになり、外へ出すと外れます（ピン留めの順番は上の帯の順番と同じ。この端末に覚えます）</span><div class="dedbtn"><button type="button" class="btn sm" data-act="nav-reset">元に戻す</button><button type="button" class="btn sm pri" data-act="nav-edit">完了</button></div></div>`
       : `<form class="dsearch" onsubmit="return false"><input class="inp" data-navq placeholder="画面をさがす（例：清掃）" autocomplete="off" enterkeyhint="go"></form>`}
     <div class="dbody">${groups}<div class="empty dnone" style="display:none;padding:10px">見つかりません</div></div>
     <div class="dfoot"><span class="hint">${ico('star',12,'fill navst')} を付けた画面が、メニューのいちばん上（ピン留め）と上の帯に出ます（この端末に覚えます）</span><button class="iconbtn" data-act="settings" title="設定">${icon('gear')}</button></div>
@@ -8589,8 +8631,6 @@ document.addEventListener('click', async e=>{
     case 'set-sec': setShowSec(el.dataset.k); break;
     case 'set-qx': { const q=document.querySelector('[data-setq]'); if(q){ q.value=''; setFilter(q); q.focus(); } break; }
     case 'set-navedit': S.modal=null; S.navEdit=true; navSet(true); render(); break;
-    case 'nav-up': navMove(el.dataset.k, -1); break;
-    case 'nav-down': navMove(el.dataset.k, 1); break;
     case 'nav-reset': if(confirm('メニューの並びを元に戻しますか？')){ safeSet(LS.navLayout,null); render(); } break;
     case 'cp-use': cpMark(+el.dataset.row, true); break;
     case 'kb-peek': { const v=document.querySelector(`[data-kb="${el.dataset.k}"]`); if(!v) break; const show=el.textContent==='表示'; v.textContent = show ? KB_CONF[el.dataset.k]().key : '•'.repeat(12); el.textContent = show ? '隠す' : '表示'; break; }
@@ -9011,7 +9051,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:23b9c1a21da4';
+const BUILD = 'AOS_BUILD:19cbc648ea61';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
@@ -9057,7 +9097,7 @@ addEventListener('pageshow', e=>{ if(e.persisted) checkUpdate(true); });  // 戻
   setInterval(pollRuns, 12000);
   checkUpdate(true);
   setInterval(()=>{ if(document.visibilityState!=='visible') return; if(UPD.newer) applyUpdate(); else checkUpdate(false); }, 60000);
-  setInterval(()=>{ if(S.be && document.visibilityState==='visible' && !qRunning && !Q.length && !S.modal && !NDRAG && !IME.on && !document.activeElement?.closest?.('input,textarea,select,form')) loadAll(true); }, 60000);  // 入力欄（form の外のものも）・ドラッグ中・変換中は読み直さない
+  setInterval(()=>{ if(S.be && document.visibilityState==='visible' && !qRunning && !Q.length && !S.modal && !NDRAG && !MDRAG && !IME.on && !document.activeElement?.closest?.('input,textarea,select,form')) loadAll(true); }, 60000);  // 入力欄（form の外のものも）・ドラッグ中・変換中は読み直さない
 })();
 window.__aos = {S, parseTodo, serializeTodo, parseSomeday, serializeSomeday, parseDone};
 </script>
