@@ -865,6 +865,8 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .supvseg{display:flex;width:100%;margin:0 0 12px}
 /* 店のタブ（2026-12-08 社長「北千住と柏でフィルターできるように。タブで切り替える」）：点検｜ピックアップ｜補充 の上。数字は補充が要る件数 */
 .suparea{display:flex;width:100%;margin:0 0 8px} .suparea button{flex:1 1 0;min-width:0;padding:7px 8px;font-size:14px} .suparea .svn{font-style:normal;font-size:11.5px;font-weight:700;margin-left:5px;opacity:.75}
+/* 選んでいる店も、点検｜ピックアップ｜補充 と同じ濃い赤（楽天レッドに近い #BF0000）に白い文字（2026-12-08 社長「もうちょっと視認性の良い色、楽天レッドと同じような色に」） */
+.vseg.suparea button.on{background:#BF0000;color:#fff;box-shadow:0 1px 3px rgba(191,0,0,.35)} .vseg.suparea button.on .svn{opacity:.9}
 .supvseg button{flex:1 1 auto;min-width:0;padding:9px 8px;font-size:15px}   /* 幅は中身に合わせて配分（3等分だと、スマホで「ピックアップ」と件数の丸が入りきらず、丸が縮んで数字がずれた。2026-12-02） */
 /* 件数の丸：数字を丸の真ん中にそろえる（高さを決め、縦横とも中央寄せ。丸は縮めない。2026-12-02 社長：iPhone で数字が丸から少しずれていた） */
 .supvseg .svn{flex:none;font-style:normal;font-size:11.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:20px;min-width:20px;padding:0 6px;line-height:1;font-variant-numeric:tabular-nums;border-radius:999px;background:var(--line);color:var(--sub)}
@@ -8109,8 +8111,14 @@ function navLayout(){
 }
 // ▲▼で1つずつ動かす。まとまりの端を越えると、隣のまとまりへ移る（出ていない画面は飛ばす）
 function navMove(k, dir){
+  const pins=navPins();
+  if(pins.includes(k)){   // ピン留めの中の順番（上の帯の順番も同じ）
+    const pv=pins.filter(navAvail), j=pv.indexOf(k)+dir; if(j<0 || j>=pv.length) return;
+    const ia=pins.indexOf(k), ib=pins.indexOf(pv[j]); pins[ia]=pv[j]; pins[ib]=k;
+    safeSet(LS.pins, JSON.stringify(pins)); render(); return;
+  }
   const L=navLayout(); const gi=L.findIndex(x=>x[1].includes(k)); if(gi<0) return;
-  const ks=L[gi][1], i=ks.indexOf(k), vis=ks.filter(navAvail), vi=vis.indexOf(k);
+  const ks=L[gi][1], i=ks.indexOf(k), vis=ks.filter(x=>navAvail(x) && !pins.includes(x)), vi=vis.indexOf(k);
   ks.splice(i,1);
   if(dir<0){
     if(vi>0){ ks.splice(ks.indexOf(vis[vi-1]),0,k); }
@@ -8128,16 +8136,18 @@ function viewNav(st){
   const row = k => { const d=NAV_DEF[k], b=navBadge(k,st), on=S.tab===k, pin=pins.includes(k);
     return `<div class="drow" data-label="${esc(d.l)}"><button class="navi ${on?'on':''}" data-act="tab" data-k="${k}"><span class="ic">${icon(d.ic)}</span><span class="lb">${esc(d.l)}</span>${b.n!==''&&b.n!==undefined?`<span class="nb ${b.red?'red':''}">${esc(b.n)}</span>`:''}</button>
       ${S.navEdit ? `<span class="navmv"><button class="pinbtn" data-act="nav-up" data-k="${k}" title="上へ" aria-label="上へ">${icon('up')}</button><button class="pinbtn dn" data-act="nav-down" data-k="${k}" title="下へ" aria-label="下へ">${icon('up')}</button></span>`
-        : `<button class="pinbtn ${pin?'on':''}" data-act="nav-pin" data-k="${k}" title="${pin?'上の帯から外す':'上の帯に出す'}">${icon('star')}</button>`}</div>`; };
+        : `<button class="pinbtn ${pin?'on':''}" data-act="nav-pin" data-k="${k}" title="${pin?'ピン留めを外す（上の帯からも外れる）':'ピン留めする（メニューのいちばん上と上の帯に出る）'}">${icon('star')}</button>`}</div>`; };
   // 見本の画面（?demo）でだけ、これから入るアプリの置き場所を見せる
-  const groups = navLayout().map(([g,ks],gi,L)=>{ const rows=ks.filter(navAvail).map(row).join(''); return rows||S.navEdit ? `<div class="dgrp" data-grp>${esc(g)}</div>${rows||'<div class="dempty">（ここへ移せます）</div>'}` : ''; }).join('');
+  // ピン留め（2026-12-08 社長「優先して上の方に表示したいものをピン留めできるように」）：★を付けた画面を、★を付けた順に、いちばん上に並べる（もとのまとまりからは外す）
+  const pv=pins.filter(navAvail), pinGrp=pv.length ? `<div class="dgrp" data-grp>ピン留め</div>${pv.map(row).join('')}` : '';
+  const groups = pinGrp + navLayout().map(([g,ks],gi,L)=>{ const rows=ks.filter(k=>navAvail(k) && !pins.includes(k)).map(row).join(''); return rows||S.navEdit ? `<div class="dgrp" data-grp>${esc(g)}</div>${rows||'<div class="dempty">（ここへ移せます）</div>'}` : ''; }).join('');
   return `<div class="scrim" data-act="nav-close"></div>
   <aside class="drawer" aria-label="メニュー">
     <div class="dhd"><span class="brand">Action OS</span><span class="sp"></span>${S.navEdit?'':`<button class="iconbtn" data-act="nav-edit" title="メニューを並べ替える" aria-label="並べ替える">${icon('edit')}</button>`}<button class="iconbtn" data-act="nav-toggle" title="メニューを閉じる">${icon('x')}</button></div>
-    ${S.navEdit ? `<div class="dedit"><span>▲▼で並べ替え。まとまりの端を越えると隣のまとまりへ移ります（この端末に覚えます）</span><div class="dedbtn"><button type="button" class="btn sm" data-act="nav-reset">元に戻す</button><button type="button" class="btn sm pri" data-act="nav-edit">完了</button></div></div>`
+    ${S.navEdit ? `<div class="dedit"><span>▲▼で並べ替え。まとまりの端を越えると隣のまとまりへ移ります。ピン留めの中は、ピン留めの中で入れ替わります（上の帯の順番も同じ。この端末に覚えます）</span><div class="dedbtn"><button type="button" class="btn sm" data-act="nav-reset">元に戻す</button><button type="button" class="btn sm pri" data-act="nav-edit">完了</button></div></div>`
       : `<form class="dsearch" onsubmit="return false"><input class="inp" data-navq placeholder="画面をさがす（例：清掃）" autocomplete="off" enterkeyhint="go"></form>`}
     <div class="dbody">${groups}<div class="empty dnone" style="display:none;padding:10px">見つかりません</div></div>
-    <div class="dfoot"><span class="hint">${ico('star',12,'fill navst')} を付けた画面が上の帯に出ます（この端末に覚えます）</span><button class="iconbtn" data-act="settings" title="設定">${icon('gear')}</button></div>
+    <div class="dfoot"><span class="hint">${ico('star',12,'fill navst')} を付けた画面が、メニューのいちばん上（ピン留め）と上の帯に出ます（この端末に覚えます）</span><button class="iconbtn" data-act="settings" title="設定">${icon('gear')}</button></div>
   </aside>`;
 }
 // 上の帯：★の画面と、いま開いている画面。最後に「すべて」でメニューを開く
@@ -9001,7 +9011,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:d8604fc95947';
+const BUILD = 'AOS_BUILD:23b9c1a21da4';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
