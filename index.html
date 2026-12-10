@@ -1555,6 +1555,39 @@ body.modalopen .toast{bottom:calc(86px + env(safe-area-inset-bottom))}
    （足すと iPhone では窓の中に収まらず、スクロールバーが出てボタンが切れた。2026-11-28 社長） */
 .ov.center .modal{max-width:380px;border-radius:18px;padding:22px 20px 20px;border:1px solid var(--line);overflow:visible;max-height:none}
 .ov.center .modal h2{margin:0 0 12px}
+
+/* ===== 今日のやること（リマインド。2026-12-10 社長「ウィンドウの80%ぐらいで、背景をグレーアウト」） ===== */
+.ov.rmov{background:rgba(40,40,40,.6);align-items:center;padding:16px}
+.modal.rmd{max-width:none;width:80vw;height:80vh;max-height:none;display:flex;flex-direction:column;padding:0;overflow:hidden}
+.rmtop{display:flex;align-items:center;gap:12px;padding:18px 20px 14px;border-bottom:1px solid var(--line)}
+.rmtop h2{margin:0 0 3px}
+.rmbell{width:40px;height:40px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;flex:none}
+.rmbell svg{width:20px;height:20px}
+.rmd .sp{flex:1}
+.rmbody{flex:1;overflow:auto;overscroll-behavior:contain;padding:16px 20px;display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px;align-content:start;align-items:start}
+.rmsec{border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--panel)}
+.rmsec.red{border-color:color-mix(in srgb, var(--red) 40%, var(--line))}
+.rmhd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rmhd b{font-size:15px}
+.rmbtns{display:flex;gap:6px;margin-left:auto;flex:none}
+.rmic{color:var(--sub);display:flex}
+.rmic svg{width:18px;height:18px}
+.rmsec.red .rmic{color:var(--red)}
+.rmn{font-size:12px;font-weight:700;background:var(--panel2);color:var(--sub);border-radius:999px;padding:1px 8px}
+.rmsec.red .rmn{background:var(--red-soft);color:var(--red)}
+.rmlist{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.rmlist li{font-size:14px;line-height:1.45}
+.rmlist li small{display:block;color:var(--sub);font-size:12.5px}
+.rmlist li.red .t{color:var(--red);font-weight:600}
+.rmlist li.more{color:var(--faint);font-size:13px}
+.modal.rmd .actions{position:static;margin:0;padding:12px 20px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--panel)}
+@media (max-width:640px){
+  .ov.rmov{align-items:center;padding:10px}
+  .modal.rmd{width:100%;height:88vh;border-radius:18px;padding-bottom:0}
+  .rmtop{padding:14px 14px 10px}
+  .rmbody{grid-template-columns:1fr;padding:12px}
+  .modal.rmd .actions{padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+}
 .ov.center .modal .bkok{font-size:15px}
 .ov.center .modal .actions{position:static;bottom:auto;margin:22px 0 0;padding:0;border-top:0;background:none;gap:10px;flex-wrap:nowrap}
 .ov.center .modal .actions .btn{flex:1;min-height:48px;font-size:15px}
@@ -1689,7 +1722,7 @@ const catNames = () => S.sections.map(s=>s.name);
 const PALETTE = ['--c-p1','--c-p2','--c-p3','--c-p4','--c-p5','--c-p6','--c-p7'];
 const catColor = name => name===INBOX ? '--c-misc' : PALETTE[(catNames().filter(n=>n!==INBOX).indexOf(name)) % PALETTE.length] || '--c-misc';
 const WD = ['日','月','火','水','木','金','土'];
-const LS = {token:'aos.token', repo:'aos.repo', tab:'aos.tab', open:'aos.open', shut:'aos.shut', pwUrl:'aos.pwUrl', pwKey:'aos.pwKey', who:'aos.who', rvUrl:'aos.rvUrl', rvKey:'aos.rvKey', memoShut:'aos.memoShut', pins:'aos.pins', navPin:'aos.navPin', navLayout:'aos.navLayout', cpUrl:'aos.cpUrl', cpKey:'aos.cpKey', sqView:'aos.sqView', sqPer:'aos.sqPer', supV:'aos.supV', rwUrl:'aos.rwUrl', rwKey:'aos.rwKey', rwView:'aos.rwView', rdUrl:'aos.rdUrl', rdKey:'aos.rdKey', setSec:'aos.setSec', devWork:'aos.devWork', devAos:'aos.devAos', devId:'aos.devId', akHide:'aos.akHide'};
+const LS = {token:'aos.token', repo:'aos.repo', tab:'aos.tab', open:'aos.open', shut:'aos.shut', pwUrl:'aos.pwUrl', pwKey:'aos.pwKey', who:'aos.who', rvUrl:'aos.rvUrl', rvKey:'aos.rvKey', memoShut:'aos.memoShut', pins:'aos.pins', navPin:'aos.navPin', navLayout:'aos.navLayout', cpUrl:'aos.cpUrl', cpKey:'aos.cpKey', sqView:'aos.sqView', sqPer:'aos.sqPer', supV:'aos.supV', rwUrl:'aos.rwUrl', rwKey:'aos.rwKey', rwView:'aos.rwView', rdUrl:'aos.rdUrl', rdKey:'aos.rdKey', setSec:'aos.setSec', devWork:'aos.devWork', devAos:'aos.devAos', devId:'aos.devId', akHide:'aos.akHide', remindAt:'aos.remindAt', remindOff:'aos.remindOff'};
 const DEFAULT_REPO = 'claudeworkpoker-crypto/action-os';
 const BRANCH = 'main';
 
@@ -1946,6 +1979,7 @@ async function loadAll(quiet){
   supAutoArrive();  // 届く日を過ぎた注文中を外す（どの画面を開いていても）
   rvPrefetch();  // BOK につないだ端末では、空室情報も裏で読み始めておく
   himeRefresh(); // 姫予約ログの未確認の件数も（5分より短い間隔では読まない）
+  setTimeout(remindTick, 1500);  // 今日のやること：開いたとき（前に出してから1時間たっていれば）
 }
 
 // ファイルを最新に読み直してから変更を当てて保存する（同時編集・競合に強くする）
@@ -8324,6 +8358,105 @@ function navGo(k){
 window.addEventListener('popstate', ()=>{ const h=hashParse(), k=h.k; if(k && NAV_DEF[k] && k!==S.tab){ S.tab=k; safeSet(LS.tab,k); navSet(false); render(); } if(k==='db') rdHashPop(h); });
 // 今の画面の名前（上の帯の見出しと、ブラウザのタブの題に出す）
 function pageTitle(){ const d=NAV_DEF[S.tab]; return d ? d.l : 'Action OS'; }
+
+// ===== 今日のやること（リマインド。2026-12-10 社長「今日のやることを1時間に1回ぐらい表示したい」「どのページにいても、ウィンドウの80%ぐらいで背景をグレーアウト」） =====
+// ダッシュボードを開いたとき（前に出してから1時間たっていれば）と、開いている間の1時間ごとに出す。
+// 文字を打っている途中・ほかの窓が開いているとき・並べ替えの途中は待つ。出すものが無いときは出さない。
+// 「今日は出さない」（項目ごと・全部）はその端末だけに覚え（LS.remindOff）、朝7時（ルーム割と同じ日の区切り）で元に戻る。
+// 中身は出すたびに数え直すので、対応したもの（補充した・払った など）は次から出ない
+const REMIND_EVERY = 60*60*1000;
+const REM = {pre:0};   // pre：出す前に週間シフト・松の屋を読み直し始めた時刻
+const remindDay = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo'}).format(new Date(Date.now()-7*3600e3));
+function remindOff(){ let o=null; try{ o=JSON.parse(safeGet(LS.remindOff)||'null'); }catch{} return o && o.day===remindDay() ? {day:o.day, all:!!o.all, ks:Array.isArray(o.ks)?o.ks:[]} : {day:remindDay(), all:false, ks:[]}; }
+function remindOffSet(fn){ const o=remindOff(); fn(o); safeSet(LS.remindOff, JSON.stringify(o)); }
+// 急ぎの順（社長 12-10 了承）
+const REM_DEF = [
+  {k:'off', l:'休みの後始末', ic:'alert'}, {k:'hime', l:'姫予約', ic:'phone'}, {k:'task', l:'タスク', ic:'cal'}, {k:'call', l:'声かけ', ic:'users'},
+  {k:'sup', l:'補充', ic:'box'}, {k:'clean', l:'清掃', ic:'home'}, {k:'notes', l:'引き継ぎ', ic:'msg'}, {k:'bills', l:'公共料金', ic:'card'},
+];
+const remDayTag = d => `${shMD(d)}${d===rpToday()?'（今日）':d===rpTm()?'（明日）':''}`;
+// 項目ごとの中身：[{t:1行目, s:小さく添える文, red:急ぎ, n:件数（1行で何件かをまとめたとき。見出しの数に足す）}]
+function remindItems(k){
+  const t=todayStr();
+  switch(k){
+    case 'off':   // 休み・時間変更・出勤の追加で、手でやることが残っているもの（週間シフトを読めている端末だけ）
+      if(!rpToday()) return [];
+      return akAreas().flatMap(a=>doList(a).map(v=>{ const left=v.items.filter(o=>!o.ok), what=v.k==='time'?'時間変更':v.k==='add'?'出勤の追加':'休み';
+        return {t:`${remDayTag(v.d)}　${v.n}さん（${what}・${a.name}）`, s:`手でやること あと${left.length}つ：${left.slice(0,3).map(o=>o.t).join(' ／ ')}${left.length>3?' ほか':''}`, red:true}; }));
+    case 'hime':
+      return rvOn() && HIME.count>0 ? [{t:`未確認の姫予約が ${HIME.count}件あります`, s:'BOK の「姫予約ログ」で確かめて、確認済みにする', red:true, n:HIME.count}] : [];
+    case 'task': {   // 期限が今日と、期限切れ（サブタスクも）
+      const out=[], walk=(list, path)=>list.forEach(x=>{ if(x.text===undefined) return; if(x.due && x.due<=t) out.push({x, path}); walk(x.subs||[], [...path, x.text]); });
+      S.sections.forEach(s=>walk(s.items, [s.name]));
+      out.sort((a,b)=>a.x.due<b.x.due?-1:a.x.due>b.x.due?1:(b.x.prio?1:0)-(a.x.prio?1:0));
+      return out.map(({x,path})=>({t:x.text, s:[x.due<t?`${mdw(x.due)}が期限 · ${-diffDays(x.due)}日過ぎています`:'今日が期限', x.who?`担当 ${x.who}`:'', path.join(' ＞ ')].filter(Boolean).join('　'), red:x.due<t}));
+    }
+    case 'call':   // 休みで空いた枠で、まだ声をかけていないもの（声かけ済み・返事待ちの札は出さない）
+      if(!rpToday()) return [];
+      return akAreas().flatMap(a=>rcList(a).filter(v=>!rcFin(v)).map(v=>({t:`${remDayTag(v.d)}　${a.name}の${v.n}さんの枠が空いています`, s:`空いている枠 ${rcTm(v)}　まだ声をかけていない人 ${v.c.filter(o=>!o.done).length}人`})));
+    case 'sup': {   // 補充が要るもの（注文中は届くまで出さない）。至急のあるルームを先に
+      if(!S.supplies) return [];
+      const nm=x=>x.name+(x.pick?'（持った）':'');
+      return S.supplies.rooms.map(r=>({r, L:supOpen(r).filter(x=>!x.order)})).filter(z=>z.L.length)
+        .map(({r,L})=>{ const u=L.filter(x=>x.level==='urgent'), n=L.filter(x=>x.level!=='urgent'); return {t:r.room, s:[u.length?`至急：${u.map(nm).join('・')}`:'', n.length?`補充：${n.map(nm).join('・')}`:''].filter(Boolean).join('　'), red:u.length>0}; })
+        .sort((a,b)=>(b.red?1:0)-(a.red?1:0));
+    }
+    case 'clean':   // 次回清掃が今日か、もう過ぎているルーム
+      return (S.rooms||[]).filter(r=>r.next && r.next<=t).sort((a,b)=>a.next<b.next?-1:a.next>b.next?1:0)
+        .map(r=>({t:r.name+(r.area?`（${r.area}）`:''), s:r.next<t?`次回清掃 ${mdw(r.next)} · ${-diffDays(r.next)}日過ぎています`:'今日が清掃の日', red:r.next<t}));
+    case 'notes': {   // 引き継ぎの区分の、まだ対応していないもの（区分「引き継ぎ」が無ければ、チェック付きの区分すべて）
+      if(!S.notes) return [];
+      const cs=S.notes.cats.filter(c=>c.name==='引き継ぎ');
+      return (cs.length?cs:S.notes.cats).flatMap(c=>c.items.filter(x=>x.check===false).map(x=>({t:x.text.replace(/\*\*/g,''), s:noteBodyLines(x.body).slice(0,2).join(' ／ ')})));
+    }
+    case 'bills': {   // 今月と先月の未払い（払わない月の水道は数えない）
+      const w=billsWarnInfo(); if(!w) return []; const L=[];
+      if(w.prev.n) L.push({t:`${billsMonthName(w.pym)}の未払い ${w.prev.n}件`, s:billsBy(w.prev), red:true, n:w.prev.n});
+      if(w.cur.n) L.push({t:`${billsMonthName(w.ym)}の未払い ${w.cur.n}件`, s:billsBy(w.cur), n:w.cur.n});
+      return L;
+    }
+  }
+  return [];
+}
+function remindSecs(){ const off=remindOff(); return REM_DEF.filter(d=>!off.ks.includes(d.k)).map(d=>({...d, L:remindItems(d.k)})).filter(d=>d.L.length); }
+function remindModal(){
+  const secs=remindSecs(), MAX=4;
+  const card=d=>{ const red=d.L.some(x=>x.red);
+    return `<section class="rmsec${red?' red':''}"><div class="rmhd"><span class="rmic">${icon(d.ic)}</span><b>${esc(d.l)}</b><span class="rmn">${d.L.reduce((a,x)=>a+(x.n||1),0)}</span>
+      <span class="rmbtns"><button type="button" class="btn sm" data-act="remind-skip" data-k="${d.k}" title="この項目を、この端末で明日の朝7時まで出さない">今日は出さない</button><button type="button" class="btn sm pri" data-act="remind-go" data-k="${d.k}">開く</button></span></div>
+      <ul class="rmlist">${d.L.slice(0,MAX).map(x=>`<li class="${x.red?'red':''}"><span class="t">${esc(x.t)}</span>${x.s?`<small>${esc(x.s)}</small>`:''}</li>`).join('')}${d.L.length>MAX?`<li class="more">ほか ${d.L.length-MAX}件</li>`:''}</ul></section>`; };
+  return `<div class="ov rmov" data-act="close-ov"><div class="modal rmd" role="dialog" aria-label="今日のやること">
+    <div class="rmtop"><span class="rmbell">${icon('bell')}</span><div><h2>今日のやること</h2><div class="hint">${esc(mdw(todayStr()))} ${esc(hmNow())}　閉じると、1時間後にまた出ます。「今日は出さない」は、この端末だけで明日の朝7時まで出しません</div></div><span class="sp"></span><button type="button" class="iconbtn" data-act="close" title="閉じる（1時間後にまた出ます）" aria-label="閉じる">${icon('x')}</button></div>
+    <div class="rmbody">${secs.length?secs.map(card).join(''):'<div class="empty" style="padding:24px 4px">いま知らせることはありません</div>'}</div>
+    <div class="actions"><button type="button" class="btn" data-act="remind-off">今日はもう出さない</button><button type="button" class="btn pri" data-act="close">閉じる</button></div>
+  </div></div>`;
+}
+// 「開く」：その画面へ移る（休みの後始末・声かけはルーム割の1週間、姫予約は BOK の姫予約ログ）
+function remindGo(k){
+  S.modal=null;
+  if(k==='hime'){ navGo('bok'); S.bok='himeLog'; if(rvOn() && BK_LOAD.himeLog) BK_LOAD.himeLog(); else render(); return; }
+  if(k==='off' || k==='call'){ if(navAvail('rw')){ RP.view='week'; navGo('rw'); } else navGo('shift'); return; }
+  navGo({task:'timeline', sup:'supplies', clean:'rooms', notes:'notes', bills:'bills'}[k]||'board');
+}
+// 15秒ごと・ファイルを読み終えたとき・画面に戻ったときに、出す時かを確かめる
+function remindTick(){
+  if(!S.be || !S.loadDone || !S.loadedAt || document.visibilityState!=='visible') return;
+  if(S.modal || document.getElementById('guard') || IME.on || MDRAG || NDRAG || S.navEdit) return;
+  if(document.activeElement?.closest?.('input,textarea,select,form')) return;   // 打っている途中は、終わってから出す
+  if(remindOff().all) return;
+  const now=Date.now(); if(now-(+safeGet(LS.remindAt)||0) < REMIND_EVERY) return;
+  // 休みの後始末・声かけは週間シフトと松の屋から数えるので、古ければ先に読み直し、読み終えてから出す（25秒まで待つ）
+  if(now-REM.pre > 10*60e3){
+    let w=false; const s=bk('shift');
+    if(rvOn() && !s.loading && now-(s.loadedAt||0) > 10*60e3){ shLoad(); w=true; }
+    if(rwOn() && !RW.loading && now-(RW.loadedAt||0) > 10*60e3){ rwLoad(); w=true; }
+    if(w){ REM.pre=now; return; }
+  }
+  if(now-REM.pre < 25e3 && (bk('shift').loading || RW.loading)) return;
+  if(!remindSecs().length) return;   // 出すものが無いときは出さない（出たときから1時間を数える）
+  safeSet(LS.remindAt, String(now)); S.modal={type:'remind'}; render();
+}
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') setTimeout(remindTick, 1500); });
 // ===== 描き直してもスクロールの位置を保つ（2026-11-28） =====
 // render() は画面をまるごと作り直すので、そのままだと別窓（モーダル）・左のメニュー・横に流す帯のスクロールが先頭に戻ってしまう
 // （セラピストDB の詳細で、特徴の後読みや PIN の「表示」のたびに上へ飛ばされていた）。作り直す前に位置を覚えて、作り直したあとに戻す。
@@ -8540,6 +8673,7 @@ function viewModal(){
     <textarea class="inp" rows="12" readonly>${esc(m.text)}</textarea>
     <div class="actions"><button type="button" class="btn" data-act="close">閉じる</button><a class="btn pri" href="${esc(m.link)}">親スレッドを開く</a></div>
   </div></div>`;
+  if(m.type==='remind') return remindModal(m);
   if(m.type==='settings') return settingsModal(m);
   if(m.type==='note') return noteModal(m);
   if(m.type==='pw') return pwModal(m);
@@ -8728,6 +8862,9 @@ document.addEventListener('click', async e=>{
   const ref = el.dataset.ref ? JSON.parse(el.dataset.ref) : null;
   switch(a){
     case 'tab': navGo(el.dataset.k); break;
+    case 'remind-go': remindGo(el.dataset.k); break;
+    case 'remind-skip': { const k=el.dataset.k; remindOffSet(o=>{ if(!o.ks.includes(k)) o.ks.push(k); }); if(!remindSecs().length) S.modal=null; render(); toast(`「${(REM_DEF.find(d=>d.k===k)||{}).l||''}」は、明日の朝7時まで出しません`); break; }
+    case 'remind-off': remindOffSet(o=>{ o.all=true; }); S.modal=null; render(); toast('今日のやることは、明日の朝7時まで出しません'); break;
     case 'toast-undo': { const u=S.toast && S.toast.undo; S.toast=null; renderToast(); clearTimeout(toast.h); if(u) u(); break; }
     case 'nav-toggle': if(navWide()){ S.navPin=!S.navPin; safeSet(LS.navPin, S.navPin?'1':'0'); document.body.classList.toggle('navpin', S.navPin); if(!S.navPin) navSet(false); } else navSet(!S.nav); break;
     case 'nav-close': navSet(false); break;
@@ -9155,7 +9292,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:6013cff3f845';
+const BUILD = 'AOS_BUILD:5a52af211134';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
@@ -9202,6 +9339,7 @@ addEventListener('pageshow', e=>{ if(e.persisted) checkUpdate(true); });  // 戻
   checkUpdate(true);
   setInterval(()=>{ if(document.visibilityState!=='visible') return; if(UPD.newer) applyUpdate(); else checkUpdate(false); }, 60000);
   setInterval(()=>{ if(S.be && document.visibilityState==='visible' && !qRunning && !Q.length && !S.modal && !NDRAG && !MDRAG && !IME.on && !document.activeElement?.closest?.('input,textarea,select,form')) loadAll(true); }, 60000);  // 入力欄（form の外のものも）・ドラッグ中・変換中は読み直さない
+  setInterval(remindTick, 15000);  // 今日のやること（1時間ごと）
 })();
 window.__aos = {S, parseTodo, serializeTodo, parseSomeday, serializeSomeday, parseDone};
 </script>
