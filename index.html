@@ -1575,6 +1575,7 @@ body.modalopen .toast{bottom:calc(86px + env(safe-area-inset-bottom))}
 .rmsec.red .rmic{color:var(--red)}
 .rmn{font-size:12px;font-weight:700;background:var(--panel2);color:var(--sub);border-radius:999px;padding:1px 8px}
 .rmsec.red .rmn{background:var(--red-soft);color:var(--red)}
+.rmoff{font-size:11.5px;color:var(--sub);border:1px dashed var(--line);border-radius:999px;padding:1px 8px}
 .rmlist{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
 .rmlist li{font-size:14px;line-height:1.45}
 .rmlist li small{display:block;color:var(--sub);font-size:12.5px}
@@ -8418,19 +8419,28 @@ function remindItems(k){
   }
   return [];
 }
-function remindSecs(){ const off=remindOff(); return REM_DEF.filter(d=>!off.ks.includes(d.k)).map(d=>({...d, L:remindItems(d.k)})).filter(d=>d.L.length); }
-function remindModal(){
-  const secs=remindSecs(), MAX=4;
+// all：右上のボタンで開いたとき。「今日は出さない」で止めた項目も出す（off の印を付ける。社長 12-10「ボタンでは全部出す」）
+function remindSecs(all){ const off=remindOff(); return REM_DEF.filter(d=>all || !off.ks.includes(d.k)).map(d=>({...d, off:off.ks.includes(d.k), L:remindItems(d.k)})).filter(d=>d.L.length); }
+function remindModal(m){
+  const man=!!m.manual, off=remindOff(), secs=remindSecs(man), MAX=4;
+  const skip=d=>man && d.off
+    ? `<button type="button" class="btn sm" data-act="remind-unskip" data-k="${d.k}" title="1時間ごとのお知らせに、また出す">自動で出す</button>`
+    : `<button type="button" class="btn sm" data-act="remind-skip" data-k="${d.k}" title="この項目を、この端末で明日の朝7時まで、1時間ごとのお知らせに出さない">今日は出さない</button>`;
   const card=d=>{ const red=d.L.some(x=>x.red);
-    return `<section class="rmsec${red?' red':''}"><div class="rmhd"><span class="rmic">${icon(d.ic)}</span><b>${esc(d.l)}</b><span class="rmn">${d.L.reduce((a,x)=>a+(x.n||1),0)}</span>
-      <span class="rmbtns"><button type="button" class="btn sm" data-act="remind-skip" data-k="${d.k}" title="この項目を、この端末で明日の朝7時まで出さない">今日は出さない</button><button type="button" class="btn sm pri" data-act="remind-go" data-k="${d.k}">開く</button></span></div>
+    return `<section class="rmsec${red?' red':''}"><div class="rmhd"><span class="rmic">${icon(d.ic)}</span><b>${esc(d.l)}</b><span class="rmn">${d.L.reduce((a,x)=>a+(x.n||1),0)}</span>${man && d.off?'<span class="rmoff">今日は自動で出さない</span>':''}
+      <span class="rmbtns">${skip(d)}<button type="button" class="btn sm pri" data-act="remind-go" data-k="${d.k}">開く</button></span></div>
       <ul class="rmlist">${d.L.slice(0,MAX).map(x=>`<li class="${x.red?'red':''}"><span class="t">${esc(x.t)}</span>${x.s?`<small>${esc(x.s)}</small>`:''}</li>`).join('')}${d.L.length>MAX?`<li class="more">ほか ${d.L.length-MAX}件</li>`:''}</ul></section>`; };
+  const hint = man ? '1時間ごとのお知らせとは別に、右上のベルからいつでも開けます。「今日は出さない」は、1時間ごとのお知らせにだけ効きます（この端末だけ・明日の朝7時まで）'
+    : '閉じると、1時間後にまた出ます。「今日は出さない」は、この端末だけで明日の朝7時まで出しません';
+  const foot = man && off.all ? '<button type="button" class="btn" data-act="remind-on">1時間ごとのお知らせを再開する</button>' : '<button type="button" class="btn" data-act="remind-off">今日はもう出さない</button>';
   return `<div class="ov rmov" data-act="close-ov"><div class="modal rmd" role="dialog" aria-label="今日のやること">
-    <div class="rmtop"><span class="rmbell">${icon('bell')}</span><div><h2>今日のやること</h2><div class="hint">${esc(mdw(todayStr()))} ${esc(hmNow())}　閉じると、1時間後にまた出ます。「今日は出さない」は、この端末だけで明日の朝7時まで出しません</div></div><span class="sp"></span><button type="button" class="iconbtn" data-act="close" title="閉じる（1時間後にまた出ます）" aria-label="閉じる">${icon('x')}</button></div>
-    <div class="rmbody">${secs.length?secs.map(card).join(''):'<div class="empty" style="padding:24px 4px">いま知らせることはありません</div>'}</div>
-    <div class="actions"><button type="button" class="btn" data-act="remind-off">今日はもう出さない</button><button type="button" class="btn pri" data-act="close">閉じる</button></div>
+    <div class="rmtop"><span class="rmbell">${icon('bell')}</span><div><h2>今日のやること</h2><div class="hint">${esc(mdw(todayStr()))} ${esc(hmNow())}　${hint}</div></div><span class="sp"></span><button type="button" class="iconbtn" data-act="close" title="${man?'閉じる':'閉じる（1時間後にまた出ます）'}" aria-label="閉じる">${icon('x')}</button></div>
+    <div class="rmbody">${secs.length?secs.map(card).join(''):`<div class="empty" style="padding:24px 4px">${man?'いまやることはありません':'いま知らせることはありません'}</div>`}</div>
+    <div class="actions">${foot}<button type="button" class="btn pri" data-act="close">閉じる</button></div>
   </div></div>`;
 }
+// 右上のベル：いつでも開く。開いたときから1時間は、自動では出さない
+function remindOpen(){ if(S.modal) return; safeSet(LS.remindAt, String(Date.now())); S.modal={type:'remind', manual:true}; render(); }
 // 「開く」：その画面へ移る（休みの後始末・声かけはルーム割の1週間、姫予約は BOK の姫予約ログ）
 function remindGo(k){
   S.modal=null;
@@ -8445,6 +8455,9 @@ function remindTick(){
   if(document.activeElement?.closest?.('input,textarea,select,form')) return;   // 打っている途中は、終わってから出す
   if(remindOff().all) return;
   const now=Date.now(); if(now-(+safeGet(LS.remindAt)||0) < REMIND_EVERY) return;
+  // ファイルは読み終えてから。前に読んでから3分より古ければ（パソコンが眠っていたあとなど）、先に読み直す（読み終えたら、また確かめる）
+  if(S.loading) return;
+  if(now-S.loadedAt > 3*60e3){ if(!qRunning && !Q.length) loadAll(true); return; }
   // 休みの後始末・声かけは週間シフトと松の屋から数えるので、古ければ先に読み直し、読み終えてから出す（25秒まで待つ）
   if(now-REM.pre > 10*60e3){
     let w=false; const s=bk('shift');
@@ -8569,6 +8582,7 @@ function render(){
     <button class="iconbtn menubtn" data-act="nav-toggle" title="メニュー">${icon('menu')}${navAttn(st)?'<span class="navdot"></span>':''}</button>
     <h1 class="brand pgtitle">${esc(pageTitle())}</h1><span class="today">${esc(mdw(t))}<span id="upd">${updLabel()}</span>${S.be.kind==='demo'?' · デモ':''}</span><span class="sp"></span>
     <button class="iconbtn ${S.loading||qRunning?'spin':''}" data-act="reload" title="最新に更新">${icon('refresh')}</button>
+    <button class="iconbtn" data-act="remind-open" title="今日のやること" aria-label="今日のやること">${icon('bell')}</button>
     <button class="iconbtn" data-act="settings" title="設定">${icon('gear')}</button>
   </div></header>
   <main class="wrap">
@@ -8863,8 +8877,11 @@ document.addEventListener('click', async e=>{
   switch(a){
     case 'tab': navGo(el.dataset.k); break;
     case 'remind-go': remindGo(el.dataset.k); break;
-    case 'remind-skip': { const k=el.dataset.k; remindOffSet(o=>{ if(!o.ks.includes(k)) o.ks.push(k); }); if(!remindSecs().length) S.modal=null; render(); toast(`「${(REM_DEF.find(d=>d.k===k)||{}).l||''}」は、明日の朝7時まで出しません`); break; }
-    case 'remind-off': remindOffSet(o=>{ o.all=true; }); S.modal=null; render(); toast('今日のやることは、明日の朝7時まで出しません'); break;
+    case 'remind-open': remindOpen(); break;
+    case 'remind-skip': { const k=el.dataset.k, man=!!(S.modal&&S.modal.manual); remindOffSet(o=>{ if(!o.ks.includes(k)) o.ks.push(k); }); if(!man && !remindSecs().length) S.modal=null; render(); toast(`「${(REM_DEF.find(d=>d.k===k)||{}).l||''}」は、明日の朝7時まで${man?'1時間ごとのお知らせに':''}出しません`); break; }
+    case 'remind-unskip': { const k=el.dataset.k; remindOffSet(o=>{ o.ks=o.ks.filter(x=>x!==k); }); render(); toast(`「${(REM_DEF.find(d=>d.k===k)||{}).l||''}」を、1時間ごとのお知らせにまた出します`); break; }
+    case 'remind-off': { const man=!!(S.modal&&S.modal.manual); remindOffSet(o=>{ o.all=true; }); if(!man) S.modal=null; render(); toast(man?'1時間ごとのお知らせは、明日の朝7時まで出しません（右上のベルからは開けます）':'今日のやることは、明日の朝7時まで出しません（右上のベルからは開けます）'); break; }
+    case 'remind-on': remindOffSet(o=>{ o.all=false; }); render(); toast('1時間ごとのお知らせを再開しました'); break;
     case 'toast-undo': { const u=S.toast && S.toast.undo; S.toast=null; renderToast(); clearTimeout(toast.h); if(u) u(); break; }
     case 'nav-toggle': if(navWide()){ S.navPin=!S.navPin; safeSet(LS.navPin, S.navPin?'1':'0'); document.body.classList.toggle('navpin', S.navPin); if(!S.navPin) navSet(false); } else navSet(!S.nav); break;
     case 'nav-close': navSet(false); break;
@@ -9292,7 +9309,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:5a52af211134';
+const BUILD = 'AOS_BUILD:c3d7730a48e5';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
