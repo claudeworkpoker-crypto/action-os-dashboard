@@ -641,6 +641,7 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .rpwk{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
 .rpsh{display:grid;grid-template-columns:1fr 1fr;min-width:700px;background:#0e0f11;color:#f1f0ec;border:1px solid #6b6e76;color-scheme:dark}
 .rpsh table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11.5px;line-height:1;font-variant-numeric:tabular-nums}
+.rpsh>table{align-self:start}   /* 横の注意書き（や、段の数がちがう隣の日）の高さに引き伸ばさない。部屋の少ない店で、日曜の表の段が膨らんでいた（社長 12-12「左側の表のレイアウトが膨らんじゃう」） */
 .rpsh td{height:20px;padding:0 3px;border:1px solid #383a41;white-space:nowrap;overflow:hidden}
 .rpsh td.t{letter-spacing:-.02em}
 .rpsh th{padding:0;border:1px solid #6b6e76;font-weight:600;font-size:13.5px;background:#1b1d21}
@@ -1144,6 +1145,20 @@ body.mdragging, body.mdragging *{cursor:grabbing !important}
 .rdhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
 .rdhead .vseg{height:40px;align-items:stretch}
 .rwtop{display:flex;align-items:center;gap:6px;margin:0 0 8px} .rwtop .rninfo{flex:1;font-size:12px;color:var(--faint)}
+/* ルーム割の変更履歴（2026-12-12） */
+.rwtop .rlopen{display:inline-flex;align-items:center;gap:4px;flex:none}
+.rlm{max-width:680px}
+.rllist{display:flex;flex-direction:column;gap:8px}
+.rlit{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--panel)}
+.rlit.undone{opacity:.6}
+.rlhd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--sub)} .rlhd b{color:var(--text);font-size:13px} .rlhd .sp{flex:1}
+.rlrow{font-size:13px;margin-top:4px;line-height:1.55} .rll{display:inline-block;min-width:3.2em;color:var(--faint);font-size:11px}
+.rlcut{color:var(--red)} .rlemp{color:var(--faint)} .rlsep{color:var(--faint);margin:0 4px}
+.rlft{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-top:6px;font-size:12px}
+.rlft>.hint,.rlft>.rlwarn{margin-right:auto}
+.rlwarn{color:var(--amber);font-size:12px}
+.rlask{flex:1;margin-top:2px;padding:8px 10px;border-radius:8px;background:var(--panel2)} .rlask .hint{margin-top:6px}
+.rlbtns{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
 .rwseg{margin:0 0 8px}
 .rwnote{font-size:13px;background:var(--amber-soft);color:var(--amber);border-radius:10px;padding:8px 12px;margin:0 0 10px}
 .rwnote.red{background:var(--red-soft);color:var(--red)}
@@ -4300,6 +4315,112 @@ function shClear(j){
   m.draft['n'+j]=''; m.draft['t'+j]='';
   shSave({gone:[n,t].filter(Boolean).join(' '), j});
 }
+// ===== ルーム割の変更履歴（2026-12-12 社長「この間受付システムにも入れた変更履歴の確認みたいなの、直近30件の変更履歴を確認できるようにして、それを戻すみたいな機能もつけたい」→ 範囲は「シフトの段だけ」） =====
+// 受付 v369 の変更ログと同じ考え。シフト整形の段を書いたとき（窓の「スプシに保存」「消す」・知らせの「元に戻す」・この履歴の「戻す」）に、
+// 変わる前と後の中身（名前・時間・カットの赤字・文字の色・塗り）を rwlog.json に1件ずつ残す（新しいものが前・直近 RL_KEEP 件）。
+// ・ルーム割の上の「変更履歴」で直近 RL_SHOW 件を見て、1件ずつ「戻す」＝その段を、その変更の前の中身に戻す。
+// ・そのあとに同じ段がまた変わっていたら、黙って上書きしない（今の中身を見せて「それでも戻す」を押したときだけ）。BOK も、読んだときの中身（was）と違えば書かない。
+// ・戻したことも1件として残す（戻しすぎても、その記録を戻せばよい）。
+// ・店泊の水色の自動そろえ（前後の日）は残さない。戻したあとも、保存と同じく決まりでそろえ直す。「同じ中身か」も塗りは見ない。
+// ・声かけの札・休みの後始末の札は、保存と同じく付け直す。受付に入れた欠勤・時間の変更は戻らない（後始末の札で戻す）。
+// ・BOK は変えない。履歴が書けなくても、シフトの保存は成功のまま（受付と同じ）。スプシや BOK の管理画面で直接直した分は残らない。
+const RL = {items:null, mine:[], loading:false, error:'', busy:''};
+const RL_KEEP = 100, RL_SHOW = 30;
+const RL_OP = {edit:'直した', clear:'消した', undo:'元に戻した', revert:'履歴から戻した'};
+function rlParse(t){ try{ const o=JSON.parse(t||'{}'); return o && Array.isArray(o.items) ? o.items.filter(x=>x && x.id && x.before && x.after) : []; }catch{ return []; } }
+const rlText = L => '{"items":[\n'+L.map(x=>JSON.stringify(x)).join(',\n')+'\n]}\n';   // 1件1行（GitHub で差分を見やすく）
+const rlSort = L => L.slice().sort((a,b)=>(b.at||0)-(a.at||0));
+const rlAt = t => new Date(t).toLocaleString('ja-JP', {timeZone:'Asia/Tokyo', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'});
+// いま読めている、その段の中身（読めている週に無ければ null）
+function rlRow(area, d, r){
+  const a=akAreas().find(y=>y.k===area); let x=null;
+  (a && a.weeks || []).forEach(w=>w.days.forEach(y=>{ if(!x && y.d===d && y.tab && y.cells[r]) x=y; }));
+  if(!x) return null;
+  return {v:x.cells[r].map(v=>String(v??'')), red:[0,1,2].map(j=>shRed((x.fc[r]||[])[2*j])), fc:shCol6(x.fc, r), bg:shCol6(x.bg, r)};
+}
+// 同じ中身か（名前・時間・カットの赤字）
+const rlKey = x => x.v.map(v=>String(v??'').trim()).join('\u0001')+'\u0002'+[0,1,2].map(j=>x.red[j]?1:0).join('');
+const rlSame = (a, b) => !!a && !!b && rlKey(a)===rlKey(b);
+// 1件残す。before：書く前の中身。after は、いま読めている中身（保存の返事と店泊のそろえのあと）
+function rlAdd(op, area, d, r, before, ref){
+  try{
+    const after=rlRow(area, d, r); if(!after || !before || rlSame(before, after)) return;
+    const a=akAreas().find(y=>y.k===area), sv=a && rpSaved(d, a), now=Date.now();
+    const e={id:'L'+now.toString(36)+Math.random().toString(36).slice(2,6), at:now, who:S.who||'', op, area, an:a?a.name:'', d, r, room:(sv && sv.map[r])||'',
+      before:{v:before.v.map(v=>String(v??'')), red:[0,1,2].map(j=>!!before.red[j]), fc:before.fc||null, bg:before.bg||null}, after, ...(ref?{ref}:{})};
+    const add=L=>[e, ...L.filter(x=>x.id!==e.id)].slice(0, RL_KEEP);
+    RL.mine.push(e);
+    enqueue('', ()=>{ if(RL.items) RL.items=add(RL.items); }, ()=>mutateFile('rwlog.json', t=>rlText(add(rlParse(t))), `dashboard: ルーム割の変更履歴（${shMD(d)} ${e.an} ${r+1}段目・${RL_OP[op]}）`));
+  }catch(err){ console.warn('変更履歴を残せませんでした', err); }
+}
+// 開く：履歴は毎回読み直す（ほかの端末の分も）。段の今の中身と比べるので、週間シフトも読み直す
+function rlOpen(){
+  S.modal={type:'rwlog', ask:''}; RL.loading=true; RL.error=''; render();
+  const re=()=>{ if(S.modal && S.modal.type==='rwlog') render(); };
+  if(!bkBusy('shift')) Promise.resolve(shLoad()).catch(()=>{}).then(re);
+  Promise.resolve(S.be.read('rwlog.json')).then(x=>{
+    const L=rlParse(x && x.text), ids=new Set(L.map(y=>y.id));
+    RL.items=rlSort([...L, ...RL.mine.filter(y=>!ids.has(y.id))]).slice(0, RL_KEEP);   // まだ GitHub に届いていないこの端末の分も出す
+  }, e=>{ RL.error=e.message||String(e); }).then(()=>{ RL.loading=false; re(); });
+}
+// その記録の今：done＝戻した記録がある・gone＝その日が読めていない・already＝もう前の中身・later＝そのあとに変わった
+function rlState(e, L){
+  const by=L.find(x=>x.ref===e.id); if(by) return {by};
+  const cur=rlRow(e.area, e.d, e.r); if(!cur) return {gone:true};
+  if(rlSame(cur, e.before)) return {already:true, cur};
+  return {cur, later:!rlSame(cur, e.after)};
+}
+function rlCells(x){
+  return [0,1,2].map(j=>{ const n=String(x.v[2*j]??'').trim(), t=String(x.v[2*j+1]??'').trim();
+    return !n && !t ? '<span class="rlemp">（空き）</span>' : `<span class="${x.red[j]?'rlcut':''}">${esc([n,t].filter(Boolean).join(' '))}${x.red[j]?'（カット）':''}</span>`; }).join('<span class="rlsep">｜</span>');
+}
+function rlModal(m){
+  const L=RL.items||[], show=L.slice(0, RL_SHOW), sb=bkBusy('shift');
+  const list = !RL.items && RL.loading ? '<div class="empty">読んでいます…</div>'
+    : RL.error && !RL.items ? `<div class="bkbad">変更履歴を読めませんでした：${esc(RL.error)}</div>`
+    : !show.length ? '<div class="empty">まだ変更の記録がありません。ルーム割（週間シフト）の段を直すと、ここに残ります。</div>'
+    : show.map(e=>{
+      const st=rlState(e, L), wh=`${shMD(e.d)}（${shDow(e.d)}）${esc(e.an)}・${e.r+1}段目${e.room?`（${esc(e.room)}）`:''}`, op=RL_OP[e.op]||'';
+      const mark=e.op==='revert' ? 'amber' : e.op==='clear' ? 'red' : '';
+      let ft='';
+      if(st.by) ft=`<span class="bktag green">戻し済み（${esc(rlAt(st.by.at))}${st.by.who?' '+esc(st.by.who):''}）</span>`;
+      else if(st.gone) ft='<span class="hint">この日は、いま読めている週間シフト（今週・来週）に無いので戻せません</span>';
+      else if(st.already) ft='<span class="hint">今はもう、この変更の前の中身です</span>';
+      else if(m.ask===e.id) ft=`<div class="rlask"><div class="rlrow"><span class="rll">今</span>${rlCells(st.cur)}</div><div class="rlrow"><span class="rll">戻すと</span>${rlCells(e.before)}</div>
+        ${st.later?'<div class="rlwarn">この変更のあとに入った変更も消えます。</div>':''}<div class="hint">シフト整形のこの段だけを戻します。受付に入れた欠勤・時間の変更は戻りません（要るときは、ルーム割の1週間の後始末の札で戻してください）。</div>
+        <div class="rlbtns"><button type="button" class="btn sm" data-act="rw-logno" ${RL.busy?'disabled':''}>やめる</button><button type="button" class="btn sm pri" data-act="rw-loggo" data-id="${esc(e.id)}" ${RL.busy||sb?'disabled':''}>${RL.busy===e.id?'戻しています…':'戻す'}</button></div></div>`;
+      else ft=`${st.later?`<span class="rlwarn">このあとに、この段がまた変わっています（今：${rlCells(st.cur)}）</span>`:''}<button type="button" class="btn sm" data-act="rw-logask" data-id="${esc(e.id)}" ${RL.busy||sb?'disabled':''}>${st.later?'それでも戻す':'戻す'}</button>`;
+      return `<div class="rlit${st.by?' undone':''}"><div class="rlhd"><b>${wh}</b><span class="bktag ${mark}">${op}</span><span class="sp"></span><span>${esc(rlAt(e.at))}${e.who?' '+esc(e.who):''}</span></div>
+        <div class="rlrow"><span class="rll">前</span>${rlCells(e.before)}</div><div class="rlrow"><span class="rll">後</span>${rlCells(e.after)}</div>
+        <div class="rlft">${ft}</div></div>`;
+    }).join('');
+  return `<div class="ov" data-act="close-ov"><div class="modal rlm">
+    <div class="mhd"><h2>ルーム割の変更履歴</h2><span class="sp"></span><button type="button" class="iconbtn" data-act="close" title="閉じる" aria-label="閉じる">${icon('x')}</button></div>
+    <div class="hint" style="margin-bottom:8px">週間シフト（シフト整形）の段を直した記録の、新しい${RL_SHOW}件です（どの端末でも同じ）。「戻す」で、その段をその変更の前の中身に戻します。${sb?' 週間シフトを読み直しています…':''}</div>
+    <div class="rllist">${list}</div>
+  </div></div>`;
+}
+async function rlUndo(id){
+  const m=S.modal, L=RL.items||[], e=L.find(x=>x.id===id); if(!e || RL.busy) return;
+  if(bkBusy('shift')) return toast('いま週間シフトを読んでいます。少し待ってから押してください', true);
+  const st=rlState(e, L); if(st.by || st.gone || st.already){ if(m) m.ask=''; render(); return; }
+  const cur=st.cur, b=e.before, cells=!!(bk('shift').data||{}).cellsOk && b.fc && b.bg && cur.fc && cur.bg;
+  RL.busy=id; render();
+  try{
+    const ak=akNow();
+    const j=await bokCall('shift.save', cells ? {area:e.area, d:e.d, r:e.r, vals:b.v, was:cur.v, fc:b.fc, bg:b.bg, wasFc:cur.fc, wasBg:cur.bg}
+      : {area:e.area, d:e.d, r:e.r, vals:b.v, was:cur.v, red:b.red, wasRed:cur.red});
+    const s=bk('shift'); s.data=j; s.loadedAt=Date.now(); s.at=hmNow(); s.error='';
+    const tp=await tpNear(e.area, e.d, e.r, cur.v, b.v);   // 店泊の水色も決まりでそろえ直す
+    const w={area:e.area, d:e.d, r:e.r, was:cur.v, red:cur.red};
+    rcAdd(w, b.v); doAdd(w, b.v); akPush(ak);
+    rlAdd('revert', e.area, e.d, e.r, cur, e.id);
+    toast(`${shMD(e.d)} ${e.an} ${e.r+1}段目を、変更の前に戻しました`+tp);
+  }catch(err){
+    toast(`戻せませんでした（${err.message}）`, true);
+    if(/先に変更|見つかりません|読み直/.test(err.message)) Promise.resolve(shLoad()).catch(()=>{}).then(()=>render());
+  }finally{ RL.busy=''; if(m) m.ask=''; render(); }
+}
 async function shUndo(p){
   if(bkBusy('shift')) return toast('いま読み込み中です。少し待ってから、窓を開いて直してください', true);
   // いま読めている中身（保存の返事か、そのあと読み直したもの）を「読んだときの中身」にする。消したあとに段が変わっていれば戻さない
@@ -4314,6 +4435,7 @@ async function shUndo(p){
       : {area:p.area, d:p.d, r:p.r, vals:p.back, was:cur, red:p.backRed, wasRed:curRed});
     const s=bk('shift'); s.data=j; s.loadedAt=Date.now(); s.at=hmNow(); s.error='';
     const st=await tpNear(p.area, p.d, p.r, p.wrote, p.back);   // 店泊の水色も決まりでそろえ直す
+    rlAdd('undo', p.area, p.d, p.r, {v:cur, red:curRed, fc:curFc, bg:curBg});   // 変更履歴に残す
     toast('元に戻しました'+st);
     rcAdd({area:p.area, d:p.d, r:p.r, was:cur, red:curRed}, p.back); doAdd({area:p.area, d:p.d, r:p.r, was:cur, red:curRed}, p.back); akPush(ak);
     render();
@@ -4351,6 +4473,7 @@ async function shSave(opt={}){
     const s=bk('shift'), ak=akNow(); s.data=j; s.loadedAt=Date.now(); s.at=hmNow(); s.error='';
     m.saving=false; if(S.modal===m) S.modal=null;
     render(); const st=await tpNear(m.area, m.d, m.r, m.was, wrote);   // 店泊の水色を決まりでそろえる（その日と前後の日。今野さん 12-08）
+    rlAdd(opt.gone ? 'clear' : 'edit', m.area, m.d, m.r, {v:m.was, red:m.red, fc:m.fc0, bg:m.bg0});   // 変更履歴に残す（そろえたあとの中身を「後」に）
     const off=(doAdd(m, wrote) ? '。後始末はルーム割の1週間に出しました' : '')+st;   // 休みの後始末を覚えたら、そう添える
     // sec：空き時間のため、空いた列を人の前（1列目）か、人と人のあいだ（2列目）に置いたとき、その知らせ（shOrder）
     const ec=j=>!String(wrote[2*j]??'').trim() && !String(wrote[2*j+1]??'').trim(), gi=moved ? [0,1].find(j=>ec(j) && !ec(j+1)) : undefined, pn=j=>shNm(wrote[2*j]);
@@ -7383,7 +7506,7 @@ function rpLoadAll(force){ rwLoad(); if(rvOn() && !bk('shift').loading) shLoad()
 function viewRw(){
   const dis=!RW.sheets||RW.loading?'disabled':'';
   const tools=`<div class="rwtools rp3"><button type="button" class="btn" data-act="rw-make" ${dis} title="明日のルーム表から、送る文を作る">送信表を作る</button><button type="button" class="btn rwclb" data-act="rw-claude" ${dis} title="明日出勤の人と確定連絡の文を、Claude に貼る形で出す">${ico('copy',14)}Claude に貼る文</button><button type="button" class="btn rwprb" data-act="rw-print" ${dis} title="明日のルーム割を A4 で印刷">${ico('printer',14)}印刷</button></div>`;
-  const s=bk('shift'), busy=RW.loading||s.loading, top=`<div class="rwtop"><span class="rninfo">${busy?'週間シフトとルーム表を読んでいます…':s.at||RW.at?`${s.at||RW.at} に読んだ中身`:''}</span><button type="button" class="rnre ${busy?'spin':''}" data-act="rw-reload" ${busy?'disabled':''} title="読み直す" aria-label="読み直す">${icon('refresh')}</button></div>`;
+  const s=bk('shift'), busy=RW.loading||s.loading, top=`<div class="rwtop"><span class="rninfo">${busy?'週間シフトとルーム表を読んでいます…':s.at||RW.at?`${s.at||RW.at} に読んだ中身`:''}</span>${rvOn()?`<button type="button" class="btn sm rlopen" data-act="rw-log" title="週間シフトの段を直した記録（新しい${RL_SHOW}件）を見て、1件ずつ戻せます">${ico('clock',14)}変更履歴</button>`:''}<button type="button" class="rnre ${busy?'spin':''}" data-act="rw-reload" ${busy?'disabled':''} title="読み直す" aria-label="読み直す">${icon('refresh')}</button></div>`;
   const areas=((s.data||{}).areas||[]).length ? s.data.areas.map(x=>[x.k,x.name]) : [['kita','北千住'],['kashiwa','柏']];
   const segs=`<div class="shsegs">${rpSeg([['rw-tab','v','week','1週間',RP.view==='week'],['rw-tab','v','day','部屋割り',RP.view==='day']])}${rpSeg(areas.map(([k,n])=>['sh-area','a',k,esc(n),k===SH.area]))}</div>`;
   const pre=top+tools+segs;
@@ -7716,6 +7839,10 @@ function rwAct(a, el){
     case 'rw-undo': { const a=rpArea(); if(a){ rpPut(rpDayNow(a), a, null); render(); } break; }
     case 'rw-fix': rpFixAsk(); break;
     case 'rw-reload': rpLoadAll(true); break;
+    case 'rw-log': rlOpen(); break;   // 変更履歴
+    case 'rw-logask': if(S.modal && S.modal.type==='rwlog'){ S.modal.ask=el.dataset.id; render(); } break;
+    case 'rw-logno': if(S.modal && S.modal.type==='rwlog'){ S.modal.ask=''; render(); } break;
+    case 'rw-loggo': rlUndo(el.dataset.id); break;
     case 'rw-make': rwMake(); break;
     case 'rw-print': rwPrint(); break;
     case 'rw-dprint': rpPrintDay(); break;
@@ -8701,6 +8828,7 @@ function viewModal(){
   if(m.type==='note') return noteModal(m);
   if(m.type==='pw') return pwModal(m);
   if(m.type==='bkok') return bkOkModal(m);
+  if(m.type==='rwlog') return rlModal(m);
   if(BK_MODAL[m.type]) return BK_MODAL[m.type](m);
   if(m.type==='inspect') return supInspectModal(m);
   if(m.type==='supitems') return supItemsModal(m);
@@ -9323,7 +9451,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:74582f07a20c';
+const BUILD = 'AOS_BUILD:769436074f59';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
