@@ -6710,6 +6710,22 @@ function akCells(a, x){
   });
   return o;
 }
+// カットの人を、カットの列（3列目）に上から詰めて見せる（社長 12-12「カット対象の子たちが、上詰めとかで入ってない、歯抜けのような形で散り散りに配置されてしまってる」「上から順番に揃えるように配置したい」→ 順は「時間の早い順」）。
+// 散る訳：部屋を確定した日は段を部屋の順に並べ替えて見せる（rpSort）ので、段の3列目にいるカットの人も一緒に動く。週の途中でカットの人を出勤に入れる・消すと、3列目に穴があく。
+// シフト整形の中身は動かさない（見せ方だけ。カットの人がどの段にいるかに意味は無い）。押すと、その人が実際にいる段の直す窓が開く。
+// 3列目にいる出勤の人（黒字。同じ部屋の3人目）には触らない（社長 12-12「カットされていなくて3列目にいる子たちには干渉しない前提」）。その段と、休みで空いた枠が3列目にある段は飛ばす。
+// 時間が同じ・読めない人は、シフト整形の上の段の人から。3列目に入りきらない日は詰めない（今までどおり）。
+// 返す：{ '段|列': null＝ここにいたカットの人はほかへ動かした・{o, r}＝ここに出すカットの人と、その人がいる段 }。詰めないときは null
+function rpCutPack(x, rows, V){
+  const cuts=[], free=[];
+  x.cells.forEach((_,r)=>shSlots(x,r).forEach((o,j)=>{ if(o.red && (shNm(o.n) || String(o.t).trim())) cuts.push({o, r, j, q:rwParse(String(o.t).trim())}); }));
+  if(!cuts.length) return null;
+  rows.forEach(w=>{ const o=shSlots(x,w.r)[2], black=!o.red && !!(shNm(o.n) || String(o.t).trim()); if(!black && !V.some(v=>v.r===w.r && v.at===2)) free.push(w.r); });
+  if(cuts.length>free.length) return null;
+  cuts.sort((a,b)=>(a.q?a.q[0]:1e9)-(b.q?b.q[0]:1e9) || a.r-b.r || a.j-b.j);
+  const m={}; cuts.forEach(c=>{ m[c.r+'|'+c.j]=null; }); cuts.forEach((c,i)=>{ m[free[i]+'|2']=c; });
+  return m;
+}
 function rpWeekTbl(x, a, today, calls, img, only){   // img：Telegram に送る画像用（「今日」の色と文字を出さない・「空き」を点滅させない）。only：空き部屋だけ（社長 12-07）
   const V=calls.filter(v=>v.d===x.d);   // 休みで空いた枠
   const AC=!img && x.tab && x.d>=today ? akCells(a, x) : {};   // 空き枠（画像には出さない）
@@ -6722,10 +6738,15 @@ function rpWeekTbl(x, a, today, calls, img, only){   // img：Telegram に送る
   // 空き部屋だけ：日付の横の「空き」と同じ決まり（akGaps。前後の人と1時間ずつあけて3時間以上。誰もいない段も）で空きのある段と、休みで空いた「空き」のマスがある段
   const G=only ? akGaps(a, x.d, x.d===today ? akHour() : 0) : null, rows=rpSort(P,V).filter(w=>!only || V.some(v=>v.r===w.r) || G && G.some(g=>g.r===w.r));
   const none=only && !rows.length ? msg(G ? '空き部屋なし' : '前の日のシフトが読めないので、空きを数えられません') : '';
+  const CP=only ? null : rpCutPack(x, rows, V);   // カットの人を3列目に上から詰める（「空き部屋だけ」のときは今までどおり）
   return `<table class="${x.d<today?'past':''}">${th}<tbody>${none}${rows.map(w=>{
     const c=C[w.r], on=w.ppl.length, cls=!on?'e':c.bad.length?'bad':c.room?'':next?'no':'e', tip=c.bad.length?` title="${esc(c.bad.join('\n'))}"`:'';
     const sel=on && next ? `<select data-rp-r="${w.r}" data-rp-d="${x.d}" aria-label="${rpMD(x.d)}${w.r+1}段の部屋"${tip}>${rpOpts(P,w,c,used,true)}</select>` : '';
     return `<tr><td class="rm ${cls}">${on ? esc(c.room)||(next?'未':'') : V.some(v=>v.r===w.r) && P.saved ? esc(P.saved.map[w.r]||'') : ''}${sel}</td>${shSlots(x,w.r).map((o,j)=>{
+      const pk=CP && (w.r+'|'+j) in CP ? CP[w.r+'|'+j] : undefined;
+      if(pk===null) return `<td class="n" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"></td><td class="t" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"></td>`;   // いたカットの人は、上へ詰めた
+      if(pk){ const q=pk.o, k=`${q.bg?' pt':''} cut`, at=`data-act="sh-edit" data-d="${x.d}" data-r="${pk.r}" title="カット（シフト整形では${pk.r+1}段目。押すとその段を直せます）"${q.bg?` style="background:${q.bg}"`:''}`;
+        return `<td class="n${k}" ${at}>${esc(q.n)}</td><td class="t${k}" ${at}>${esc(q.t)}</td>`; }
       const vc=V.find(v=>v.r===w.r && v.at===j);
       const vk=img ? 'vac' : 'vac blink';   // 画面ではゆっくり点滅（社長 12-07）。Telegram の画像は止めたまま
       if(vc) return `<td class="n ${vk}" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">空き</td><td class="t ${vk}" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">${esc(vc.gt||'')}</td>`;
@@ -9451,7 +9472,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:769436074f59';
+const BUILD = 'AOS_BUILD:cb6cac85adbc';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
