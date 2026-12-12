@@ -633,6 +633,7 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .dor .btn{flex:none} .dobs{display:flex;gap:6px;flex:none} @media (max-width:600px){ .dor{flex-wrap:wrap} .dor.w2 .tx{flex-basis:calc(100% - 28px)} .dor .dobs{margin-left:28px} }
 .dok{flex:none;display:inline-flex;align-items:center;gap:4px;background:var(--green-soft);color:var(--green);border:0;border-radius:999px;padding:5px 12px;min-height:34px;font:inherit;font-size:13px;cursor:pointer} span.dok{cursor:default}
 .dob .donote{margin-top:6px;font-size:12.5px;color:var(--sub);background:color-mix(in srgb,var(--sub) 8%,transparent);border-radius:8px;padding:6px 10px}
+.dob .doar{display:inline-block;font-size:13px;font-weight:700;line-height:20px;padding:0 8px;margin-right:6px;border-radius:6px;background:color-mix(in srgb,var(--amber) 22%,transparent);vertical-align:1px}   /* エリアの名前（ほかのエリアの後始末も並ぶので） */
 .dob .dosep{margin-top:12px;padding-top:2px;border-top:1px solid color-mix(in srgb,var(--amber) 45%,var(--line))}
 /* シフトを直したあと、BOK の空室情報へ自動で入れた空き枠 */
 .rcb.ak{background:color-mix(in srgb,var(--green) 9%,var(--panel));border-color:color-mix(in srgb,var(--green) 40%,var(--line))} .rcb.ak .rch svg{color:var(--green)} .rcb.akng{background:color-mix(in srgb,var(--red) 9%,var(--panel));border-color:color-mix(in srgb,var(--red) 45%,var(--line))} .rcb.akng .rch svg{color:var(--red)}
@@ -6942,7 +6943,7 @@ function doAdd(m, vals){
   const a=akAreas().find(z=>z.k===m.area), s=a && rpSaved(m.d,a), at=Date.now(), today=m.d===t, plan=s?s.at:'';
   const put=[], drop=unAdd.map(u=>u.id), rev=[];   // 書く後始末 [番号, 中身]・片づける番号・元の時間に戻した後始末（受付も戻す）
   offs.forEach(g=>{
-    const tm=ent('time', g.n); if(tm) drop.push(tm[0]);   // 時間を変えた人を休みにした：休みの後始末に置き換える
+    const tm=ent('time', g.n); if(tm){ drop.push(tm[0]); if(!today) rev.push(tm[1]); }   // 時間を変えた人を休みにした：休みの後始末に置き換える。明日から先は、受付に書いた時間も戻す（上書きが残ると、休みなのに受付と BOK のマイページに出続ける。今日は欠勤を押すので今までどおり）
     put.push([`${m.area}|${m.d}|${m.r}|${g.n}`, {a:m.area, d:m.d, r:m.r, j:g.j, n:g.n, t:g.t, at, now:today, plan, same:on.filter(y=>shSame(y.n,g.n)).length, done:{}, ...(unAdd.some(u=>u.g===g) ? {ukeNone:true} : {})}]);
   });
   ch.forEach(c=>{
@@ -6953,23 +6954,23 @@ function doAdd(m, vals){
   });
   const nm=(L,w)=>L.length ? [`${w} ${L.join('・')}`] : [];
   const msg=[...nm(offs.map(g=>g.n),'休み'), ...nm(ch.filter(c=>c.k==='time').map(c=>c.n),'時間変更'), ...nm(ch.filter(c=>c.k==='add').map(c=>c.n),'追加')].join('・');
+  const rt=put.filter(([,v])=>!doOff(v));
+  rt.forEach(([k])=>{ DO.rt[k]=1; });   // 覚える前に印を付ける（覚えたときの描き直しで、一覧から同じものをもう一度書きにいかないように）
   doSave('', o=>{ drop.forEach(k=>{ delete o[k]; }); put.forEach(([k,v])=>{ o[k]=v; }); },
     msg ? `dashboard: シフト変更の後始末（${shMD(m.d)} ${msg}）` : `dashboard: シフト変更の後始末を片づける（${shMD(m.d)} 戻った）`);
   // 受付：戻す分を先に済ませてから書く（同じ人の行を、戻すのと書くのが追い越さないように）
   const undo=[...back.map(v=>v.uke && !v.uke.already ? doUkeBack(v) : null), ...unAdd.map(u=>u.v.uke && !u.v.uke.already ? doRtBack(u.v) : null), ...rev.map(v=>v.uke && !v.uke.already ? doRtBack(v) : null)];
   put.filter(([,v])=>doYkWant(v)).forEach(([k,v])=>{ delete DO.yk[k]; doYk(k, v); });   // 休み・時間を短くしたときは、今日も明日から先も、その日の予約を読む（入っていたら、お客様への連絡を出す）
-  if(today){
-    offs.filter(g=>!unAdd.some(u=>u.g===g)).forEach(g=>doUke(`${m.area}|${m.d}|${m.r}|${g.n}`, {d:m.d, n:g.n}));   // 今日の休みは、受付の欠勤を自動で押す
-    const rt=put.filter(([,v])=>!doOff(v));
-    if(rt.length) Promise.all(undo).then(()=>{ rt.forEach(([k,v])=>doRt(k, v)); });   // 今日の時間変更・追加は、受付の時間を自動で直す・足す
-  }
+  if(today) offs.filter(g=>!unAdd.some(u=>u.g===g)).forEach(g=>doUke(`${m.area}|${m.d}|${m.r}|${g.n}`, {d:m.d, n:g.n}));   // 今日の休みは、受付の欠勤を自動で押す
+  // 時間変更・追加は、今日も明日から先も、受付の時間を自動で直す・足す（ボス 12-12「受付システムへのシフト追加まで実行しないと、セラピストのアプリ側で出勤情報に反映されなかった」。前は今日だけ）
+  if(rt.length) Promise.all(undo).then(()=>{ rt.forEach(([k,v])=>doRt(k, v)); });
   return put.length>0;
 }
 // ----- 第2段階（2026-12-05 社長。BOK v8.09〜）：今日の休みは、受付の「この日を欠勤にする」と同じ書き込みを BOK から自動で行う -----
 // 受付の名前（フル）は、BOK がその日の受付の出勤から苗字で1人に決まったときだけ書く。書けなければ訳を残し、「手でやること」に受付を残す。
 // 明日から先は書かない（EDC を CLOSE にすれば受付に入らない。先の日に書くと、取り込みで本人が消えたあと受付の画面に余計な行が出る）。
 // 知らせのトーストは出さない（「消しました」の「元に戻す」を消さないため。結果は後始末の知らせに出る）
-const DO = {busy:{}};   // 受付に書いている途中の休み
+const DO = {busy:{}, rt:{}};   // busy：受付に書いている途中の休み。rt：この端末で受付に時間を書きにいった後始末（同じものを何度も書きにいかない）
 async function doUke(id, v){
   DO.busy[id]=1; render();
   let j=null, why='';
@@ -7009,7 +7010,7 @@ async function doYk(id, v){
 }
 // 今日の時間変更・出勤の追加は、受付で出勤時間を手で直すのと同じ書き込みを BOK から自動で行う（BOK v8.10〜 shift.retime）。
 // 受付の名前は、その日の受付の出勤 → いなければ BOK のセラピストDB と受付の最近の出勤から、苗字で1人に決まったときだけ書く。書けなければ訳を残し、手でやることに受付を残す。
-// 明日から先は書かない（EDC を書き直せば、次の朝の取り込みで受付に入る）。何度直しても、戻すときは最初の前の値に戻す
+// 明日から先も書く（ボス 12-12。前は「EDC を書き直せば次の朝の取り込みで受付に入る」として今日だけだったが、それまで BOK のマイページの出勤に出なかった）。何度直しても、戻すときは最初の前の値に戻す
 async function doRt(id, v){
   const p=rwParse(v.t), s=p && rwHH(p[0]), e=p && rwHH(p[1]);
   if(!p) return doSave('', o=>{ if(o[id]) o[id].ukeWhy=`時間を読めません（${v.t}）`; }, `dashboard: シフト変更の後始末・受付（${v.n}）`);
@@ -7030,7 +7031,8 @@ async function doRtBack(v){
   catch(err){ toast(`受付の時間を戻せませんでした（${err.message}）。受付で「${v.uke.name}」さんの時間を確かめてください`, true); }
 }
 // ----- 第4段階（2026-12-05 社長。はじめは Claude が確かめて書く）：EDC のマスを CLOSE にする文を Claude に渡す -----
-// Claude は salon-os の staff/edc_shift/close_cell.py で、対象と今のマスを見せて了承をもらってから書き、runner/offdone.py で「済み」にする（Action OS からは EDC に書かない）。
+// Claude は salon-os の staff/edc_shift/close_cell.py で、まず書かずに見て、止める場合（人が決まらない・マスの状態・エラー）に当たらなければ了承を聞かずに書き、runner/offdone.py で「済み」にする（Action OS からは EDC に書かない）。
+// 了承を聞くのは 2026-12-12 にやめた（ボス「正確に実行してくれるんだったら、この確認いらない」「今後は承認いらない」）
 // 何回かうまくいったら、ボタンなしの全自動（実行係が書く）に切り替える予定
 function doEdcPrompt(v){
   if(!doOff(v)) return doEdcPromptT(v);
@@ -7043,11 +7045,10 @@ Action OS の週間シフトで休みにした人です（${[a&&a.name, v.t].fil
 1. salon-os のフォルダ（Mac は ~/dev/salon-os、Windows は C:/dev/salon-os）で、まず書かずに見る：
    ${py} staff/edc_shift/close_cell.py --date ${v.d} --name ${q(v.n)}
 2. 人が1人に決まらない・今のマスが出勤ではない・エラーが出たときは、書かずに知らせる（同じ苗字が何人もいるときは、だれかを聞いてから、その名前で頼み直す）。
-3. 対象の人・今のマス・書く値（CLOSE）を見せて「書いてよいですか？」と聞く。了承をもらうまで書かない。
-4. 了承をもらったら、同じ命令に --apply を付けて書く（書く前の値を控え、書いたあとに読み直して確かめる道具です。だめなら --restore で戻せます）。
-${aos ? `5. 書けたら（または、もう CLOSE になっていたら）、Action OS の後始末を「済み」にする：
+3. 2 に当たらなければ、了承は聞かずに、そのまま同じ命令に --apply を付けて書く（書く前の値を控え、書いたあとに読み直して確かめる道具です。だめなら --restore で戻せます）。書いたあとに、対象の人・前のマス・書いた値を知らせる。
+${aos ? `4. 書けたら（または、もう CLOSE になっていたら）、Action OS の後始末を「済み」にする：
    ${py} ${q(aos.replace(/[\\/]+$/,'').replace(/\\/g,'/')+'/runner/offdone.py')} ${q(v.id)} edc
-` : `5. 書けたら、Action OS の知らせの「EDC を CLOSE にする」で「済んだ」を押してもらうよう伝える。
+` : `4. 書けたら、Action OS の知らせの「EDC を CLOSE にする」で「済んだ」を押してもらうよう伝える。
 `}`;
 }
 // 時間変更・出勤の追加：EDC のマスに時間を書く文（close_cell.py の --time。満枠などの状態のマスには書かない＝社長 12-05 の「おすすめで作る」）
@@ -7062,11 +7063,10 @@ Action OS の週間シフトで${add ? '出勤に入れた人' : `時間を変�
 1. salon-os のフォルダ（Mac は ~/dev/salon-os、Windows は C:/dev/salon-os）で、まず書かずに見る：
    ${cmd}
 2. 人が1人に決まらない・今のマスが満枠や残り1枠などの状態・エラーが出たときは、書かずに知らせる（満枠などのマスは、上書きすると埋まった枠が空いて見えるので、EDC の画面で手で直してもらう。同じ苗字が何人もいるときは、だれかを聞いてから、その名前で頼み直す）。
-3. 対象の人・今のマス・書く値を見せて「書いてよいですか？」と聞く。了承をもらうまで書かない。
-4. 了承をもらったら、同じ命令に --apply を付けて書く（書く前の値を控え、書いたあとに読み直して確かめる道具です。だめなら --restore で戻せます）。
-${aos ? `5. 書けたら（または、もう同じ時間だったら）、Action OS の後始末を「済み」にする：
+3. 2 に当たらなければ、了承は聞かずに、そのまま同じ命令に --apply を付けて書く（書く前の値を控え、書いたあとに読み直して確かめる道具です。だめなら --restore で戻せます）。書いたあとに、対象の人・前のマス・書いた値を知らせる。
+${aos ? `4. 書けたら（または、もう同じ時間だったら）、Action OS の後始末を「済み」にする：
    ${py} ${q(aos.replace(/[\\/]+$/,'').replace(/\\/g,'/')+'/runner/offdone.py')} ${q(v.id)} edc
-` : `5. 書けたら、Action OS の知らせの EDC の行で「済んだ」を押してもらうよう伝える。
+` : `4. 書けたら、Action OS の知らせの EDC の行で「済んだ」を押してもらうよう伝える。
 `}`;
 }
 const doTm = t => { const p=rwParse(t); return p ? rwHH(p[0])+'〜'+rwHH(p[1]) : String(t||''); };   // 「20-26」→「20:00〜26:00」
@@ -7113,10 +7113,10 @@ function doItems(v, a){
     s:v.ykWhy ? `自動で調べられませんでした：${v.ykWhy}` : DO.ykWhy[v.id] ? `自動で調べられません：${DO.ykWhy[v.id]}` : '受付の予約を自動で調べています…'});
   return L;
 }
-// 時間変更・出勤の追加の手でやること（受付は今日の分だけ。明日から先は、EDC を書き直せば次の朝の取り込みで入る）
+// 時間変更・出勤の追加の手でやること（受付は、今日も明日から先も自動で書く。書けなかったときだけ手でやることに残る。ボス 12-12）
 function doItemsT(v, a, {today, D, d7, plan, re}){
   const add=v.k==='add', tt=doTm(v.t), md=shMD(v.d), L=[];
-  if(today && !v.uke && (v.now || !(D.edc && D.edc<d7))) L.push({k:'uke', t:add ? `受付の ${md} に${v.n}さん（${tt}）を足す` : `受付で${v.n}さんの時間を ${tt} に直す`,
+  if(!v.uke && (!today || v.now || !(D.edc && D.edc<d7))) L.push({k:'uke', t:add ? `受付の ${md} に${v.n}さん（${tt}）を足す` : `受付で${v.n}さんの時間を ${tt} に直す`,
     s:DO.busy[v.id] ? '受付に自動で書いています…' : v.ukeWhy ? `自動で書けませんでした：${v.ukeWhy}` : '受付の画面・お客様の LINE・最短の案内に出る時間です', ok:!!D.uke});
   L.push({k:'edc', t:add ? `EDC の ${md} の${v.n}さんに ${tt} を書く` : `EDC の ${md} の${v.n}さんを ${tt} に書き直す`, ok:!!D.edc});
   if(!today && plan) L.push({k:'rm', t:`部屋割りで ${md} の${a.name}を確定し直す`, s:`ルーム表に${add ? '名前と部屋を入れる' : '新しい時間を書く'}ため。確定し直すと自動で「済み」になります`, ok:re});
@@ -7132,15 +7132,16 @@ function doList(a){
   const t=rpToday(); if(!t) return [];
   return Object.entries(S.rwOffs||{}).filter(([,v])=>v && v.a===a.k && v.d>=t && !doGone(v)).map(([id,v])=>{
     if(doYkWant(v) && !v.yk && !DO.yk[id] && !(v.done||{})[doOff(v) ? 'cx' : 'rsv'] && !DO_YK_STAY.test(v.ykWhy||'')) setTimeout(()=>doYk(id, v));   // まだ予約を読めていない休み・時間を短くした時間変更（画面を描き終えてから読む）
+    if(!doOff(v) && v.d>t && !v.uke && !v.ukeWhy && !(v.done||{}).uke && !DO.rt[id] && rvOn()){ DO.rt[id]=1; setTimeout(()=>doRt(id, v)); }   // まだ受付に書いていない明日から先の時間変更・追加（12-12 より前に覚えたもの）は、BOK につないだ端末で1回書く
     const items=doItems({...v, id},a); return items.some(o=>!o.ok) ? {...v, id, items} : null;
   }).filter(Boolean);
 }
 function doHtml(v, c){   // c：同じ枠の声かけ（無ければ undefined）
   const t=rpToday(), a=akAreas().find(z=>z.k===v.a), s=a && rpSaved(v.d,a), room=s && s.map[v.r] || '', id=esc(v.id), left=v.items.filter(o=>!o.ok).length;
   const done=o=>`<button type="button" class="btn sm" data-act="rw-offdone" data-id="${id}" data-k="${o.k}" aria-pressed="false" title="済んだら押す">${o.b || (o.k==='rsv' ? '確かめた' : '済んだ')}</button>`;
-  const btn=o=>o.k==='rm' ? (o.ok ? `<span class="dok">${ico('check',13)}済み</span>` : `<button type="button" class="btn sm pri" data-act="rw-day" data-d="${v.d}">部屋割りを開く</button>`)
+  const btn=o=>o.k==='rm' ? (o.ok ? `<span class="dok">${ico('check',13)}済み</span>` : `<button type="button" class="btn sm pri" data-act="rw-day" data-d="${v.d}" data-a="${esc(v.a)}">部屋割りを開く</button>`)
     : o.ok ? `<button type="button" class="dok" data-act="rw-offdone" data-id="${id}" data-k="${o.k}" aria-pressed="true" title="押すと「済み」を外す">${ico('check',13)}済み</button>`
-    : o.k==='edc' ? `<span class="dobs"><button type="button" class="btn sm pri" data-act="rw-offedc" data-id="${id}" title="${rcHere() ? 'Claude が開き、今のマスと書く値を見せて、了承をもらってから EDC に書きます' : 'Claude に頼む文をコピーします。PC の Claude に貼ってください'}">${ico('send',14)}Claude で書く</button>${done(o)}</span>`
+    : o.k==='edc' ? `<span class="dobs"><button type="button" class="btn sm pri" data-act="rw-offedc" data-id="${id}" title="${rcHere() ? 'Claude が開き、今のマスを確かめて EDC に書きます（人が1人に決まらない・満枠などのときは、書かずに知らせます）' : 'Claude に頼む文をコピーします。PC の Claude に貼ってください'}">${ico('send',14)}Claude で書く</button>${done(o)}</span>`
     : done(o);
   const row=o=>`<div class="dor${o.ok?' ok':''}${o.k==='edc' && !o.ok?' w2':''}"><span class="dot">${o.ok?ico('check',12):''}</span><span class="tx">${esc(o.t)}${o.s?`<small>${esc(o.s)}</small>`:''}</span>${btn(o)}</div>`;
   const k=v.k||'off', U=v.uke, tm=k==='time' ? `${doTm(v.t0)} → ${doTm(v.t)}` : k==='add' ? doTm(v.t) : v.t;
@@ -7148,12 +7149,12 @@ function doHtml(v, c){   // c：同じ枠の声かけ（無ければ undefined�
     : [k==='add' ? 'シフト整形に入れた' : 'シフト整形を直した', 'BOK の空き枠に反映した', U && (k==='add' && U.added ? `受付に足した（${U.name}）` : `受付の時間を直した（${U.name}${U.already?'・前からその時間':''}）`),
       k==='time' && Y && doOut(v.t0, v.t) && `受付の予約を調べた（外れた時間に${(n=>n ? n+'件' : '入っていない')(doOutHit(Y.L, v.t0, v.t).length)}）`]).filter(Boolean).join('・');
   const head=k==='time' ? [ico('clock',16), 'さんの時間が変わりました'] : k==='add' ? [ico('plus',16), 'さんが出勤に入りました'] : [ico('alert',16), 'さんが休みになりました'];
-  const note=k==='time' ? '受付は作業なし：EDC を書き直せば、次の朝の取り込みで新しい時間になります' : k==='add' ? '受付は作業なし：EDC に書けば、次の朝の取り込みで入ります'
+  const note=k==='time' || k==='add' ? (U ? '受付と BOK のマイページの出勤には、もう入っています。EDC も同じ時間に書いてください（受付の朝の取り込みは EDC から行うため）' : '')
     : `受付は押さなくてよい：${v.d===rpTm()?'明日':'その日'}の朝に EDC から取り込むとき、CLOSE のマスは入らないため`;
-  return `<div class="rcb dob"><div class="rch">${head[0]}${rpMD(v.d)}${v.d===t?' 今日':''}　${esc(v.n)}${head[1]}<small>${esc([a?a.name:'', (v.r+1)+'段', room, tm].filter(Boolean).join('・'))}</small></div>`
+  return `<div class="rcb dob"><div class="rch">${head[0]}${rpMD(v.d)}${v.d===t?' 今日':''}　${a?`<b class="doar">${esc(a.name)}</b>`:''}${esc(v.n)}${head[1]}<small>${esc([(v.r+1)+'段', room, tm].filter(Boolean).join('・'))}</small></div>`
     +`<div class="dosub">${ico('check',14)}自動で済んだこと：${esc(auto)}</div>`
     +`<div class="dolab">手でやること（あと${left}つ）</div>${v.items.map(row).join('')}`
-    +(v.d>t ? `<div class="donote">${esc(note)}</div>` : '')
+    +(v.d>t && note ? `<div class="donote">${esc(note)}</div>` : '')
     +(c ? `<div class="dosep">${rcBody(c)}</div>` : '')
     +`<button type="button" class="rcx" data-act="rw-offx" data-id="${id}" aria-label="この知らせを消す" title="この知らせを消す（後始末と声かけをまとめて）">${ico('x',16)}</button></div>`;
 }
@@ -7355,9 +7356,11 @@ function rpWeek(c){
   const wk=`<div class="shsegs">${ws.length>1 ? rpSeg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk])) : ''}${akb}${allb}${tg}</div>`
     +(only ? '<div class="hint" style="margin:0 0 10px">空き部屋だけを表示しています（3時間以上入れる時間がある段と、休みで空いた「空き」のある段。過ぎた日は出しません）。もう一度「空き部屋だけ」を押すと、全部の段に戻ります。</div>' : '');
   const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><span><b class="akl">空き</b>3時間以上入れる時間（日付の横は、緑なら BOK に出ている。表の中は、その部屋の空いている時間）</span><span><b class="vacl">空き</b>休みで空いた枠（声かけ）</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）<br>日付を押す：その日の部屋割りを開いて、確定する（今日は見る・印刷だけ）</div></div>`;
-  const calls=rcList(a), offs=doList(a), oid=new Set(offs.map(v=>v.id));   // 休みの後始末があれば、同じ枠の声かけはその下にまとめる
-  const cards=[...offs.map(v=>[v, doHtml(v, calls.find(c=>c.id===v.id))]), ...calls.filter(c=>!oid.has(c.id)).map(v=>[v, rcHtml(v)])]
-    .sort(([v],[w])=>v.d<w.d?-1:v.d>w.d?1:v.r-w.r).map(x=>x[1]).join('');
+  // 休み・時間変更・出勤の追加の後始末（EDC・受付など、ルーム割の外で手でやること）は、開いているエリアを問わず全部のエリアの分を出す（ボス 12-12「柏のタブを開いた時にしか表示されないと漏れる」）。
+  // 休みの後始末があれば、同じ枠の声かけはその下にまとめる。声かけだけの知らせは、今までどおり開いているエリアの分だけ
+  const calls=rcList(a), offs=(akAreas().length ? akAreas() : [a]).flatMap(z=>{ const cz=z.k===a.k ? calls : rcList(z); return doList(z).map(v=>[v, cz.find(c=>c.id===v.id)]); }), oid=new Set(offs.map(([v])=>v.id));
+  const cards=[...offs.map(([v,c])=>[v, doHtml(v, c)]), ...calls.filter(c=>!oid.has(c.id)).map(v=>[v, rcHtml(v)])]
+    .sort(([v],[w])=>v.d<w.d?-1:v.d>w.d?1:(v.a&&v.a!==a.k?1:0)-(w.a&&w.a!==a.k?1:0)||v.r-w.r).map(x=>x[1]).join('');
   const ds=only ? w.days.filter(x=>x.d>=d.today) : w.days;
   RPC={}; const tb=ds.length ? ds.map(x=>rpWeekTbl(x,a,d.today,calls,false,only)).join('') : '<div class="hint">この週は、もう過ぎた日だけです。</div>'; RPC=null;
   return `${wk}${akHtml()}${cards}<div class="rpwk"><div class="rpsh">${tb}${lg}</div></div>`;
@@ -7839,7 +7842,7 @@ async function rwPrintOut(d, k, sh){
 function rwAct(a, el){
   switch(a){
     case 'rw-tab': RP.view=el.dataset.v; render(); break;
-    case 'rw-day': { RP.view='day'; RP.d=el.dataset.d||rpTm(); rpWkOf(RP.d); if(S.tab!=='rw') navGo('rw'); else render(); window.scrollTo(0,0); break; }
+    case 'rw-day': { RP.view='day'; RP.d=el.dataset.d||rpTm(); if(el.dataset.a) SH.area=el.dataset.a; rpWkOf(RP.d); if(S.tab!=='rw') navGo('rw'); else render(); window.scrollTo(0,0); break; }
     case 'rw-fill': rpFillDo(); break;
     case 'rw-all': rpAllAsk(); break;
     case 'rw-akonly': RP.akOnly=!RP.akOnly; render(); break;
@@ -9472,7 +9475,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:cb6cac85adbc';
+const BUILD = 'AOS_BUILD:7d3d83a977f3';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
