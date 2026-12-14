@@ -1706,6 +1706,7 @@ body.modalopen .toast{bottom:calc(86px + env(safe-area-inset-bottom))}
 .bshown{font-size:12px;color:var(--sub);margin:0 0 8px}
 .bdim{opacity:.35}
 .bbtns.one{grid-template-columns:1fr}
+.bbtns.b4{grid-template-columns:repeat(4,minmax(0,1fr))}   /* 家賃のあるルーム（電気・ガス・水道・家賃の4つ） */
 .bcard.bone{display:flex;align-items:center;gap:10px;padding:8px 12px}
 .bcard.bone .bhd{flex:1;min-width:0}
 .bcard.bone .bbtns{margin-top:0;width:118px;flex:none}
@@ -6220,8 +6221,10 @@ RD_DEMO.ngSave = p => { const d=rdDemoData(), r=d.ng.find(x=>x.id===p.id); if(!r
 RD_DEMO.ngCreate = p => { const d=rdDemoData(), id='N'+String(d.ng.length+1).padStart(4,'0'); d.ng.push({id, honmei:p.data.honmei, kana:p.data.kana||'', genji:p.data.genji||'', dob:p.data.dob||'', tel:rdTelKey(p.data.tel), reason:p.data.reason||'', st:p.data.st||'NG', created:todayStr().replace(/-/g,'/'), upd:d.ts()}); return {ok:true, id}; };
 
 // ===== 公共料金（bills.md） =====
-// 「## 名義」の表（ルームの一覧と並びの正。電気・ガス・水道の名義と、水道の払い方）と、「## YYYY-MM」の月の表（新しい月が上）。
-// 家賃は 2026-12-09 に外した（社長「公共料金の支払いから家賃消して」。名義と払った記録も一緒に消した。古い bills.md に家賃の列が残っていても読まず、次に書くときに消える）。
+// 「## 名義」の表（ルームの一覧と並びの正。電気・ガス・水道・家賃の名義と、水道の払い方）と、「## YYYY-MM」の月の表（新しい月が上）。
+// 家賃は、払うルームだけに付ける（2026-12-14 社長：東802・東805。12-09 に全ルームの家賃を外したあと、この2室だけ戻した）。
+//   家賃の無いルームは、月の表の家賃が「－」で、カードに家賃のボタンを出さない（払うもの「家賃」でも出さない）。表に家賃の列が無い月・空のマスも「－」。
+//   新しい月の表では、前の月の家賃が「－」か無いルームは「－」のまま。ほかのルームに足すときは、ルームの画面で家賃を「未」にする（次の月にも写る）。
 // マスは「未」「済」「済 MM-DD」（払った日）「－」（払わないもの）「休」（2か月に1回の水道で、払わない月）。その月の表は、その月に初めて付けたときに作る
 // （それまでは、前の月で「－」のものは「－」、水道の払わない月は「休」、ほかは「未」の表として出す）。ファイルがあるときだけタブを出す。
 // 未払いがあれば、月の初めから（2026-11-30 社長）メニューに赤い「未払い ◯」と、引き継ぎの画面の上に知らせを出す。前の月の未払いも残っていれば出す。
@@ -6229,12 +6232,13 @@ RD_DEMO.ngCreate = p => { const d=rdDemoData(), id='N'+String(d.ng.length+1).pad
 //   払わない月の水道は「休」で、未払いに数えない。隔月は、前の月（過ぎた月なら次の月も）に水道を払っていれば、その月を「休」にする。
 //   隔月のルームの水道を「済」にしたら、その月から奇数月か偶数月に決めるかを聞く。
 //   「未」と「休」は水道の払い方から決まる（払い方を変えると、過ぎた月の「未」「休」もそれに合わせて出る）。「済」「－」はそのまま
-const BILL_KEYS = ['電気','ガス','水道'];
+const BILL_KEYS = ['電気','ガス','水道','家賃'];
+const BILL_RENT = 3;    // 家賃の列（払うルームだけ。ほかは「－」）
 const BILL_WATER = 2;   // 水道の列
 const BILL_CYCLES = [['','毎月'],['奇数月','奇数月'],['偶数月','偶数月'],['隔月','月は分からない']];   // [書く値, 画面の名前]。2か月に1回は、奇数月・偶数月・月は分からない（隔月）
-const BILLS_HEAD = '# 公共料金\n\nマスは「未」「済」「済 MM-DD」（払った日）「－」（払わないもの）「休」（2か月に1回の水道で、払わない月）。水道の払い方は名義の表の右端（毎月・奇数月・偶数月・隔月＝2か月に1回で月はまだ分からない）。月の表は新しい月が上。ダッシュボードの「公共料金」で付ける（その月の表は、その月に初めて付けたときに作られる）。\n';
-const BILLS_TH = '| ルーム | 電気 | ガス | 水道 |\n|---|---|---|---|\n';
-const BILLS_TH_WHO = '| ルーム | 電気 | ガス | 水道 | 水道の払い方 |\n|---|---|---|---|---|\n';
+const BILLS_HEAD = '# 公共料金\n\nマスは「未」「済」「済 MM-DD」（払った日）「－」（払わないもの）「休」（2か月に1回の水道で、払わない月）。水道の払い方は名義の表の右端（毎月・奇数月・偶数月・隔月＝2か月に1回で月はまだ分からない）。家賃は払うルームだけに付ける（ほかのルームは「－」）。月の表は新しい月が上。ダッシュボードの「公共料金」で付ける（その月の表は、その月に初めて付けたときに作られる）。\n';
+const BILLS_TH = '| ルーム | 電気 | ガス | 水道 | 家賃 |\n|---|---|---|---|---|\n';
+const BILLS_TH_WHO = '| ルーム | 電気 | ガス | 水道 | 家賃 | 水道の払い方 |\n|---|---|---|---|---|---|\n';
 const BILLS_INIT = BILLS_HEAD + '\n## 名義\n\n' + BILLS_TH_WHO;
 function billCell(v){
   v=String(v||'').trim(); let m;
@@ -6256,7 +6260,7 @@ function parseBills(text){
     if(!hdr){ if(cells.some(x=>/ルーム/.test(x))) hdr=cells.map(x=>x.replace(/\s/g,'')); continue; }
     if(cells.every(x=>/^:?-{2,}:?$/.test(x)||x==='')) continue;
     const name=cells[hdr.findIndex(x=>/ルーム/.test(x))]||''; if(!name) continue;
-    const vals=BILL_KEYS.map(k=>{ const i=hdr.indexOf(k); return i>=0 ? (cells[i]||'') : ''; });
+    const vals=BILL_KEYS.map(k=>{ const i=hdr.indexOf(k), v=i>=0 ? (cells[i]||'') : ''; return k==='家賃' && sec!=='who' && !v ? '－' : v; });   // 月の表の家賃は、列が無い・空なら「－」（家賃の無いルーム）
     if(sec==='who'){ const ci=hdr.findIndex(x=>/払い方|水道の月/.test(x)); if(!d.rooms.some(r=>r.name===name)) d.rooms.push({name, who:vals, wcycle: ci>=0 ? billCycle(cells[ci]) : ''}); }
     else d.months[sec][name]=vals.map(billCell);
   }
@@ -6294,8 +6298,8 @@ function billOffWhy(d, name, ym){
 }
 // 出すときのマス：「未」「休」は水道の払い方から決める
 const billEff = (d, name, ym, i, c) => (c.st==='未'||c.st==='休') ? {st: billOff(d, name, ym, i) ? '休' : '未', d:''} : c;
-// 表がまだ無いマス：前の月で「－」なら「－」、水道の払わない月は「休」、ほかは「未」
-function billDerive(d, ym, name){ const p=(d.months[prevMonth(ym)]||{})[name]; return BILL_KEYS.map((k,i)=>({st: p&&p[i]&&p[i].st==='－' ? '－' : billOff(d, name, ym, i) ? '休' : '未', d:''})); }
+// 表がまだ無いマス：前の月で「－」なら「－」、水道の払わない月は「休」、ほかは「未」。家賃は、前の月に家賃のマスが無ければ「－」（新しいルームには付けない）
+function billDerive(d, ym, name){ const p=(d.months[prevMonth(ym)]||{})[name]; return BILL_KEYS.map((k,i)=>({st: (p&&p[i]&&p[i].st==='－') || (i===BILL_RENT && !(p&&p[i])) ? '－' : billOff(d, name, ym, i) ? '休' : '未', d:''})); }
 // その月に出すルーム（名義の並び）。表が無い月・今月より先の月は、名義の全ルームを出す。過ぎた月は、その月の表にあるルームだけ
 function billsRows(d, ym){
   const cur=monthOf(todayStr()), m=d.months[ym], out=[], seen=new Set();
@@ -6349,7 +6353,8 @@ function viewBills(){
   if(!S.billsYm || !months.includes(S.billsYm)) S.billsYm=cur;
   const ym=S.billsYm, all=billsRows(d, ym), c=billsCount(d, ym), kf=S.billsK??-1, q=billsNorm(S.billsQ);
   const unpaid=r=> kf<0 ? r.cells.filter(x=>x.st==='未').length : (r.cells[kf].st==='未'?1:0);
-  const rows=all.filter(r=>!q || billsNorm(r.name).includes(q)).filter(r=>!S.billsUn || unpaid(r)>0);
+  const base=kf===BILL_RENT ? all.filter(r=>r.cells[BILL_RENT].st!=='－') : all;   // 払うもの「家賃」では、家賃のあるルームだけ
+  const rows=base.filter(r=>!q || billsNorm(r.name).includes(q)).filter(r=>!S.billsUn || unpaid(r)>0);
   const anyUn=r=>r.cells.some(x=>x.st==='未');
   const sorted=[...rows.filter(r=>unpaid(r)>0), ...rows.filter(r=>!unpaid(r))];   // 未払いのあるルームを上に（並びは名義の順のまま）
   const w=billsWarnInfo(), prevNote = ym===cur && w.prev.n ? `<div class="bwarn"><div class="bwt">${ico('alert',14,'lead')}<b>${billsMonthName(w.pym)}の未払いが ${w.prev.n} 件残っています</b>（${billsBy(w.prev)}）</div><button type="button" class="btn sm" data-act="bills-month" data-ym="${w.pym}">${billsMonthName(w.pym)}を開く</button></div>` : '';
@@ -6360,7 +6365,7 @@ function viewBills(){
   const sum = kf>=0 ? (c.by[kf] ? `<div class="bsum red">${billsMonthName(ym)}の${BILL_KEYS[kf]}の未払い <b>${c.by[kf]}</b> 件</div>` : `<div class="bsum ok">${billsMonthName(ym)}の${BILL_KEYS[kf]}は全部払い終わっています</div>`)
     : c.n ? `<div class="bsum red">${billsMonthName(ym)}の未払い <b>${c.n}</b> 件（${billsBy(c)}）</div>` : `<div class="bsum ok">${billsMonthName(ym)}は全部払い終わっています</div>`;
   const filt = [q?`「${S.billsQ.trim()}」で探し中`:'', S.billsUn?'未払いだけ':'', kf>=0?`${BILL_KEYS[kf]}だけ`:''].filter(Boolean);
-  const shown = filt.length ? `<div class="bshown">${rows.length} 室を表示（全 ${all.length} 室）・${esc(filt.join('・'))}</div>` : '';
+  const shown = filt.length ? `<div class="bshown">${rows.length} 室を表示（全 ${base.length} 室）・${esc(filt.join('・'))}</div>` : '';
   const note = d.months[ym] ? '' : `<div class="hint" style="margin:-4px 0 10px">${billsMonthName(ym)}の表はまだありません。どれかを押すと作られます（前の月で「－」のものは「－」のまま）。</div>`;
   const cell=(r,i)=>{ const x=r.cells[i], cls=x.st==='済'?'ok':x.st==='未'?'ng':'na', dim='';
     const label = x.st==='済' ? `${ico('check',12,'lead')}済${x.d?`<small>${+x.d.slice(0,2)}/${+x.d.slice(3)}</small>`:''}` : x.st==='休' ? `休み<small>${esc(billOffWhy(d, r.name, ym))}</small>` : esc(x.st);
@@ -6368,9 +6373,9 @@ function viewBills(){
   // 払うものを選んだときは、そのボタンだけを出す（2026-11-30 社長）。「未払いだけ」のときは、未のボタンだけを出す
   const cards = sorted.length ? sorted.map(r=>{ const n=unpaid(r), st=kf>=0 ? r.cells[kf].st : '';
     const badge = kf<0 ? (n?`未払い ${n}`:'全部済') : st==='未' ? '未払い' : st==='済' ? '済' : st==='休' ? '休み' : '払わない';
-    const show=BILL_KEYS.map((k,i)=>i).filter(i=>(kf<0||kf===i) && (!S.billsUn || r.cells[i].st==='未'));
+    const show=BILL_KEYS.map((k,i)=>i).filter(i=>(kf<0||kf===i) && (!S.billsUn || r.cells[i].st==='未') && !(i===BILL_RENT && r.cells[i].st==='－'));   // 家賃の無いルームには家賃のボタンを出さない
     return `<div class="bcard ${n?'':'allok'}${kf>=0?' bone':''}"><div class="bhd"><button type="button" class="bname" data-act="bills-room" data-name="${esc(r.name)}">${esc(r.name)}${r.gone?'<span class="bgone">（今は一覧に無い）</span>':''}</button><span class="bst ${n?'red':'ok'}">${badge}</span></div>
-      <div class="bbtns${kf>=0?' one':''}">${show.map(i=>cell(r,i)).join('')}</div></div>`; }).join('')
+      <div class="bbtns${kf>=0?' one':''}${kf<0&&show.length===4?' b4':''}">${show.map(i=>cell(r,i)).join('')}</div></div>`; }).join('')
     : all.length ? `<div class="plain"><div class="empty">当てはまるルームがありません <button type="button" class="btn sm" data-act="bills-clear">絞り込みを外す</button></div></div>` : '<div class="plain"><div class="empty">ルームがありません。下から追加してください</div></div>';
   const A=S.billsAsk, askRoom=A && d.rooms.find(x=>x.name===A.name);
   const ask = askRoom && askRoom.wcycle==='隔月' ? `<div class="bask"><div class="bwt">${esc(A.name)} の水道を${billsMonthName(A.ym)}に払いました。<b>${esc(A.name)} の水道は「${A.cyc}」に決めますか？</b></div><button type="button" class="btn sm pri" data-act="bills-ask-yes">${A.cyc}にする</button><button type="button" class="btn sm" data-act="bills-ask-no">あとで</button></div>` : '';
@@ -6378,7 +6383,7 @@ function viewBills(){
   const wbtn=`<button type="button" class="btn sm bwbtn" data-act="bills-water">${icon('gear')} 水道の払い方${unknown?`<span class="bwn">月が分からない ${unknown}</span>`:''}</button>`;
   return `${prevNote}${ask}<div class="btop">${chips}${wbtn}</div>${sum}${tools}${shown}${note}<div class="bcards">${cards}</div>
     <form class="quick" data-act="bills-add" style="padding-top:12px"><input name="q" placeholder="＋ ルームを追加（例：H101）" autocomplete="off" enterkeyhint="done"></form>
-    <div class="hint" style="margin-top:8px">押すと「済 ⇔ 未」が切り替わります（済にした日が付きます）。ルーム名を押すと、名義・払った日・「－」（払わないもの）・水道の払い方（毎月・奇数月・偶数月）を直せます。水道を払わない月は「休み」で、未払いに数えません。</div>`;
+    <div class="hint" style="margin-top:8px">押すと「済 ⇔ 未」が切り替わります（済にした日が付きます）。ルーム名を押すと、名義・払った日・「－」（払わないもの）・水道の払い方（毎月・奇数月・偶数月）を直せます。水道を払わない月は「休み」で、未払いに数えません。家賃は、払うルームにだけ出ます（ほかのルームに足すときは、ルームの画面で家賃を「未」にします）。</div>`;
 }
 function billsRoomModal(m){
   const d=S.bills, r=d.rooms.find(x=>x.name===m.name) || {name:m.name, who:BILL_KEYS.map(()=>''), wcycle:''};
@@ -6393,7 +6398,7 @@ function billsRoomModal(m){
       <select class="inp" name="st${i}">${opts(i).map(s=>`<option ${cells[i].st===s?'selected':''}>${s}</option>`).join('')}</select>
       <input class="inp" type="date" name="d${i}" value="${cells[i].d?`${y}-${cells[i].d}`:''}" title="払った日（済のとき）">
       <label class="bwho"><span>名義</span><input class="inp" name="w${i}" value="${esc(r.who[i]||'')}" placeholder="なし" autocomplete="off"></label></div></div>`).join('')}
-    <div class="hint">払った日は「済」のときだけ使います（空でもよい）。「－」は、このルームでは払わないもの（契約が無いなど）で、次の月の表にも「－」のまま写ります。「休」は、2か月に1回の水道で払わない月です（水道の払い方で決まります）。</div>
+    <div class="hint">払った日は「済」のときだけ使います（空でもよい）。「－」は、このルームでは払わないもの（契約が無いなど）で、次の月の表にも「－」のまま写ります。「休」は、2か月に1回の水道で払わない月です（水道の払い方で決まります）。家賃は、払わないルームでは「－」にします（「未」にすると、このルームにも家賃のボタンが出ます）。</div>
     <div class="actions">${inList?`<button type="button" class="btn danger left" data-act="bills-del" data-name="${esc(m.name)}">ルームを外す</button>`:''}<button type="button" class="btn" data-act="close">キャンセル</button><button class="btn pri">保存</button></div>
   </form></div>`;
 }
@@ -9569,7 +9574,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:4cb44f3b1cc3';
+const BUILD = 'AOS_BUILD:938714052e68';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
