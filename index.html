@@ -7487,7 +7487,7 @@ function rpWeek(c){
   const only=!!RP.akOnly, akb=`<button type="button" class="btn sm${only?' pri':''}" data-act="rw-akonly" aria-pressed="${only}" title="${only?'押すと全部の段に戻ります':'3時間以上入れる時間がある段と、休みで空いた段だけを出します'}">${ico('filter',15)}空き部屋だけ</button>`;
   const wk=`<div class="shsegs">${ws.length>1 ? rpSeg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk])) : ''}${akb}${allb}${tg}</div>`
     +(only ? '<div class="hint" style="margin:0 0 10px">空き部屋だけを表示しています（3時間以上入れる時間がある段と、休みで空いた「空き」のある段。過ぎた日は出しません）。もう一度「空き部屋だけ」を押すと、全部の段に戻ります。</div>' : '');
-  const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><span><b class="akl">空き</b>日付の横：3時間以上入れる時間（緑なら BOK に出ている）</span><span><b class="vacl">空き</b>表の中：その部屋の空いている時間（3時間以上入れる時間・休みで空いた枠＝声かけ）</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）<br>日付を押す：その日の部屋割りを開いて、確定する（今日は見る・印刷だけ）</div></div>`;
+  const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><span><b class="akl">空き</b>日付の横：前後の人と1時間あけて、3時間以上入れる時間（緑なら BOK に出ている）</span><span><b class="vacl">空き</b>表の中：その部屋の空いている時間（3時間以上入れる時間・休みで空いた枠＝声かけ）。人の前の空きは、その段の人を1列右にずらして見せる（シフト整形はそのまま）。3列目がカットで埋まっている日は、日付の横だけ</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）。3列目に足した人が同じ段の人と前後1時間あかないときは、1時間あく段へ移します<br>日付を押す：その日の部屋割りを開いて、確定する（今日は見る・印刷だけ）</div></div>`;
   // 休み・時間変更・出勤の追加の後始末（EDC・受付など、ルーム割の外で手でやること）は、開いているエリアを問わず全部のエリアの分を出す（ボス 12-12「柏のタブを開いた時にしか表示されないと漏れる」）。
   // 休みの後始末があれば、同じ枠の声かけはその下にまとめる。声かけだけの知らせは、今までどおり開いているエリアの分だけ
   const calls=rcList(a), offs=(akAreas().length ? akAreas() : [a]).flatMap(z=>{ const cz=z.k===a.k ? calls : rcList(z); return doList(z).map(v=>[v, cz.find(c=>c.id===v.id)]); }), oid=new Set(offs.map(([v])=>v.id));
@@ -9608,7 +9608,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:f4fe444101e6';
+const BUILD = 'AOS_BUILD:446a0bfcc004';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
