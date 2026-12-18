@@ -7260,6 +7260,12 @@ async function doRtBack(v){
   try{ const j=await bokCall('shift.retime', {d:v.d, undo:{name:v.uke.name, prev:v.uke.prev||null, s:v.uke.s, e:v.uke.e}}); if(!j.done) toast(`受付の時間は戻しませんでした（${j.why}）。受付の画面で確かめてください`, true); }
   catch(err){ toast(`受付の時間を戻せませんでした（${err.message}）。受付で「${v.uke.name}」さんの時間を確かめてください`, true); }
 }
+// ----- EDC の行を出すか（2026-12-18 ボス「EDCへの変更が現状いらなくなったので、これの仕組みについて新しいシステムに適用する最善の形に直そうか」） -----
+// 山田さんの Windows の媒体への連動（エステ魂・エステランキング・駅ちかなど。30分ごと）が、EDC ではなく新しい管理画面を読む形に替わった日に false にする。
+// false のとき：手でやることに「EDC を CLOSE にする／EDC に時間を書く」（Claude で書く）を出さない。休み・時間変更・追加は、管理画面へ直接書けば
+// （omCall）、新しいホームページ・受付の取り込み・媒体（30分ごと）に入るため。部屋割りの確定し直し・BOK の配信・お客様への連絡は今までどおり出す。
+// 見本や前もっての見た目の確かめは、アドレスに ?noedc を付けると false の形で出る
+const EDC_AFTERCARE = !/[?&]noedc\b/.test(location.search);
 // ----- 第4段階（2026-12-05 社長。はじめは Claude が確かめて書く）：EDC のマスを CLOSE にする文を Claude に渡す -----
 // Claude は salon-os の staff/edc_shift/close_cell.py で、まず書かずに見て、止める場合（人が決まらない・マスの状態・エラー）に当たらなければ了承を聞かずに書き、runner/offdone.py で「済み」にする（Action OS からは EDC に書かない）。
 // 了承を聞くのは 2026-12-12 にやめた（ボス「正確に実行してくれるんだったら、この確認いらない」「今後は承認いらない」）
@@ -7333,7 +7339,7 @@ function doItems(v, a){
   // 受付は 12-17 から EDC ではなく管理画面の出勤を取り込む）。自動で欠勤にできたら（v.uke）、手でやることには出さない（「自動で済んだこと」に出す）
   if(today && !v.uke && !v.ukeNone && (v.now || !omBefore(v, D, d7))) L.push({k:'uke', t:'受付で「この日を欠勤にする」を押す',
     s:DO.busy[v.id] ? '受付に自動で書いています…' : v.ukeWhy ? `自動で押せませんでした：${v.ukeWhy}` : '受付の画面・お客様の LINE・最短の案内から外れます', ok:!!D.uke});
-  L.push({k:'edc', t:`EDC の ${shMD(v.d)} の${v.n}さんを CLOSE にする`, ok:!!D.edc});
+  if(EDC_AFTERCARE) L.push({k:'edc', t:`EDC の ${shMD(v.d)} の${v.n}さんを CLOSE にする`, ok:!!D.edc});
   if(!today && plan) L.push({k:'rm', t:`部屋割りで ${shMD(v.d)} の${a.name}を確定し直す`, s:'ルーム表から名前を消すため。確定し直すと自動で「済み」になります', ok:re});
   // BOK の配信：今日の休み。明日の休みで、確定し直さないまま今日になったときも（今日のルーム表に名前が残っているため）
   if(today && (v.now || plan && !re)) L.push({k:'bok', t:'BOK の「本日のルーム配信」から名前を外して、公開し直す', s:'まだ公開していなければ、そのまま「済んだ」を押す', ok:!!D.bok});
@@ -7350,7 +7356,7 @@ function doItemsT(v, a, {today, D, d7, plan, re}){
   const om=omItem(v, D, md, tt); if(om) L.push(om);   // 管理画面（新しい公式サイト）に時間を書く（自動。書けなかったときだけ残る）
   if(!v.uke && (!today || v.now || !omBefore(v, D, d7))) L.push({k:'uke', t:add ? `受付の ${md} に${v.n}さん（${tt}）を足す` : `受付で${v.n}さんの時間を ${tt} に直す`,
     s:DO.busy[v.id] ? '受付に自動で書いています…' : v.ukeWhy ? `自動で書けませんでした：${v.ukeWhy}` : '受付の画面・お客様の LINE・最短の案内に出る時間です', ok:!!D.uke});
-  L.push({k:'edc', t:add ? `EDC の ${md} の${v.n}さんに ${tt} を書く` : `EDC の ${md} の${v.n}さんを ${tt} に書き直す`, ok:!!D.edc});
+  if(EDC_AFTERCARE) L.push({k:'edc', t:add ? `EDC の ${md} の${v.n}さんに ${tt} を書く` : `EDC の ${md} の${v.n}さんを ${tt} に書き直す`, ok:!!D.edc});
   if(!today && plan) L.push({k:'rm', t:`部屋割りで ${md} の${a.name}を確定し直す`, s:`ルーム表に${add ? '名前と部屋を入れる' : '新しい時間を書く'}ため。確定し直すと自動で「済み」になります`, ok:re});
   if(today && (v.now || plan && !re)) L.push({k:'bok', t:add ? `BOK の「本日のルーム配信」に${v.n}さんを足して、公開し直す` : 'BOK の「本日のルーム配信」の時間を直して、公開し直す', s:'まだ公開していなければ、そのまま「済んだ」を押す', ok:!!D.bok});
   const out=add ? '' : doOut(v.t0, v.t);   // 短くした：外れた時間の予約（社長 12-05「そろえる」＝休みと同じく自動で調べ、かかる予約があるときだけ出す）
@@ -7383,8 +7389,9 @@ function doHtml(v, c){   // c：同じ枠の声かけ（無ければ undefined�
     : [k==='add' ? 'シフト整形に入れた' : 'シフト整形を直した', 'BOK の空き枠に反映した', O && (O.added ? `管理画面に足した（${O.name}）` : `管理画面の時間を直した（${O.name}${O.already?'・前からその時間':''}）`), U && (k==='add' && U.added ? `受付に足した（${U.name}）` : `受付の時間を直した（${U.name}${U.already?'・前からその時間':''}）`),
       k==='time' && Y && doOut(v.t0, v.t) && `受付の予約を調べた（外れた時間に${(n=>n ? n+'件' : '入っていない')(doOutHit(Y.L, v.t0, v.t).length)}）`]).filter(Boolean).join('・');
   const head=k==='time' ? [ico('clock',16), 'さんの時間が変わりました'] : k==='add' ? [ico('plus',16), 'さんが出勤に入りました'] : [ico('alert',16), 'さんが休みになりました'];
-  const note=k==='time' || k==='add' ? (U ? '受付と BOK のマイページの出勤には、もう入っています。EDC は契約の間の控えなので、同じ時間に書いてください' : '')
-    : O ? `受付は押さなくてよい：${v.d===rpTm()?'明日':'その日'}の朝に管理画面から取り込むとき、取り消した出勤は入らないため` : '';
+  const note=k==='time' || k==='add' ? (!EDC_AFTERCARE ? (O ? `受付・BOK のマイページ・新しいホームページには、もう入っています。媒体（エステ魂・エステランキングなど）にも30分ほどで自動で入ります` : '')
+      : U ? '受付と BOK のマイページの出勤には、もう入っています。EDC は契約の間の控えなので、同じ時間に書いてください' : '')
+    : O ? `受付は押さなくてよい：${v.d===rpTm()?'明日':'その日'}の朝に管理画面から取り込むとき、取り消した出勤は入らないため${EDC_AFTERCARE ? '' : '。新しいホームページからはもう外れ、媒体（エステ魂・エステランキングなど）からも30分ほどで外れます'}` : '';
   return `<div class="rcb dob"><div class="rch">${head[0]}${rpMD(v.d)}${v.d===t?' 今日':''}　${a?`<b class="doar">${esc(a.name)}</b>`:''}${esc(v.n)}${head[1]}<small>${esc([(v.r+1)+'段', room, tm].filter(Boolean).join('・'))}</small></div>`
     +`<div class="dosub">${ico('check',14)}自動で済んだこと：${esc(auto)}</div>`
     +`<div class="dolab">手でやること（あと${left}つ）</div>${v.items.map(row).join('')}`
@@ -9719,7 +9726,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:54ef35e99e96';
+const BUILD = 'AOS_BUILD:72894aefcd13';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
