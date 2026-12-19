@@ -5074,7 +5074,7 @@ BOK_DEMO['surveyImport.sendMany'] = p => { if(p.items.length>20) return {ok:fals
 
 // ===== 【8】設定（BOK の管理画面の「設定」と同じ項目。区切りごとに、その区切りの項目だけを保存する） =====
 // ロゴは重い（4万文字ほど）ので、最初は読まず、ロゴの区切りの「読み込む」を押したときだけ取り寄せる
-const ST_FIELDS = ['weekStart','areas','rooms','homepageUrl','xUrl','zeroTwoUrl','externalShiftUrl','telegramToken','telegramChatId','telegramMemoChatId','himeNgMessage'];
+const ST_FIELDS = ['weekStart','areas','rooms','homepageUrl','xUrl','zeroTwoUrl','externalShiftUrl','telegramToken','telegramChatId','telegramMemoChatId','himeNgMessage','himeWaitMessage'];
 const ST_LINKS = [['homepageUrl','店舗ホームページ'],['xUrl','X（旧Twitter）'],['zeroTwoUrl','02'],['externalShiftUrl','外部シフト']];
 const ST = {dr:null, rooms:null, tokEdit:false, logo:null, logoNew:null, logoLoading:false, saving:''};
 const splitList = v => String(v||'').split(/[,、]/).map(x=>x.trim()).filter(Boolean);
@@ -5107,6 +5107,7 @@ BK_VIEW.settings = () => {
       <div class="bknote" style="margin:10px 0 4px">姫予約の通知先グループ番号</div>${stIn('telegramChatId','-100…')}
       <div class="bknote" style="margin:10px 0 4px">アンケート取り込みのメモグループ番号</div>${stIn('telegramMemoChatId','-100…')}`, 'st-tg')+
     stSec('姫予約NGの文言', `<textarea class="inp" data-stf="himeNgMessage" rows="3" placeholder="${esc(d.himeNgDefaultMessage||'（空欄なら既定の文言）')}">${esc(ST.dr.himeNgMessage)}</textarea><div class="hint" style="margin-top:6px">空欄なら既定の文言が出ます。</div>`, 'st-hime')+
+    stSec('翌週の姫予約がまだ出せないときの文言', `<textarea class="inp" data-stf="himeWaitMessage" rows="2" placeholder="${esc(d.himeWaitDefaultMessage||'（空欄なら既定の文言）')}">${esc(ST.dr.himeWaitMessage)}</textarea><div class="hint" style="margin-top:6px">セラピストDB の K列（翌週の姫予約を待つ）に印がある人にだけ出ます。翌週ぶんは土曜 11:00 から出せます。空欄なら既定の文言が出ます。</div>`, 'st-himewait')+
     stSec('管理者パスコード', '<div class="hint">今のパスコードは出ません。変えるときだけ、新しいものを2回入れます。</div>', 'st-pass', '変更')+
     `</div>`;
 };
@@ -5150,6 +5151,7 @@ function stAct(a, el){
     if(ST.tokEdit && String(dr.telegramToken||'').trim()) f.telegramToken=String(dr.telegramToken).trim();
     return stSave(a,f); }
   if(a==='st-hime') return stSave(a,{himeNgMessage:String(dr.himeNgMessage||'').trim()});
+  if(a==='st-himewait') return stSave(a,{himeWaitMessage:String(dr.himeWaitMessage||'').trim()});
   if(a==='st-logo'){ if(!ST.logoNew) return; if(ST.logoNew.length>45000) return toast('画像が大きすぎます',true); return stSave(a,{logoDataUri:ST.logoNew}); }
   if(a==='st-pass'){ S.modal={type:'bkpass', draft:{p1:'',p2:''}}; render(); return; }
 }
@@ -5177,8 +5179,8 @@ async function stLogoPick(file){
     toast('画像を小さくしきれませんでした。もう少し軽い画像を選んでください',true);
   }catch(e){ toast('画像を読めませんでした',true); }
 }
-function stDemo(){ if(!BOK_DEMO._st) BOK_DEMO._st={weekStart:'2026-12-07', areas:'北千住, 柏', rooms:'北千住, 柏, 蒲田', logoDataUri:'', homepageUrl:'https://example.com/', xUrl:'', zeroTwoUrl:'', externalShiftUrl:'', telegramToken:'123456:見本', telegramChatId:'-1001', telegramMemoChatId:'-1002', himeNgMessage:'', himeNgDefaultMessage:'ただいま姫予約を受け付けていません。'}; return BOK_DEMO._st; }
-BOK_DEMO['settings.get'] = p => { const a=stDemo(); if(Array.isArray(p.fields)&&p.fields.length){ const o={ok:true}; for(const f of p.fields) if(f in a) o[f]=a[f]; if(p.fields.includes('himeNgMessage')) o.himeNgDefaultMessage=a.himeNgDefaultMessage; return o; } return {ok:true, ...clone(a)}; };
+function stDemo(){ if(!BOK_DEMO._st) BOK_DEMO._st={weekStart:'2026-12-07', areas:'北千住, 柏', rooms:'北千住, 柏, 蒲田', logoDataUri:'', homepageUrl:'https://example.com/', xUrl:'', zeroTwoUrl:'', externalShiftUrl:'', telegramToken:'123456:見本', telegramChatId:'-1001', telegramMemoChatId:'-1002', himeNgMessage:'', himeNgDefaultMessage:'ただいま姫予約を受け付けていません。', himeWaitMessage:'', himeWaitDefaultMessage:'翌週分は土曜日の11時からです。'}; return BOK_DEMO._st; }
+BOK_DEMO['settings.get'] = p => { const a=stDemo(); if(Array.isArray(p.fields)&&p.fields.length){ const o={ok:true}; for(const f of p.fields) if(f in a) o[f]=a[f]; if(p.fields.includes('himeNgMessage')) o.himeNgDefaultMessage=a.himeNgDefaultMessage; if(p.fields.includes('himeWaitMessage')) o.himeWaitDefaultMessage=a.himeWaitDefaultMessage; return o; } return {ok:true, ...clone(a)}; };
 BOK_DEMO['settings.save'] = p => { const a=stDemo(), w=[];
   for(const [k,v] of Object.entries(p.was||{})) if(String(a[k]??'')!==v) return {ok:false, error:'ほかの人が先に変更しました。読み直してください。'};
   if('rooms' in p){ const b=splitList(a.rooms), n=splitList(p.rooms); const appendOnly=b.every((x,i)=>n[i]===x);
@@ -9338,7 +9340,7 @@ document.addEventListener('click', async e=>{
     case 'sh-clear': shClear(+el.dataset.j); break;
     case 'mt-set': { const dr=MT.draft; if(!dr) break; const k=el.dataset.key; dr.keys=dr.keys.filter(x=>x!==k); if(el.dataset.v==='1') dr.keys.push(k); render(); break; }
     case 'mt-save': mtSave(); break;
-    case 'st-week': case 'st-rooms': case 'st-links': case 'st-tg': case 'st-hime': case 'st-logo': case 'st-pass': stAct(a, el); break;
+    case 'st-week': case 'st-rooms': case 'st-links': case 'st-tg': case 'st-hime': case 'st-himewait': case 'st-logo': case 'st-pass': stAct(a, el); break;
     case 'st-passgo': stPassGo(); break;
     case 'st-tok': ST.tokEdit=true; render(); break;
     case 'st-logoload': stLogoLoad(); break;
@@ -9728,7 +9730,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:103e24731777';
+const BUILD = 'AOS_BUILD:0d5c8e51e0e0';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
