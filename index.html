@@ -7145,7 +7145,7 @@ function doAdd(m, vals){
   if(rt.length) Promise.all(undo).then(()=>{ rt.forEach(([k,v])=>doRt(k, v)); });
   // 管理画面（新しい公式サイト）：どの日でも書く。戻す分を先に、そのあと書く（omRun は1つずつ順に送るので、追い越さない）
   if(omOn()){
-    back.filter(v=>!ch.some(c=>shSame(c.n,v.n))).forEach(v=>omRun(()=>({...omPay(v,'back'), logs:(v.own && v.own.logs) || DO.ol[v.d+'|'+shNm(v.n)] || []}), omToast(v.n)));   // 休みから戻った（同じ時間）
+    back.filter(v=>!ch.some(c=>shSame(c.n,v.n))).forEach(v=>omRun(()=>({...omPay(v,'back'), logs:(v.own && v.own.logs) || DO.ol[v.d+'|'+shNm(omN(v.n))] || []}), omToast(v.n)));   // 休みから戻った（同じ時間）
     unAdd.filter(u=>!offs.includes(u.g)).forEach(u=>omRun(()=>omPay({...u.v, n:u.g.n}, 'off'), omToast(u.g.n)));   // 足した人をまた消した
     rev.filter(v=>!offs.some(g=>shSame(g.n,v.n))).forEach(v=>omRun(()=>omPay({...v, t:v.t0}, 'time'), omToast(v.n)));   // 元の時間に戻した
     put.forEach(([k,v])=>doOwn(k, v));
@@ -7172,7 +7172,10 @@ function omRun(mk, then){
   return OM_Q;
 }
 const omArea = k => (akAreas().find(z=>z.k===k)||{}).name||'';
-const omPay = (v, op) => { const p=rwParse(v.t); return {op, d:v.d, n:v.n, ...(v.uke && v.uke.name ? {full:v.uke.name} : {}), ...(op!=='off' && p ? {area:omArea(v.a), s:p[0], e:p[1]} : {}), ...(op==='time' && v.k==='add' ? {add:true} : {})}; };
+// 管理画面・BOK（受付・予約）へ送る名前：頭の「体：」（体験入店の目印）を外す（2026-12-21 ボス「体：は体験入店の意味だから、セラピスト名に含めないでいいよ」）。
+// シフト作成で管理画面に登録するとき（salon-os の staff/edc_shift/check.py の TRIAL_RE）も外して引いている。画面に出す名前は週間シフトのまま
+const omN = n => String(n||'').replace(/^[\s\u3000]*体[\s\u3000]*[：:][\s\u3000]*/, '');
+const omPay = (v, op) => { const p=rwParse(v.t); return {op, d:v.d, n:omN(v.n), ...(v.uke && v.uke.name ? {full:v.uke.name} : {}), ...(op!=='off' && p ? {area:omArea(v.a), s:p[0], e:p[1]} : {}), ...(op==='time' && v.k==='add' ? {add:true} : {})}; };
 const omToast = n => (j, why) => { if(!(j && j.done)) toast(`管理画面の${n}さんの出勤を直せませんでした（${why}）。管理画面で確かめてください`, true); };
 // 管理画面の出勤が、受付の朝の取り込みの前（その日の朝7時より前）に直っていたか（受付は 12-17 から管理画面の出勤を取り込む）
 const omBefore = (v, D, d7) => !!((v.own && v.own.at<d7) || (D.own && D.own<d7));
@@ -7206,7 +7209,7 @@ const DO = {busy:{}, rt:{}, ob:{}, ow:{}, ol:{}};   // busy：受付に書いて
 async function doUke(id, v){
   DO.busy[id]=1; render();
   let j=null, why='';
-  try{ j=await bokCall('shift.absent', {d:v.d, n:v.n}); if(!j.done) why=j.why||'受付に書けませんでした'; }
+  try{ j=await bokCall('shift.absent', {d:v.d, n:omN(v.n)}); if(!j.done) why=j.why||'受付に書けませんでした'; }
   catch(e){ why=/知らない action/.test(e.message) ? 'BOK がまだ古い版です（v8.09 から自動で押せます）' : e.message; }
   delete DO.busy[id];
   const x=(S.rwOffs||{})[id];
@@ -7231,7 +7234,7 @@ DO.yk = {}; DO.ykWhy = {};   // この画面を開いているあいだに読ん
 async function doYk(id, v){
   if(DO.yk[id]) return; DO.yk[id]=1; render();
   let j=null, why='';
-  try{ j=await bokCall('shift.rsv', {d:v.d, n:v.n, ...(v.uke && v.uke.name ? {name:v.uke.name} : {})}); if(!j.done) why=j.why||'予約を読めませんでした'; }
+  try{ j=await bokCall('shift.rsv', {d:v.d, n:omN(v.n), ...(v.uke && v.uke.name ? {name:v.uke.name} : {})}); if(!j.done) why=j.why||'予約を読めませんでした'; }
   catch(e){ why=/知らない action/.test(e.message) ? 'BOK がまだ古い版です（v8.11 から自動で調べます）' : e.message; }
   DO.yk[id]=2;
   if(/接続先と鍵が設定されていません/.test(why)){ DO.ykWhy[id]='この端末は BOK につないでいません'; render(); return; }
@@ -7248,7 +7251,7 @@ async function doRt(id, v){
   if(!p) return doSave('', o=>{ if(o[id]) o[id].ukeWhy=`時間を読めません（${v.t}）`; }, `dashboard: シフト変更の後始末・受付（${v.n}）`);
   DO.busy[id]=1; render();
   let j=null, why='';
-  try{ j=await bokCall('shift.retime', {d:v.d, n:v.n, s, e, area:(akAreas().find(z=>z.k===v.a)||{}).name||''}); if(!j.done) why=j.why||'受付に書けませんでした'; }
+  try{ j=await bokCall('shift.retime', {d:v.d, n:omN(v.n), s, e, area:(akAreas().find(z=>z.k===v.a)||{}).name||''}); if(!j.done) why=j.why||'受付に書けませんでした'; }
   catch(err){ why=/知らない action/.test(err.message) ? 'BOK がまだ古い版です（v8.10 から自動で書けます）' : err.message; }
   delete DO.busy[id];
   const x=(S.rwOffs||{})[id];
@@ -7373,7 +7376,7 @@ function doItemsT(v, a, {today, D, d7, plan, re}){
 function doList(a){
   const t=rpToday(); if(!t) return [];
   return Object.entries(S.rwOffs||{}).filter(([,v])=>v && v.a===a.k && v.d>=t && !doGone(v)).map(([id,v])=>{
-    if(doYkWant(v) && !v.yk && !DO.yk[id] && !(v.done||{})[doOff(v) ? 'cx' : 'rsv'] && !DO_YK_STAY.test(v.ykWhy||'')) setTimeout(()=>doYk(id, v));   // まだ予約を読めていない休み・時間を短くした時間変更（画面を描き終えてから読む）
+    if(doYkWant(v) && !v.yk && !DO.yk[id] && !(v.done||{})[doOff(v) ? 'cx' : 'rsv'] && (!DO_YK_STAY.test(v.ykWhy||'') || /「体[\s\u3000]*[：:]/.test(v.ykWhy||''))) setTimeout(()=>doYk(id, v));   // まだ予約を読めていない休み・時間を短くした時間変更（画面を描き終えてから読む）。「体：」を付けたまま調べて見つからなかった分（12-21 より前）も読み直す
     if(!doOff(v) && v.d>t && !v.uke && !v.ukeWhy && !(v.done||{}).uke && !DO.rt[id] && rvOn()){ DO.rt[id]=1; setTimeout(()=>doRt(id, v)); }   // まだ受付に書いていない明日から先の時間変更・追加（12-12 より前に覚えたもの）は、BOK につないだ端末で1回書く
     if(!v.own && !v.ownWhy && !(v.done||{}).own && !DO.ow[id] && !DO.ob[id] && omOn()){ DO.ow[id]=1; setTimeout(()=>doOwn(id, v)); }   // まだ管理画面に書いていない後始末（つないでいない端末で保存した・この仕組みの前に覚えた）は、つないだ端末で1回書く
     const items=doItems({...v, id},a); return items.some(o=>!o.ok) ? {...v, id, items} : null;
@@ -9733,7 +9736,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:48404824b4f8';
+const BUILD = 'AOS_BUILD:d53c64f5f3e6';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
