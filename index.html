@@ -9799,7 +9799,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:9aefd4b28a05';
+const BUILD = 'AOS_BUILD:ebfdad8504f6';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
@@ -9931,6 +9931,8 @@ function decode(s) {
 // ======================= 1日分の計算=======================
 
 const isHime = (name) => /^姫(様|予定)?$/.test(String(name).trim());
+// 姫の行：名前が「姫」か、名前を空欄のまま電話も無く、コース・延長・種類・手のスタートのどれかを打った行（2026-12-23 今野さん「空欄だったら姫になるようにしてほしい」）
+const himeOf = (r) => isHime(r.name) || (!cleanName(r.name) && !telDigits(r.tel) && !!(String(r.course == null ? '' : r.course).trim() || String(r.ext == null ? '' : r.ext).trim() || String(r.kind == null ? '' : r.kind).trim() || (r.hand && String(r.start == null ? '' : r.start).trim())));
 const isFull = (v) => /^(🈵|満|満枠)$/.test(String(v).trim());
 const telDigits = (v) => String(v == null ? '' : v).normalize('NFKC').replace(/\D/g, '');
 const cleanName = (v) => String(v == null ? '' : v).normalize('NFKC').replace(/\s+/g, ' ').trim();
@@ -9945,7 +9947,7 @@ const numOf = (v) => Number(String(v == null ? '' : v).normalize('NFKC').replace
 
 // 送った中身（受付に入れたときの形）。同じなら「済」
 function snapOf(iso, r, start) {
-  const hime = isHime(r.name);
+  const hime = himeOf(r);
   return JSON.stringify({ d: iso, n: hime ? '姫' : cleanName(r.name), t: hime ? '' : telDigits(r.tel), k: hime ? '' : String(r.kind).trim(), c: String(numOf(r.course)), e: String(numOf(r.ext)), s: hm(start) });
 }
 function readSnap(s) { if (!s) return null; try { const o = JSON.parse(s); return o && o.d ? o : null; } catch (e) { return null; } }
@@ -9969,7 +9971,7 @@ function computeDay(iso, header, rows, cfg) {
       res.status = sent ? '取消' : '';
       return res;
     }
-    const hime = isHime(r.name);
+    const hime = himeOf(r);
     // スタート：手で打った値 → 受付に入れた予約はそのときの時刻（前の予約が延びても勝手に動かさない＝お客様と約束した時刻） → 自動
     const frozen = !r.hand && sent && sent.d === iso && toMin(sent.s) !== null;
     if (r.hand) res.start = toMin(r.start);
@@ -10116,7 +10118,7 @@ function buildLineText(monday, days, cfg, today) {
     if (h.start !== null && firstStart !== null && firstStart < h.start) L.push('※' + hm(firstStart) + 'スタート（' + (h.start - firstStart) + '分早め）');
     if (soldOut) L.push('完売' + ICON.soldOut); // 「完売🈵」の順（2026-12-23 今野さん）
     list.forEach((x, i) => {
-      const r = x.r, c = x.c, hime = isHime(r.name);
+      const r = x.r, c = x.c, hime = himeOf(r);
       const ext = numOf(r.ext) ? '＋延長' + numOf(r.ext) + '分' : '';
       const time = c.start !== null ? hm(c.start) + '〜' + hm(c.end) : '時刻未定';
       const kind = String(r.kind).trim();
@@ -10145,7 +10147,7 @@ function lineWarnings(days, today) {
     // 時間の注意（終わりを超える・重なる・間が短いなど）は LINE の文にはそのまま出るので、ここで知らせる（2026-12-23 今野さん「20:30 終わりなのに 20:40」）
     d.rows.filter((x) => !x.c.empty && !x.c.full && x.c.warn).forEach((x) => {
       const time = x.c.start !== null ? hm(x.c.start) + '〜' + (x.c.end !== null ? hm(x.c.end) : '') : '時刻未定';
-      const who = isHime(x.r.name) ? '姫予約' : cleanName(x.r.name).replace(/\s*様$/, '') + ' 様';
+      const who = himeOf(x.r) ? '姫予約' : cleanName(x.r.name).replace(/\s*様$/, '') + ' 様';
       out.push(dayLabel(d.iso) + time + ' ' + who + '：' + x.c.notes.filter((n) => n.indexOf('で入れる') < 0).join('・'));
     });
   });
@@ -10155,13 +10157,13 @@ function lineWarnings(days, today) {
 function lineBlock(text, cfg) {
   return ['▼ 受付に入れ終わったら、下の線の間を LINE で' + cfg.person + 'さんに送る', LINE_SEP, text, LINE_SEP, '送信先（' + cfg.person + 'さん・1人）', cfg.person].join('\n');
 }
-return { KINDS, toMin, hm, addDays, mondayOf, dayLabel, isHime, computeDay, buildItems, buildText, buildLineText, lineBlock, lineWarnings };
+return { KINDS, toMin, hm, addDays, mondayOf, dayLabel, isHime, himeOf, computeDay, buildItems, buildText, buildLineText, lineBlock, lineWarnings };
 })();
 // <<< 小野田の予約の部品
 // ===== 小野田の予約（onoda.json。2026-12-23 今野さん「実行」＝スプシ「小野田用」から Action OS へ移した） =====
 // 小野田ゆら（北千住）の予約を打つと、スタートと終了が自動で出て、受付に入れる文と、小野田に LINE で送る週のまとめができる。
 // ・打つのは 名前・電話（下4桁か全部）・種類・コース・延長。スタートは「前の終わり＋その日の間隔」が自動で入り、手で打てばそれが優先（太字・↺ で自動に戻す）。
-//   名前が「姫」の行は、受付では「姫予定」のお客様（本指名・姫予約）で入れる。🈵は日の完売の印（この画面の中だけ・受付には送らない）。
+//   名前が「姫」か空欄（電話も無く、コースなどを打った行）は姫の行＝受付では「姫予定」のお客様（本指名・姫予約）で入れる（2026-12-23 今野さん「空欄だったら姫に」）。🈵は日の完売の印（この画面の中だけ・受付には送らない）。
 // ・出勤は週間シフト（BOK の窓口 shift.week）の「小野田」の枠から読む。公式サイトは別のサイトなのでこの画面からは読めない（週間シフトが公式サイトと受付の出勤の元）。
 //   BOK の窓口につないでいない端末と、週間シフトにまだ無い日は、出勤の時刻を手で打つ。
 // ・計算と文の組み立ては salon-os の staff/onoda-yoyaku/gas/部品.gs の写し（下の OYB）。直すときは向こうを直し、
@@ -10285,8 +10287,8 @@ const oyWarns = M => [...M.skipped.map(s=>`${OYB.dayLabel(s.iso)} ${s.name||'（
 const oyCount = M => { const n=a=>M.items.filter(x=>x.action===a).length; return `受付：新しく ${n('new')}件・直す ${n('fix')}件・取り消す ${n('cancel')}件`; };
 function oyRowHtml(c, r, k){
   const iso=c.iso, z=c.res.rows[k], id=`oy-${iso}-${k}`, f=n=>`id="${id}-${n}" data-oyf="${iso}|${k}|${n}"`;
-  return `<tr class="oyrow${OYB.isHime(r.name)?' hime':''}${!z.empty&&(z.warn||z.block)?' warn':''}" id="${id}">
-    <td data-l="お名前"><input class="inp" ${f('name')} value="${esc(r.name)}" placeholder="姫 も可" aria-label="お名前" autocomplete="off"></td>
+  return `<tr class="oyrow${OYB.himeOf(r)?' hime':''}${!z.empty&&(z.warn||z.block)?' warn':''}" id="${id}">
+    <td data-l="お名前"><input class="inp" ${f('name')} value="${esc(r.name)}" placeholder="姫" aria-label="お名前" autocomplete="off"></td>
     <td data-l="電話"><input class="inp oytel" ${f('tel')} value="${esc(r.tel)}" placeholder="下4桁か全部" inputmode="numeric" aria-label="電話" autocomplete="off"></td>
     <td data-l="種類"><select class="inp oykind" ${f('kind')} aria-label="種類">${oyOpt(['', ...OYB.KINDS], r.kind)}</select></td>
     <td data-l="コース"><select class="inp" ${f('course')} aria-label="コース">${oyOpt(['', ...OY_CFG.courses.map(String)], r.course)}</select></td>
@@ -10356,7 +10358,7 @@ function oyCalc(){
     const s=$(`oy-${c.iso}-sum`); if(s) s.innerHTML=oySum(c);
     c.rows.forEach((r,k)=>{
       const id=`oy-${c.iso}-${k}`, tr=$(id); if(!tr) return; const z=c.res.rows[k];
-      tr.classList.toggle('hime', OYB.isHime(r.name)); tr.classList.toggle('warn', !z.empty && (z.warn||z.block));
+      tr.classList.toggle('hime', OYB.himeOf(r)); tr.classList.toggle('warn', !z.empty && (z.warn||z.block));
       const st=$(id+'-start'); if(st){ st.classList.toggle('hand', !!r.hand); st.placeholder=oyAutoPh(z); }
       const en=$(id+'-endv'); if(en) en.textContent = z.empty||z.end===null ? '' : OYB.hm(z.end);
       const ch=$(id+'-stv'); if(ch) ch.innerHTML=oyChip(z);
