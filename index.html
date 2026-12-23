@@ -1790,6 +1790,38 @@ select.inp.oyiv{width:auto;padding:4px 30px 4px 10px !important;border-radius:8p
 .oyacts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 6px}
 .oydone{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
 .oychk{display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0}
+
+/* ▼ 新しい BOK の画面（salon-os の bok/app/action-os/ から差し込んだもの。直すのは向こう） */
+/* BOK タブに足す画面（more.js）の見た目。色と箱は、Action OS にもともとある部品（bkcard・seg・hint など）を使う */
+.bmhd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.bmhd b{font-size:15px}
+.bmhd .n{font-size:20px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.bmhd .sp{flex:1}
+.bmnames{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.bmnames span{padding:3px 11px;border-radius:999px;background:var(--panel2);font-size:14px}
+.bmrows{margin-top:8px}
+.bmrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 2px;border-top:1px solid var(--line);font-size:14px}
+.bmrow .nm{min-width:7em}
+.bmrow .tm{font-size:12.5px;color:var(--sub);font-variant-numeric:tabular-nums}
+.bmtag{font-size:11.5px;padding:1px 8px;border-radius:999px;background:var(--panel2);color:var(--sub);white-space:nowrap}
+.bmtag.a{background:var(--amber-soft);color:var(--amber)}
+.bmtag.r{background:var(--red-soft);color:var(--red)}
+.bmbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.bmdiff{border-top:1px solid var(--line);padding:9px 2px;font-size:14px}
+.bmdiff .hint{margin-top:2px}
+.bmcell{display:grid;grid-template-columns:9em 1fr;gap:2px 10px;font-size:13px;margin-top:4px}
+.bmcell span:nth-child(odd){color:var(--sub)}
+.bmch+.bmch{margin-top:0}
+.bmch .what{font-size:14.5px;font-weight:600}
+.bmch .it{margin-top:6px;font-size:13.5px;line-height:1.6}
+.bmch .it .f{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;color:var(--sub);white-space:pre-line;overflow-wrap:anywhere}
+.bmch .it s{color:var(--faint)}
+.bmch .it em{font-style:normal;color:var(--text)}
+.bmday{font-size:13px;color:var(--sub);margin:6px 2px -2px}
+@media (max-width:520px){ .bmcell{grid-template-columns:7.5em 1fr} }
+.bmch .bmhd{flex-wrap:nowrap;align-items:baseline}
+.bmch .bmhd .what,.bmch .bmhd .btn{flex:none}
+/* ▲ ここまで */
 </style>
 </head>
 <body>
@@ -5265,7 +5297,7 @@ function rvField(){
   const c=rvConf();
   return `<form class="field" data-act="save-rvconf" autocomplete="off"><label>BOK（ささやき）につなぐ</label>
     <div class="subl">
-      <input class="inp" name="url" value="${esc(c.url)}" placeholder="ささやきのウェブアプリの URL（…/exec）。「貼る文字」ならそのまま" autocapitalize="off" spellcheck="false">
+      <input class="inp" name="url" value="${esc(c.url)}" placeholder="BOK の窓口の URL（…/office）。「貼る文字」ならそのまま" autocapitalize="off" spellcheck="false">
       <input class="inp" name="key" type="password" placeholder="${c.key?'鍵は保存済み（変える時だけ入力）':'鍵（BOK で resetActionOsKey を実行したときのログに出たもの）'}" autocomplete="off">
       <div class="row" style="display:flex;gap:6px;justify-content:flex-end">${c.url?'<button type="button" class="btn sm danger" data-act="rv-forget">この端末から消す</button>':''}<button class="btn sm pri">保存</button></div>
       ${keyBox('rv')}
@@ -9719,7 +9751,7 @@ document.addEventListener('submit', async e=>{
     if(url && !/^om_[A-Za-z0-9_-]{20,}$/.test(key||'')) return toast('鍵（om_ で始まる）を入れてください',true);
     safeSet(LS.omUrl,url||null); safeSet(LS.omKey,url?key:null); S.modal=null; render(); if(url) omTest(true); else toast('管理画面の接続先と鍵を消しました'); return; }
   if(a==='save-rvconf'){ const sp=splitUrlKey(f.url.value.trim(), f.key.value.trim()), url=sp.url.replace(/[?#].*$/,''), key=sp.key||safeGet(LS.rvKey);  // 管理画面の URL（?admin=1 など）を貼られても、窓口の …/exec だけを使う
-    if(url && !/^https:\/\/script\.google(usercontent)?\.com\/.+\/exec$/.test(url)) return toast('ささやきのウェブアプリの URL（https://script.google.com/…/exec）を入れてください',true);
+    if(url && !/^https:\/\/(script\.google(usercontent)?\.com\/.+\/exec|[a-z0-9.-]+\/office)$/.test(url)) return toast('BOK の窓口の URL（https://…/office）を入れてください',true);
     if(url && !key) return toast('鍵を入れてください',true);
     safeSet(LS.rvUrl,url||null); safeSet(LS.rvKey,url?key:null); RV.rows=null; RV.error=''; RV.at=''; S.modal=null; if(url){ S.tab='bok'; S.bok=null; safeSet(LS.tab,'bok'); } render(); toast(url?'BOK（ささやき）につなぎました':'BOK の接続先と鍵を消しました'); return; }
   if(a==='bills-add'){ const v=f.q.value.trim(); if(!v || !S.bills) return; if(S.bills.rooms.some(r=>r.name===v)) return toast('同じ名前のルームがあります',true); f.q.value='';
@@ -9803,7 +9835,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:e5f51afbb38c';
+const BUILD = 'AOS_BUILD:eaac9db643cf';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
@@ -10611,6 +10643,166 @@ document.addEventListener('click', e=>{
   setInterval(remindTick, 15000);  // 今日のやること（1時間ごと）
 })();
 window.__aos = {S, parseTodo, serializeTodo, parseSomeday, serializeSomeday, parseDone};
+
+/* ▼ 新しい BOK の画面（salon-os の bok/app/action-os/ から差し込んだもの。直すのは向こう） */
+// スタッフの Action OS の「BOK」タブに足す画面（見本）。新しい BOK につないだ端末にだけ出る。
+//   ・シフトの提出 … まだの人（表の「未提出者一覧」の代わり）・締切のあとに出した人・シフト作成の表との見比べ・もう一度書く・ファイル
+//   ・変更の記録 … だれが何を直したか・元に戻す（表の「版の履歴」の代わり）
+//   ・設定に足す5つ … ヘルプのアドレス・来週の訂正と再来週の提出・使うメニュー・見た目・アンケートの集計の列
+// 入れ方：dashboard/index.html の script のいちばん終わりに、このファイルをそのまま足す（more.css は style の終わり）。前からある行は直さない。
+//   このファイルの中に script や style の閉じタグを書かない（注釈の中でも、そこで切れて全部動かなくなる）。
+// 使っている部品（bokCall・bkLoad・bkBar・bkWait・bkConfirm・stSec・stIn・stSave・icon・esc・toast・render）は、どれも index.html にあるもの。
+const bmNew = () => { const {url}=rvConf(); return !!url && !/^https:\/\/script\.google\.com\//.test(url); };  // 今の BOK（Google のアドレス）には、この窓口が無い
+const BM_FEATURES = [
+  {after:'therapists', k:'shifts', s:'シフトの提出', name:'シフトの提出', desc:'まだの人・締切のあとに出した人・シフト作成の表との見比べ', ic:'clip'},
+  {after:'roomBroadcast', k:'changes', s:'変更の記録', name:'変更の記録', desc:'だれが何を直したかを見て、元に戻す', ic:'clock'},
+];
+const BM_ST = ['helpUrl','shiftWindowEnabled','enabledMenuKeys','look','surveyImport'];
+// つなぎ先に合わせて、機能の一覧と設定の項目を出し入れする
+function bmSync(){
+  const on=bmNew();
+  for(const {after, ...f} of BM_FEATURES){
+    const i=BOK_FEATURES.findIndex(x=>x.k===f.k);
+    if(on && i<0) BOK_FEATURES.splice(BOK_FEATURES.findIndex(x=>x.k===after)+1, 0, f);
+    if(!on && i>=0) BOK_FEATURES.splice(i,1);
+  }
+  for(const f of BM_ST){ const i=ST_FIELDS.indexOf(f); if(on && i<0) ST_FIELDS.push(f); if(!on && i>=0) ST_FIELDS.splice(i,1); }
+}
+{ const view=viewBok; viewBok=()=>{ bmSync(); return view(); }; }
+
+// ===== 直した人の名前。変更の記録に残るように、どの操作にも付けて送る =====
+const BM_BY='aos.bokBy';
+const bmBy = () => safeGet(BM_BY) || (S.who && S.who!=='__none' ? S.who : '');
+{ const call=bokCall; bokCall=(action, payload={}, timeoutMs)=>call(action, bmNew() && bmBy() ? {...payload, by:bmBy()} : payload, timeoutMs); }
+
+// ===== シフトの提出 =====
+const SX = {week:'', all:false, check:null, busy:''};   // week：見ている週（空なら、いま集めている週）・all：出した人を全部開いているか・check：見比べの結果
+const bmMd = d => `${Number(d.slice(5,7))}/${Number(d.slice(8,10))}`;
+const bmAdd = (d, n) => new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
+const bmSpan = w => `${bmMd(w)}〜${bmMd(bmAdd(w,6))}`;
+BK_LOAD.shifts = () => { SX.check=null; return bkLoad('shifts','shiftExport.get', SX.week ? {week:SX.week} : {}); };
+const bmRow = (s, inLate) => `<div class="bmrow"><span class="nm">${esc(s.name)}</span><span class="tm">${esc(s.at.slice(5))}</span>${
+  s.dayOff?'<span class="bmtag">1週間お休み</span>':''}${s.byHand?'<span class="bmtag">表に手で足した人</span>':''}${s.late && !inLate?'<span class="bmtag a">締切のあと</span>':''}${
+  s.state==='failed'?'<span class="bmtag r">表に書けていません</span>':s.state==='held'?'<span class="bmtag">月曜9時に表へ入ります</span>':s.state==='waiting'?'<span class="bmtag">まもなく表に入ります</span>':''}</div>`;
+BK_VIEW.shifts = () => {
+  const w=bkWait('shifts'); if(w) return bkBar('shifts')+w;
+  const d=bk('shifts').data, late=d.submitted.filter(s=>s.late);
+  const label=x=>x===d.target?'いま集めている週':x===d.sheetWeek?'いま表に入っている週':'再来週の分';
+  const head=`<div class="bmhd" style="margin:0 0 12px"><b>${bmSpan(d.week)} の週</b><span class="hint">${label(d.week)}</span><span class="sp"></span>${
+    d.weeks.length>1?`<div class="seg">${d.weeks.map(x=>`<button type="button" class="${x===d.week?'on':''}" data-act="bm-week" data-k="${x}">${bmSpan(x)}</button>`).join('')}</div>`:''}</div>`;
+  const failed=d.failed.length?`<div class="bkbad">シフト作成の表に書けていない人がいます：${d.failed.map(f=>`${esc(f.name)}（${bmMd(f.week)}の週）`).join('、')}。自動でやり直しています。長く続くときは、下の「もう一度書く」を押してください。</div>`:'';
+  return bkBar('shifts')+head+failed+`<div class="bklist">
+    <div class="bkcard"><div class="bmhd"><b>まだ出していない人</b><span class="n">${d.missing.length}</span><span class="hint">人</span><span class="sp"></span>${d.missing.length?'<button type="button" class="btn sm" data-act="bm-copy">名前をコピー</button>':''}</div>
+      ${d.missing.length?`<div class="bmnames">${d.missing.map(n=>`<span>${esc(n)}</span>`).join('')}</div>`:'<div class="hint" style="margin-top:6px">全員、出しています。</div>'}</div>
+    ${late.length?`<div class="bkcard"><div class="bmhd"><b>締切のあとに出した・直した人</b><span class="n">${late.length}</span><span class="hint">人</span></div><div class="bmrows">${late.map(s=>bmRow(s,true)).join('')}</div></div>`:''}
+    <div class="bkcard"><div class="bmhd"><b>出した人</b><span class="n">${d.submitted.length}</span><span class="hint">人</span><span class="sp"></span>${d.submitted.length?`<button type="button" class="btn sm" data-act="bm-all">${SX.all?'閉じる':'全部見る'}</button>`:''}</div>
+      ${SX.all?`<div class="bmrows">${d.submitted.map(s=>bmRow(s)).join('')}</div>`:''}</div>
+    ${bmSheetCard(d)}</div>`;
+};
+function bmSheetCard(d){
+  const b=(act,label,busy)=>`<button type="button" class="btn sm" data-act="${act}" ${SX.busy?'disabled':''}>${SX.busy===act?busy:label}</button>`;
+  if(d.week!==d.sheetWeek) return `<div class="bkcard"><div class="bmhd"><b>シフト作成の表</b></div><div class="hint" style="margin-top:6px">${d.week>d.sheetWeek?'この週の分は、月曜9時に自動で「シフト提出」の表へ入ります。':'この週は、もう表に入っていません。'}</div></div>`;
+  return `<div class="bkcard"><div class="bmhd"><b>シフト作成の表</b></div>
+    <div class="hint" style="margin-top:4px">出してもらった希望は、自動で「シフト提出」の表に入ります。表に手で足した人は、5分ほどでここにも出ます。</div>
+    <div class="bmbtns">${b('bm-check','表と見比べる','見比べています…')}${b('bm-write','もう一度書く','書いています…')}${b('bm-file','ファイルで取り出す','用意しています…')}</div>
+    ${SX.check?`<div style="margin-top:12px">${bmCheckView(SX.check)}</div>`:''}</div>`;
+}
+function bmCheckView(c){
+  const names=a=>a.map(x=>esc(x.name||x)).join('、');
+  if(!c.missing.length && !c.different.length && !c.extra.length && !c.twice.length) return c.total?`<div class="bkok-ok" style="margin:0">${c.total}人ぶん、全部そのまま入っています。</div>`:'<div class="hint">まだだれも出していません。表も空です。</div>';
+  return `<div class="hint">アプリの提出 ${c.total}人・表 ${c.inSheet}行・同じ ${c.same}人</div>`+
+    (c.missing.length?`<div class="bkwarn" style="margin:8px 0">表に無い人 ${c.missing.length}人：${names(c.missing)}<br>シフト作成のあとに表を片付けたのなら、このままで合っています。</div>`:'')+
+    (c.extra.length?`<div class="bkwarn" style="margin:8px 0">表にだけある名前：${names(c.extra)}<br>名簿の名前と1文字でも違うと、ここに出ます。足したばかりなら、5分ほどで消えます。</div>`:'')+
+    (c.twice.length?`<div class="bkwarn" style="margin:8px 0">表に2行ある人：${names(c.twice)}</div>`:'')+
+    c.different.map(x=>`<div class="bmdiff"><b>${esc(x.name)}</b> <span class="bmtag${x.byHand?'':' a'}">${x.byHand?'表で手で直した行':'表が古いまま'}</span>
+      <div class="bmcell">${x.cells.map(k=>`<span>${esc(k.column.replace('_',' '))}</span><span>アプリ ${esc(k.app||'（空）')} ／ 表 ${esc(k.sheet||'（空）')}</span>`).join('')}</div></div>`).join('');
+}
+// 時間のかかる操作（押したボタンの文字を変えて、終わるまでほかを押せないようにする）
+async function bmRun(act, fn){ if(SX.busy) return; SX.busy=act; render(); try{ await fn(); }catch(e){ toast(e.message,true); } SX.busy=''; render(); }
+BK_MODAL.bmwrite = m => { const d=bk('shifts').data, late=d.submitted.filter(s=>s.late).length;
+  return bkModalWrap('「シフト提出」の表に、もう一度書きますか？',
+    `<div class="seg"><button type="button" class="${m.late?'':'on'}" data-act="bm-late" data-v="0">全員（${d.submitted.length}人）</button><button type="button" class="${m.late?'on':''}" data-act="bm-late" data-v="1">締切のあとの分だけ（${late}人）</button></div>
+     <div class="hint" style="margin-top:10px">同じ名前の行は上書きします。表で手で直した行は、そのまま残します。${m.late?'':'<br>表を片付けたあとなら、「締切のあとの分だけ」を選んでください。全員を選ぶと、片付けた行がまた入ります。'}</div>`,
+    `<button type="button" class="btn" data-act="close">やめる</button><button type="button" class="btn pri" data-act="bm-writego" ${(m.late?late:d.submitted.length)?'':'disabled'}>書く</button>`); };
+
+// ===== 変更の記録 =====
+const CH = {open:{}, more:false};
+BK_LOAD.changes = () => { CH.open={}; return bkLoad('changes','changes.list'); };
+function bmItem(it){
+  const f=it.fields.map(x=>it.kind==='直した' ? `${esc(x.name)}：<s>${esc(x.before||'（空）')}</s> → <em>${esc(x.after||'（空）')}</em>` : `${esc(x.name)}：${esc((it.kind==='消した'?x.before:x.after)||'（空）')}`);
+  return `<div class="it">${esc(it.target)}${it.target?' ':''}<span class="bmtag${it.kind==='消した'?' r':''}">${esc(it.kind)}</span>${f.length?`<div class="f">${f.join('\n')}</div>`:''}</div>`;
+}
+const bmWhat = c => { const t=[...new Set(c.items.map(x=>x.table))]; return t.slice(0,2).join('・')+(t.length>2?' ほか':''); };
+BK_VIEW.changes = () => {
+  const w=bkWait('changes'); if(w) return bkBar('changes')+w;
+  const d=bk('changes').data; let day='';
+  return bkBar('changes')+`<div class="bkcard" style="margin-bottom:12px"><div class="bmhd"><span style="font-size:14px">この端末で直した人の名前</span><input class="inp" data-bmby value="${esc(bmBy())}" placeholder="例：山田" maxlength="20" autocomplete="off" style="width:9em"><button type="button" class="btn sm" data-act="bm-by">保存</button></div>
+      <div class="hint" style="margin-top:4px">入れておくと、ここから直したときに名前が残ります。空なら「スタッフ」と残ります。</div></div>
+    <div class="bklist">${d.changes.map(c=>{
+      const [md,...tm]=c.at.slice(5).split(' '), head=md===day?'':`<div class="bmday">${esc(md)}</div>`; day=md;
+      const open=CH.open[c.op], items=open?c.items:c.items.slice(0,3);
+      return head+`<div class="bkcard bmch"><div class="bmhd"><span class="what">${esc(bmWhat(c))}</span><span class="hint">${esc(tm.join(' '))}・${esc(c.who?`${c.who}${c.via&&c.via!==c.who?`（${c.via}）`:''}`:c.via)}</span><span class="sp"></span>${c.canUndo?`<button type="button" class="btn sm" data-act="bm-undo" data-k="${esc(c.op)}">元に戻す</button>`:''}</div>
+        ${items.map(bmItem).join('')}${c.items.length>3?`<button type="button" class="btn sm" style="margin-top:8px" data-act="bm-open" data-k="${esc(c.op)}">${open?'閉じる':`ほか ${c.items.length-3}か所も見る`}</button>`:''}
+        ${!c.canUndo && c.via==='Action OS'?`<div class="hint" style="margin-top:6px">${esc(c.why)}</div>`:''}</div>`; }).join('')||'<div class="plain"><div class="empty">まだ記録はありません。</div></div>'}
+    ${d.next?`<button type="button" class="btn" data-act="bm-more" ${CH.more?'disabled':''}>${CH.more?'読み込んでいます…':'もっと前を見る'}</button>`:''}</div>`;
+};
+
+// ===== 設定に足す5つ（今の BOK では、表の「設定」「アンケート設定」を直すしかなかったもの） =====
+const BM_MENUS=[['news','お知らせ'],['shift','シフト提出'],['hime','姫予約'],['confirmedShift','確定シフト'],['reservation','予約状況'],['room','ルームの空き状況'],['roomBroadcast','本日のルーム情報'],['sales','成績'],['survey','アンケート'],['memo','メモ'],['links','関連リンク'],['help','ヘルプ']];
+const bmMenuOn = () => { const a=splitList(ST.dr.enabledMenuKeys); return a.length?a:BM_MENUS.map(([k])=>k); };  // 空＝全部使う
+const bmTwo = (f, a, b) => `<span class="mtsw" style="margin:0;display:inline-flex">${[a,b].map(([v,l])=>`<button type="button" class="${ST.dr[f]===v?'ok':''}" data-act="bm-set" data-k="${f}" data-v="${v}">${l}</button>`).join('')}</span>`;
+{ const view=BK_VIEW.settings;
+  BK_VIEW.settings = () => {
+    let html=view(); if(!bmNew() || !bk('settings').data || !ST.dr) return html;
+    html=html.replace('土曜10時台に自動で進むことがあります。','土曜の朝8時半に、自動で次の週へ進みます。');
+    // 管理者パスコードは、新しい BOK には無い（BOK だけの管理画面が無いため）。その区切りの代わりに、5つを出す
+    const at=html.indexOf('<div class="bkcard stsec"><div class="sthd"><b>管理者パスコード'), on=bmMenuOn();
+    return (at>=0?html.slice(0,at):html.replace(/<\/div>$/,''))+
+      stSec('ヘルプ', `<div class="bknote" style="margin:0 0 4px">「ヘルプ」を押したときに開くアドレス</div>${stIn('helpUrl','https://…','url')}<div class="hint" style="margin-top:6px">空にすると、ヘルプのボタンは出ません。</div>`, 'bm-help')+
+      stSec('来週の訂正と再来週の提出', `${bmTwo('shiftWindowEnabled',['true','使う'],['false','使わない'])}<div class="hint" style="margin-top:6px">金曜12時〜土曜11時に、来週の直しと再来週の提出を選んで出せるようにします。年末年始など、締切がいつもと違う週だけ「使わない」にします。</div>`, 'bm-window')+
+      stSec('使うメニュー', `<div class="hint">「使わない」にしたメニューは、セラピストの画面に出ません。少しの間だけ止めるときは「メンテナンス」を使います。</div>${BM_MENUS.map(([k,l])=>`<div class="mtrow"><span>${l}</span><span class="mtsw"><button type="button" class="${on.includes(k)?'ok':''}" data-act="bm-menu" data-k="${k}" data-v="1">使う</button><button type="button" class="${on.includes(k)?'':'stop'}" data-act="bm-menu" data-k="${k}" data-v="0">使わない</button></span></div>`).join('')}`, 'bm-menus')+
+      stSec('セラピストの画面の見た目', `${bmTwo('look',['d','いまの見た目'],['','前の見た目'])}`, 'bm-look')+
+      stSec('アンケートの取り込み', `<div class="hint" style="margin:0 0 6px">集計の表の、どの列に何があるかです。ふだんは触りません。集計の表の列が増えたり動いたりしたときだけ、「＝」の右を直します。</div><textarea class="inp" data-stf="surveyImport" rows="${Math.min(24,Math.max(10,ST.dr.surveyImport.split('\n').length+1))}" spellcheck="false">${esc(ST.dr.surveyImport)}</textarea><div class="hint" style="margin-top:6px">下の並びが、送る文面の順番です（見出し＝列）。保存すると、その列で読めるかをその場で確かめます。</div>`, 'bm-survey')+`</div>`;
+  }; }
+
+// ===== 押したとき =====
+document.addEventListener('click', async e=>{
+  const el=e.target.closest('[data-act^="bm-"]'); if(!el || el.disabled) return;
+  const a=el.dataset.act, k=el.dataset.k, v=el.dataset.v, sh=bk('shifts').data, ch=bk('changes').data;
+  const copy = async text => { try{ await navigator.clipboard.writeText(text); return true; }catch{ return copyNow(text); } };
+  switch(a){
+    case 'bm-week': SX.week=k; BK_LOAD.shifts(); break;
+    case 'bm-all': SX.all=!SX.all; render(); break;
+    case 'bm-copy': toast(await copy(sh.missing.join('\n')) ? `${sh.missing.length}人の名前をコピーしました` : 'コピーできませんでした'); break;
+    case 'bm-check': bmRun(a, async()=>{ SX.check=await bokCall('shiftExport.check',{week:sh.week}); }); break;
+    case 'bm-file': bmRun(a, async()=>{ const j=await bokCall('shiftExport.file',{week:sh.week}), url=URL.createObjectURL(new Blob([j.csv],{type:'text/csv'}));
+      const l=document.createElement('a'); l.href=url; l.download=j.name; l.click(); setTimeout(()=>URL.revokeObjectURL(url),10000); toast('ファイルを取り出しました'); }); break;
+    case 'bm-write': S.modal={type:'bmwrite', late:sh.submitted.some(s=>s.late)}; render(); break;
+    case 'bm-late': S.modal.late=v==='1'; render(); break;
+    case 'bm-writego': { const late=S.modal.late; S.modal=null;
+      bmRun('bm-write', async()=>{ const j=await bokCall('shiftExport.run',{week:sh.week, afterDeadline:late}, 90000); bk('shifts').data=j; SX.check=null;
+        toast(`表に${j.written}人ぶん書きました${j.kept.length?`。手で直した行は残しました：${j.kept.join('、')}`:''}`); }); break; }
+    case 'bm-by': { const name=document.querySelector('[data-bmby]').value.trim(); safeSet(BM_BY, name||null); toast(name?`「${name}」で残します`:'名前を消しました'); render(); break; }
+    case 'bm-open': CH.open[k]=!CH.open[k]; render(); break;
+    case 'bm-more': if(CH.more) break; CH.more=true; render();
+      try{ const j=await bokCall('changes.list',{before:ch.next}); ch.changes.push(...j.changes); ch.next=j.next; }catch(x){ toast(x.message,true); }
+      CH.more=false; render(); break;
+    case 'bm-undo': { const c=ch.changes.find(x=>x.op===k);
+      bkConfirm({title:'元に戻しますか？', ok:'元に戻す', danger:true, html:`<p>${esc(c.at)}・${esc(c.who)}</p><div class="bmch">${c.items.map(bmItem).join('')}</div><p class="sub" style="margin-top:10px">この1回の操作を、まるごと直す前に戻します。戻したことも記録に残ります。</p>`,
+        run: async()=>{ try{ bk('changes').data=await bokCall('changes.undo',{op:k}); CH.open={}; toast('元に戻しました'); render(); }catch(x){ toast(x.message,true); BK_LOAD.changes(); } }}); break; }
+    case 'bm-set': ST.dr[k]=v; render(); break;
+    case 'bm-menu': { const now=bmMenuOn(), next=BM_MENUS.map(([x])=>x).filter(x=>x===k?v==='1':now.includes(x));
+      if(!next.length){ toast('1つは残してください',true); break; }
+      ST.dr.enabledMenuKeys=next.length===BM_MENUS.length?'':next.join(','); render(); break; }
+    case 'bm-help': stSave(a,{helpUrl:ST.dr.helpUrl.trim()}); break;
+    case 'bm-look': stSave(a,{look:ST.dr.look}); break;
+    case 'bm-survey': stSave(a,{surveyImport:ST.dr.surveyImport}); break;
+    case 'bm-menus': stSave(a,{enabledMenuKeys:splitList(ST.dr.enabledMenuKeys)}); break;
+    case 'bm-window': stSave(a,{shiftWindowEnabled:ST.dr.shiftWindowEnabled==='true'}); break;
+  }
+});
+if(S.tab==='bok') render();  // 開いたときに BOK のタブなら、足した画面も入れて描き直す
+/* ▲ ここまで */
 </script>
 </body>
 </html>
