@@ -1781,6 +1781,10 @@ select.inp.oyiv{width:auto;padding:4px 30px 4px 10px !important;border-radius:8p
 .oyadd{margin-top:6px}
 .oybox{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px}
 .oytabs{display:flex;gap:6px;margin-bottom:8px}
+.oytblw{overflow:hidden;border-radius:10px;background:#fff;border:1px solid var(--line);cursor:zoom-in;margin-bottom:6px}
+.oytblf{border:0;display:block;background:#fff;transform-origin:0 0;pointer-events:none}
+.oybig{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto;cursor:zoom-out}
+.oybig .oytblf{border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.4);max-width:none;flex:none}
 .oypre{white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:12.5px;line-height:1.6;background:var(--panel2);border-radius:10px;padding:10px 12px;max-height:56vh;overflow:auto;margin:0}
 .oywarns div{color:var(--red);font-size:12.5px;margin-top:6px;line-height:1.5}
 .oyacts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 6px}
@@ -9799,7 +9803,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:cbf15834ab03';
+const BUILD = 'AOS_BUILD:82bdf4822d75';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
@@ -9841,6 +9845,7 @@ const OYB = (() => {
 // Action OS などに打ち込む場所を移すときは、このファイルをそのまま読み込んで使う（ふつうの JavaScript。import も Google の仕組みも使わない）。
 //   いまの1日：computeDay(日付, 出勤, 予約の行, 設定) → 各行のスタート・終了・注意・受付の印と、その日の空き
 //   受付に入れる文：buildItems(日たち, 設定, 今日) → buildText(…)   ／   担当さんに LINE で送る週のまとめ：buildLineText(月曜, 日たち, 設定, 今日) → lineBlock(…)・lineWarnings(…)
+//   担当さんに画像で送る表：buildTable(月曜, 日たち, 設定, 今日) → tableBlock(…)（貼る文の段）／ parseTableBlock(文) → tableHtml・tableDoc（見た目）
 // 設定（cfg）の形：{ person, area, interval, extra, rows, courses: [分], himeName, himeTel, himeKind, source（作った場所・無ければ「◯◯の予約表のスプシ」） }
 
 const KINDS = ['新規', 'リピート', '本指名'];
@@ -10017,6 +10022,26 @@ function computeDay(iso, header, rows, cfg) {
   return { rows: out, sum: { count, full: fullMark, next, limit, iv } };
 }
 
+// 決まった予約のすぐ前の行のスタート：次の予約（手で打った時刻か、受付に入れた時刻）から、インターバルとコース（＋延長）を引いた時刻
+// 2026-12-23 今野さん「18:40〜で入ってるやん。そうしたら、そのいっこ前にしたら勝手に時間入力されるようにしてほしい」。
+// 作る画面が、その行にコースを打ったときに1回だけ手で打った時刻として入れる（あとでほかの行が動いても、この行は動かない＝お客様と決めた時刻）。
+// 次の予約が自動の時刻・前の予約（無ければ出勤の始まり）より前になる・コースが無いときは null（入れない）
+function backStartOf(iso, header, rows, k, cfg) {
+  const r = rows[k];
+  const course = r ? numOf(r.course) : 0;
+  if (!course) return null;
+  const { rows: res, sum } = computeDay(iso, header, rows, cfg);
+  const used = (i) => !res[i].empty && !res[i].full;
+  let j = k + 1;
+  while (j < rows.length && !used(j)) j++;
+  if (j >= rows.length || res[j].auto || res[j].start === null) return null;
+  const back = res[j].start - sum.iv - course - numOf(r.ext);
+  let i = k - 1;
+  while (i >= 0 && !used(i)) i--;
+  const low = i >= 0 ? (res[i].end !== null ? res[i].end + sum.iv : null) : (header.start !== null && header.start !== undefined ? header.start : null);
+  return low !== null && back >= low ? back : null;
+}
+
 // 空き：出勤の始まりから終わりまでのうち、いちばん短いコースが入るすきま（予約の前後にインターバルを空ける）。無ければ「満」
 // 前は最後の予約のあとしか見ていなかったので、スタートを手で遅くした日（14:00〜20:30 の出勤で 17:20・18:40 の予約）に、
 // 14:00〜17:00 が空いているのに完売と出た（2026-12-23 今野さん「まだ予約は取れるのに完売になってる」）
@@ -10171,7 +10196,100 @@ function lineWarnings(days, today) {
 function lineBlock(text, cfg) {
   return ['▼ 受付に入れ終わったら、下の線の間を LINE で' + cfg.person + 'さんに送る', LINE_SEP, text, LINE_SEP, '送信先（' + cfg.person + 'さん・1人）', cfg.person].join('\n');
 }
-return { KINDS, toMin, hm, addDays, mondayOf, dayLabel, isHime, himeOf, computeDay, buildItems, buildText, buildLineText, lineBlock, lineWarnings };
+
+// ======================= 担当さんに送る表（週のまとめの文のあとに、1枚の画像で LINE へ）=======================
+// 2026-12-23 今野さん「表を作成もやってほしい」「小野田が見やすいらしい」「文章でまとめたやつと表のスクショをまとめてクロードで送信する」「この形で組み込む」
+// 見た目は前の予約表（スプシ）に合わせる：日ごとの枠に お名前・コース・スタート・終了（電話は載せない＝「電話番号4桁いらない」）、見出しは青・予約の行は緑。
+// 枠の右上に「完売🈵」か「空き …」、出勤より早いスタートは赤い字と「※13:30スタート（30分早め）」。日は週のまとめの文と同じ（今日からあとの、出勤か予約がある日）。
+// 流れ：作る画面 buildTable（中身）→ tableBlock（貼る文の段）→ Claude の道具（tools/send_table.py）が parseTableBlock → tableDoc を画像にして送る。作る画面の見本も tableHtml で描く（同じ見た目）
+const TABLE_TAG = '表｜';
+const TABLE_COLS = [['お名前', 96], ['コース', 58], ['スタート', 64], ['終了', 64]];
+
+function buildTable(monday, days, cfg, today) {
+  const t = { title: ICON.title + '【' + md(monday) + 'の週の予約】', rows: cfg.rows || 5, days: [] };
+  days.forEach((d) => {
+    if (d.iso < today) return;
+    const h = d.header, list = d.rows.filter((x) => !x.c.empty && !x.c.full);
+    if (h.start === null && !list.length) return;
+    const soldOut = list.length > 0 && (d.sum.full || d.sum.next === '満');
+    const firstStart = list.reduce((m, x) => (x.c.start !== null && (m === null || x.c.start < m) ? x.c.start : m), null);
+    const early = h.start !== null && firstStart !== null && firstStart < h.start ? '※' + hm(firstStart) + 'スタート（' + (h.start - firstStart) + '分早め）' : '';
+    const st = soldOut ? '完売' + ICON.soldOut : !list.length ? 'まだ予約なし' : d.sum.next && d.sum.next !== '満' ? '空き ' + d.sum.next : '';
+    t.days.push({
+      label: dayLabel(d.iso), work: h.start !== null ? hm(h.start) + '〜' + hm(h.end) : '出勤の時刻なし', st, early,
+      rows: list.map((x) => {
+        const r = x.r, c = x.c, hime = himeOf(r), ext = numOf(r.ext);
+        return { name: hime ? '姫' : cleanName(r.name).replace(/\s*様$/, ''), course: numOf(r.course) ? numOf(r.course) + (ext ? '＋' + ext : '') : '',
+          start: c.start !== null ? hm(c.start) : '', end: c.end !== null ? hm(c.end) : '', hime, early: h.start !== null && c.start !== null && c.start < h.start };
+      }),
+    });
+  });
+  return t;
+}
+
+// 貼る文の段（「▼」で始めるので、受付の手伝いは読まない。区切り線も「送信先」も使わないので、LINE の道具の文の読み方ともぶつからない）
+const tcell = (v) => String(v == null ? '' : v).replace(/[|｜\r\n]/g, '／');
+function tableBlock(t, cfg) {
+  if (!t.days.length) return '';
+  const L = ['▼ 表（受付に入れ終わったら、週のまとめの文のあとに、この表を画像にして LINE で' + cfg.person + 'さんに送る）', TABLE_TAG + '題｜' + tcell(t.title) + '｜' + t.rows];
+  t.days.forEach((d) => {
+    L.push(TABLE_TAG + '日｜' + [d.label, d.work, d.st, d.early].map(tcell).join('｜'));
+    d.rows.forEach((r) => L.push(TABLE_TAG + '行｜' + [r.name, r.course, r.start, r.end, (r.hime ? '姫' : '') + (r.early ? '早' : '')].map(tcell).join('｜')));
+  });
+  return L.join('\n');
+}
+function parseTableBlock(text) {
+  const t = { title: '', rows: 5, days: [] };
+  String(text == null ? '' : text).replace(/\r/g, '').split('\n').forEach((line) => {
+    const s = line.trim();
+    if (s.indexOf(TABLE_TAG) !== 0) return;
+    const f = s.slice(TABLE_TAG.length).split('｜');
+    if (f[0] === '題') { t.title = f[1] || ''; t.rows = Number(f[2]) || 5; }
+    else if (f[0] === '日') t.days.push({ label: f[1] || '', work: f[2] || '', st: f[3] || '', early: f[4] || '', rows: [] });
+    else if (f[0] === '行' && t.days.length) t.days[t.days.length - 1].rows.push({ name: f[1] || '', course: f[2] || '', start: f[3] || '', end: f[4] || '', hime: /姫/.test(f[5] || ''), early: /早/.test(f[5] || '') });
+  });
+  return t;
+}
+
+// 表の見た目（<style> と中身。作る画面ではそのまま影の中に入れ、道具は tableDoc の1枚のページにして撮る）
+function tableHtml(t) {
+  const e = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const n = TABLE_COLS.length;
+  const css = ':host{all:initial;display:inline-block}' +
+    '.oyt{display:inline-block;background:#fff;color:#202124;padding:14px 14px 16px;font-family:"Yu Gothic UI","Yu Gothic","Meiryo","Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Segoe UI Emoji","Apple Color Emoji",sans-serif;line-height:1.35}' +
+    '.oyt .tt{font-size:16px;font-weight:700;margin:0 2px 10px}' +
+    '.oyt .grid{display:grid;grid-template-columns:repeat(2,auto);gap:14px 16px;align-items:start}' +
+    '.oyt table{border-collapse:collapse;font-size:13.5px;table-layout:fixed}' +
+    '.oyt td,.oyt th{border:1px solid #c7c7c7;height:27px;padding:0 6px;text-align:center;white-space:nowrap;overflow:hidden}' +
+    '.oyt th{background:#4a86e8;color:#fff;font-weight:700;border-color:#4a86e8}' +
+    '.oyt .hd td{border:none;height:auto;padding:0 2px 5px;text-align:left;white-space:normal}' +
+    '.oyt .in{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}' +
+    '.oyt .hd b{font-size:14px}.oyt .w{color:#444;margin-left:6px}' +
+    '.oyt .st{font-weight:700;font-size:12.5px}.oyt .sold{color:#c5221f}.oyt .free{color:#137333}' +
+    '.oyt .early{display:block;color:#c5221f;font-size:12px;font-weight:700;margin-top:2px}' +
+    '.oyt tr.bk td{background:#b7e1cd}.oyt td.e{color:#c5221f;font-weight:700}.oyt .none{font-size:14px;margin:4px 2px}';
+  let h = '<style>' + css + '</style><div class="oyt"><div class="tt">' + e(t.title) + '</div>';
+  if (!t.days.length) return h + '<div class="none">（今日からあとの出勤はありません）</div></div>';
+  h += '<div class="grid">';
+  t.days.forEach((d) => {
+    const cls = /^完売/.test(d.st) ? 'sold' : /^空き/.test(d.st) ? 'free' : '';
+    h += '<table><colgroup>' + TABLE_COLS.map((c) => '<col style="width:' + c[1] + 'px">').join('') + '</colgroup>' +
+      '<tr class="hd"><td colspan="' + n + '"><div class="in"><span><b>' + e(d.label) + '</b><span class="w">' + e(d.work) + '</span></span><span class="st ' + cls + '">' + e(d.st) + '</span></div>' +
+      (d.early ? '<span class="early">' + e(d.early) + '</span>' : '') + '</td></tr>' +
+      '<tr>' + TABLE_COLS.map((c) => '<th>' + c[0] + '</th>').join('') + '</tr>';
+    for (let i = 0; i < Math.max(t.rows, d.rows.length); i++) {
+      const r = d.rows[i];
+      h += r ? '<tr class="bk"><td>' + e(r.name) + '</td><td>' + e(r.course) + '</td><td' + (r.early ? ' class="e"' : '') + '>' + e(r.start) + '</td><td>' + e(r.end) + '</td></tr>'
+        : '<tr>' + TABLE_COLS.map(() => '<td></td>').join('') + '</tr>';
+    }
+    h += '</table>';
+  });
+  return h + '</div></div>';
+}
+function tableDoc(t) {
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#fff">' + tableHtml(t) + '</body></html>';
+}
+return { KINDS, toMin, hm, addDays, mondayOf, dayLabel, isHime, himeOf, computeDay, buildItems, buildText, buildLineText, lineBlock, lineWarnings, buildTable, tableBlock, parseTableBlock, tableHtml, tableDoc, backStartOf };
 })();
 // <<< 小野田の予約の部品
 // ===== 小野田の予約（onoda.json。2026-12-23 今野さん「実行」＝スプシ「小野田用」から Action OS へ移した） =====
@@ -10276,9 +10394,11 @@ function oyModel(){
   const {items, skipped, ivs}=OYB.buildItems(itemDays, OY_CFG, today);
   const lineDays=days.map(c=>({iso:c.iso, header:c.h, sum:c.res.sum, rows:c.rows.map((r,k)=>({r, c:c.res.rows[k]}))}));
   const lineText=OYB.buildLineText(wk, lineDays, OY_CFG, today);
+  // 小野田に画像で送る表（週のまとめの文のあとに、Claude が画像にして LINE で送る。2026-12-23 今野さん「表を作成もやってほしい」「この形で組み込む」）
+  const tbl=OYB.buildTable(wk, lineDays, OY_CFG, today), tblText=OYB.tableBlock(tbl, OY_CFG);
   const t=new Date(Date.now()+9*3600e3), now=t.toISOString().slice(0,10)+' '+t.getUTCHours()+':'+String(t.getUTCMinutes()).padStart(2,'0');
   const uke=OYB.buildText(items, OY_CFG, now, ivs, OY_DONE_LINE);
-  return {today, mon, wk, days, items, skipped, ivs, lineText, uke, paste: uke + (lineText ? '\n\n'+OYB.lineBlock(lineText, OY_CFG) : ''), warns:OYB.lineWarnings(lineDays, today)};
+  return {today, mon, wk, days, items, skipped, ivs, lineText, uke, tbl, paste: uke + (tblText ? '\n\n'+tblText : '') + (lineText ? '\n\n'+OYB.lineBlock(lineText, OY_CFG) : ''), warns:OYB.lineWarnings(lineDays, today)};
 }
 const oyOpt = (list, v) => list.map(x=>{ const [val, lab]=Array.isArray(x) ? x : [x, x==='' ? '－' : x]; return `<option value="${esc(val)}"${String(v??'')===String(val)?' selected':''}>${esc(lab)}</option>`; }).join('');
 const oyAutoPh = z => !z.empty && z.start!==null ? OYB.hm(z.start) : '自動';
@@ -10336,14 +10456,32 @@ function oyDoneHtml(){
 function oySide(M){
   const warns=oyWarns(M);
   return `<div class="oybox">
-    <div class="oytabs"><button type="button" class="btn sm${OY.tab==='line'?' pri':''}" data-oyact="tab" data-t="line">小野田への LINE</button><button type="button" class="btn sm${OY.tab!=='line'?' pri':''}" data-oyact="tab" data-t="uke">受付に入れる文</button></div>
-    <pre class="oypre" id="oy-out">${esc(OY.tab==='line' ? M.lineText : M.uke)}</pre>
+    <div class="oytabs">${[['line','小野田への LINE'],['tbl','表'],['uke','受付に入れる文']].map(([t,l])=>`<button type="button" class="btn sm${OY.tab===t?' pri':''}" data-oyact="tab" data-t="${t}">${l}</button>`).join('')}</div>
+    ${OY.tab==='tbl' ? `<div class="oytblw" data-oyact="big" title="押すと大きく見られます"><iframe class="oytblf" id="oy-tbl" tabindex="-1" title="小野田に送る表" srcdoc="${esc(OYB.tableDoc(M.tbl))}" onload="oyTblFit(this)"></iframe></div><div class="hint">LINE では、週のまとめの文のすぐあとに、この表を1枚の画像で送ります。押すと大きく見られます。</div>` : `<pre class="oypre" id="oy-out">${esc(OY.tab==='line' ? M.lineText : M.uke)}</pre>`}
     <div class="oywarns" id="oy-warns">${warns.map(w=>`<div>${esc(w)}</div>`).join('')}</div>
     <div class="hint" id="oy-count">${esc(oyCount(M))}</div>
     <div class="oyacts"><button type="button" class="btn" data-oyact="copy">${icon('copy')}文をコピー</button>${rcHere() ? `<button type="button" class="btn pri" data-oyact="go">${icon('play')}Claude で受付と LINE へ</button>` : ''}</div>
-    <div class="hint">${rcHere() ? '「Claude で受付と LINE へ」を押すと、文を入れた Claude のスレッドが開きます。Enter を押すと、Claude が受付に入れて照らし合わせ、そのあと小野田に LINE で週のまとめを送ります。' : '「文をコピー」を押して、PC の Claude に貼ってください。Claude が受付に入れて、小野田に LINE で週のまとめを送ります。'}</div>
+    <div class="hint">${rcHere() ? '「Claude で受付と LINE へ」を押すと、文を入れた Claude のスレッドが開きます。Enter を押すと、Claude が受付に入れて照らし合わせ、そのあと小野田に LINE で週のまとめと表を送ります。' : '「文をコピー」を押して、PC の Claude に貼ってください。Claude が受付に入れて、小野田に LINE で週のまとめと表を送ります。'}</div>
     <div class="oydone">${oyDoneHtml()}</div>
   </div>`;
+}
+// 表の見本：表の大きさに合わせてから、右の欄の幅に縮める（表は Claude が画像にして送るものと同じ見た目＝部品の tableDoc）
+function oyTblFit(f){
+  try{
+    const el=f.contentDocument && f.contentDocument.querySelector('.oyt'); if(!el) return;
+    f.style.transform=''; f.style.width='2000px';   // 狭いまま測ると、表が2列に並ばずに縮んだ大きさになる
+    const w=el.offsetWidth, h=el.offsetHeight, box=f.parentElement, sc=Math.min(1, (box.clientWidth||w)/w);
+    f.style.width=w+'px'; f.style.height=h+'px'; f.style.transform=`scale(${sc})`; box.style.height=Math.ceil(h*sc)+'px';
+  }catch{}
+}
+function oyBig(){
+  const M=oyModel(), o=document.createElement('div');
+  o.className='oybig'; o.title='押すと閉じます';
+  o.innerHTML=`<iframe class="oytblf" tabindex="-1" title="小野田に送る表（大きく）" srcdoc="${esc(OYB.tableDoc(M.tbl))}"></iframe>`;
+  const f=o.firstElementChild;
+  f.onload=()=>{ try{ const el=f.contentDocument.querySelector('.oyt'); f.style.width='2000px'; f.style.width=el.offsetWidth+'px'; f.style.height=el.offsetHeight+'px'; }catch{} };
+  o.addEventListener('click', ()=>o.remove());
+  document.body.appendChild(o);
 }
 function oyShiftNote(){
   const s=bk('shift');
@@ -10373,13 +10511,14 @@ function oyCalc(){
     c.rows.forEach((r,k)=>{
       const id=`oy-${c.iso}-${k}`, tr=$(id); if(!tr) return; const z=c.res.rows[k];
       tr.classList.toggle('hime', OYB.himeOf(r)); tr.classList.toggle('warn', !z.empty && (z.warn||z.block));
-      const st=$(id+'-start'); if(st){ st.classList.toggle('hand', !!r.hand); st.placeholder=oyAutoPh(z); }
+      const st=$(id+'-start'); if(st){ st.classList.toggle('hand', !!r.hand); st.placeholder=oyAutoPh(z); if(document.activeElement!==st && st.value!==(r.start||'')) st.value=r.start||''; }
       const en=$(id+'-endv'); if(en) en.textContent = z.empty||z.end===null ? '' : OYB.hm(z.end);
       const ch=$(id+'-stv'); if(ch) ch.innerHTML=oyChip(z);
       const m=$(id+'-m'); if(m && m.firstElementChild) m.firstElementChild.innerHTML=oyMsg(z);
     });
   });
   const o=$('oy-out'); if(o) o.textContent = OY.tab==='line' ? M.lineText : M.uke;
+  const f=$('oy-tbl'); if(f){ const doc=OYB.tableDoc(M.tbl); if(f.srcdoc!==doc) f.srcdoc=doc; }
   const w=$('oy-warns'); if(w) w.innerHTML=oyWarns(M).map(x=>`<div>${esc(x)}</div>`).join('');
   const n=$('oy-count'); if(n) n.textContent=oyCount(M);
 }
@@ -10389,8 +10528,19 @@ function oyApply(el){
   return {iso, fn: d=>{
     if(k==='d'){ d[f]=v; return; }
     const r=oyRowAt(d, +k);
-    if(f==='start'){ r.start=v; r.hand=v.trim()!==''; } else r[f]=v;
+    if(f==='start'){ r.start=v; r.hand=v.trim()!==''; delete r.fill; } else r[f]=v;
+    if(f==='course' || f==='ext') oyBackFill(d, iso, +k);
   }};
+}
+// 決まった予約（手で打った時刻・受付に入れた時刻）のすぐ前の行にコースを打ったら、その予約から逆算したスタートを入れる
+// 2026-12-23 今野さん「18:40〜で入ってるやん。そうしたら、そのいっこ前にしたら勝手に時間入力されるようにしてほしい」
+// 入れた時刻は手で打った時刻と同じ扱い（fill:'back' の印つき。印のある行は、コースや延長を直すと入れ直す。スタートを手で打つと印は消える）。受付に入れた行は動かさない
+function oyBackFill(d, iso, k){
+  const r=oyRowAt(d, k);
+  if(r.sent || (r.hand && r.fill!=='back')) return;
+  const back=OYB.backStartOf(iso, oyHead(iso, d).h, oyRowsOf(d, iso), k, OY_CFG);
+  if(back!==null){ r.start=OYB.hm(back); r.hand=true; r.fill='back'; }
+  else if(r.fill==='back'){ r.start=''; r.hand=false; delete r.fill; }
 }
 document.addEventListener('input', e=>{ const el=e.target; if(!S.oy || !el.matches || !el.matches('[data-oyf]')) return; const {iso, fn}=oyApply(el); fn(oyDay(S.oy, oyWk(), iso, true)); oyCalc(); });
 document.addEventListener('change', e=>{ const el=e.target; if(!S.oy || !el.matches || !el.matches('[data-oyf]')) return; const {iso, fn}=oyApply(el); oyEdit(oyWk(), iso, fn, `小野田の予約：${OYB.dayLabel(iso)}を直した`); oyCalc(); });
@@ -10430,11 +10580,12 @@ document.addEventListener('click', e=>{
   switch(a){
     case 'wk': OY.wk=el.dataset.w===oyMon() ? '' : el.dataset.w; OY.done=false; render(); break;
     case 'tab': OY.tab=el.dataset.t; render(); break;
+    case 'big': oyBig(); break;
     case 'shift': shLoad(); break;
     case 'open': OY.open[iso]=true; render(); break;
     case 'addrow': OY.more[iso]=(OY.more[iso]||0)+1; OY.open[iso]=true; render(); break;
     case 'full': { const v=!((oyDay(S.oy, wk, iso, false)||{}).full); oyEdit(wk, iso, d=>{ d.full=v; }, `小野田の予約：${OYB.dayLabel(iso)}を${v?'完売にした':'完売を外した'}`); render(); break; }
-    case 'auto': oyEdit(wk, iso, d=>{ const r=oyRowAt(d, k); r.start=''; r.hand=false; }, `小野田の予約：${OYB.dayLabel(iso)}のスタートを自動に戻した`); render(); break;
+    case 'auto': oyEdit(wk, iso, d=>{ const r=oyRowAt(d, k); r.start=''; r.hand=false; delete r.fill; }, `小野田の予約：${OYB.dayLabel(iso)}のスタートを自動に戻した`); render(); break;
     case 'clear': oyEdit(wk, iso, d=>{ const r=oyRowAt(d, k); d.rows[k]={...oyBlankRow(), sent:r.sent}; }, `小野田の予約：${OYB.dayLabel(iso)}の行を消した`); render(); break;   // 受付に入れた行は「取消」になる
     case 'up': if(k>0){ oyEdit(wk, iso, d=>{ oyRowAt(d, k); const t=d.rows[k-1]; d.rows[k-1]=d.rows[k]; d.rows[k]=t; }, `小野田の予約：${OYB.dayLabel(iso)}の行を上へ動かした`); render(); } break;
     case 'copy': oyCopy(); break;
