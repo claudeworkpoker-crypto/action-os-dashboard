@@ -676,6 +676,13 @@ body.ndragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 @media (min-width:900px){ .shplay.rplay{grid-template-columns:minmax(0,1.9fr) minmax(220px,1fr)} }
 @media (max-width:640px){ .rprow{grid-template-columns:26px minmax(0,1fr);gap:6px 8px} .rpr{grid-column:2} .rphead .btn.pri{flex:1 1 100%;justify-content:center} }
 .shplanb{margin-left:auto}
+/* ルーム割：セラピスト名で探す（2026-12-23 ボス） */
+.rfbar{margin:0 0 10px} .rfres{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:10px;margin:0 0 12px}
+.rfn{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:13px;color:var(--sub);margin:0 2px 8px} .rfn b{color:inherit} .rfn span{color:var(--faint)} .rfno{font-size:13.5px;color:var(--sub);padding:4px 2px}
+.rflist{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;max-height:236px;overflow:auto}
+.rfi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 8px;align-items:baseline;text-align:left;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:inherit;font:inherit;font-size:14px;padding:7px 10px;cursor:pointer}
+.rfi:hover{border-color:var(--accent)} .rfi.past{opacity:.55} .rfi b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .rfi .d,.rfi .t{font-size:13px;font-variant-numeric:tabular-nums} .rfi .m{grid-column:1/-1;font-size:12.5px;color:var(--sub)} .rfi .cut{font-style:normal;color:var(--red)}
+.rpsh td.rfhit{background:#ffe14d !important;color:#1a1600;font-weight:700} .rpsh td.rfhit.cut{color:#b3150c} .rps.rfhit{background:#ffe14d;color:#1a1600;border-radius:6px;box-shadow:0 0 0 4px #ffe14d} .rps.rfhit .t{color:#4a4000}
 .rpallb{margin-left:auto} .rpallb + .shplanb{margin-left:0}
 .rpallm{max-width:560px} .rpall{background:var(--panel2);border-radius:10px;padding:4px 12px;margin:0 0 10px}
 .rpallr{display:flex;gap:12px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px} .rpallr:last-child{border-bottom:0}
@@ -6747,7 +6754,7 @@ function rwBuild(id){
 // - 「確定」で、どの段をどの部屋にしたかを松の屋の「ルーム割り当て」に残す（どの端末でも同じ）。翌営業日の分は、同時にルーム表の名前と時間も書く（段の1〜3列目＝部屋の1〜3枠）。
 //   受付の取り込み・送信表・BOK の配信・印刷は、今までどおりルーム表を使う
 // - 確定する前の選びかけは、この端末のブラウザにだけ残す
-const RP = {view:'week', d:'', saving:false};
+const RP = {view:'week', d:'', saving:false, q:'', hit:null};
 const RP_LS = 'aos.rpDraft';
 const rpSid = a => a.k==='kashiwa' ? 's' : 'k';   // 週間シフトの店 → 松の屋の店
 const rpRefresh = () => { if(S.tab==='rw' && !S.modal) render(); };
@@ -7021,6 +7028,7 @@ function rpCutPack(x, rows, V, SA={}){   // SA：前の空きのために3列目
 }
 function rpWeekTbl(x, a, today, calls, img, only){   // img：Telegram に送る画像用（「今日」の色と文字を出さない・「空き」を点滅させない）。only：空き部屋だけ（社長 12-07）
   const V=calls.filter(v=>v.d===x.d);   // 休みで空いた枠
+  const hc=(r,j)=>!img && RP.hit && RP.hit.has(`${a.k}|${x.d}|${r}|${j}`) ? ' rfhit' : '';   // 名前の検索で当たったマス
   const AC=!img && x.tab && x.d>=today ? akCells(a, x) : {};   // 空き枠（画像には出さない）
   const P=rpPlan(a,x.d), next=x.d>today, used=rpUsed(P), C=x.tab ? P.rows.map(w=>next ? rpCheck(P,w) : {room:P.map[w.r]||'', bad:[]}) : [];
   const bad=C.flatMap(c=>c.bad), st=bad.length ? [bad.some(t=>/^(NG |固定)です/.test(t))?'NG あり':'直す所あり','ng'] : rpState(a,x.d,P);
@@ -7038,16 +7046,16 @@ function rpWeekTbl(x, a, today, calls, img, only){   // img：Telegram に送る
     const sel=on && next ? `<select data-rp-r="${w.r}" data-rp-d="${x.d}" aria-label="${rpMD(x.d)}${w.r+1}段の部屋"${tip}>${rpOpts(P,w,c,used,true)}</select>` : '';
     return `<tr><td class="rm ${cls}">${on ? esc(c.room)||(next?'未':'') : V.some(v=>v.r===w.r) && P.saved ? esc(P.saved.map[w.r]||'') : ''}${sel}</td>${(w.r in SA ? [{ak:SA[w.r]}, ...shSlots(x,w.r).slice(0,2)] : shSlots(x,w.r)).map((o,j)=>{
       if(o.ak) return `<td class="n akv" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}" title="空き枠（3時間以上入れる時間）。見せ方だけ、この段の人を1列ずつ右へずらしています">空き</td><td class="t akv" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">${esc(o.ak)}</td>`;
-      if(w.r in SA){ const k=o.bg?' pt':'', at=`data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"${o.bg?` style="background:${o.bg}"`:''}`; return `<td class="n${k}" ${at}>${esc(o.n)}</td><td class="t${k}" ${at}>${esc(o.t)}</td>`; }
+      if(w.r in SA){ const k=(o.bg?' pt':'')+hc(w.r,j-1), at=`data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"${o.bg?` style="background:${o.bg}"`:''}`; return `<td class="n${k}" ${at}>${esc(o.n)}</td><td class="t${k}" ${at}>${esc(o.t)}</td>`; }
       const pk=CP && (w.r+'|'+j) in CP ? CP[w.r+'|'+j] : undefined;
       if(pk===null) return `<td class="n" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"></td><td class="t" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"></td>`;   // いたカットの人は、上へ詰めた
-      if(pk){ const q=pk.o, k=`${q.bg?' pt':''} cut`, at=`data-act="sh-edit" data-d="${x.d}" data-r="${pk.r}" title="カット（シフト整形では${pk.r+1}段目。押すとその段を直せます）"${q.bg?` style="background:${q.bg}"`:''}`;
+      if(pk){ const q=pk.o, k=`${q.bg?' pt':''} cut${hc(pk.r,pk.j)}`, at=`data-act="sh-edit" data-d="${x.d}" data-r="${pk.r}" title="カット（シフト整形では${pk.r+1}段目。押すとその段を直せます）"${q.bg?` style="background:${q.bg}"`:''}`;
         return `<td class="n${k}" ${at}>${esc(q.n)}</td><td class="t${k}" ${at}>${esc(q.t)}</td>`; }
       const vc=V.find(v=>v.r===w.r && v.at===j);
       const vk=img ? 'vac' : 'vac blink';   // 画面ではゆっくり点滅（社長 12-07）。Telegram の画像は止めたまま
       if(vc) return `<td class="n ${vk}" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">空き</td><td class="t ${vk}" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">${esc(vc.gt||'')}</td>`;
       const g=AC[w.r+'|'+j]; if(g) return `<td class="n akv" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}" title="空き枠（3時間以上入れる時間）">空き</td><td class="t akv" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">${esc(g)}</td>`;
-      const k=`${o.bg?' pt':''}${o.red?' cut':''}`, at=`data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"${o.bg?` style="background:${o.bg}"`:''}`;
+      const k=`${o.bg?' pt':''}${o.red?' cut':''}${hc(w.r,j)}`, at=`data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"${o.bg?` style="background:${o.bg}"`:''}`;
       return `<td class="n${k}" ${at}>${esc(o.n)}</td><td class="t${k}" ${at}>${esc(o.t)}</td>`; }).join('')}</tr>`; }).join('')}</tbody></table>`;
 }
 // ----- 声かけ：名前を消した（休みになった）枠と、その日のカットの人（今野さん 12-04「声かけできますよみたいなバナー」「名前タップしたら声かけ済み」） -----
@@ -7774,7 +7782,7 @@ function rpDay(a){
     const c=G.C[w.r];
     const who=p=>{ const many=p.who.e==='many', cs=many ? p.who.c : p.who.alt; return cs && !ro ? `<select class="inp rpwho${many?'':' ok'}" data-rp-who="${esc(rpWhoKey(p,w.r))}" aria-label="${esc(p.n)}はだれか">${many?'<option value="">だれ？</option>':''}${cs.map(n=>`<option${n===p.who.n?' selected':''}>${esc(n)}</option>`).join('')}</select>` : ''; };
     const slot=j=>{ const p=w.ppl.find(o=>o.j===j); if(!p)   /* カットの人は出さない（混乱するため。1週間の表で見る。今野さん 12-04） */ return '<div class="rps"></div>';
-      return `<div class="rps"><b>${p.st.from?'<i class="shstay in" title="店泊：前の日から同じ部屋">→</i>':''}${esc(p.who.n||p.n)}</b><span class="t">${esc(p.t.trim())}${p.st.to?'<i class="shstay out" title="店泊：次の日も同じ部屋">→</i>':''}</span><div>${rpChips(p)}</div>${who(p)}</div>`; };
+      return `<div class="rps${RP.hit && RP.hit.has(`${a.k}|${d}|${w.r}|${j}`)?' rfhit':''}"><b>${p.st.from?'<i class="shstay in" title="店泊：前の日から同じ部屋">→</i>':''}${esc(p.who.n||p.n)}</b><span class="t">${esc(p.t.trim())}${p.st.to?'<i class="shstay out" title="店泊：次の日も同じ部屋">→</i>':''}</span><div>${rpChips(p)}</div>${who(p)}</div>`; };
     const msg=ro ? '' : c.bad.map(t=>`<div class="rpmsg ng">${ico('alert',13,'lead')}${esc(t)}</div>`).join('')+c.note.map(t=>`<div class="rpmsg hp">${esc(t)}</div>`).join('');
     const sel=ro ? (w.ppl.length ? `<div class="rpfix${P.map[w.r]?'':' none'}">${esc(P.map[w.r]||'部屋なし')}</div>` : '<span class="shpnone">出勤なし</span>')
       : w.ppl.length ? `<select class="inp rpsel${c.bad.length?' bad':c.room?'':' none'}" data-rp-r="${w.r}" aria-label="${w.r+1}段の部屋">${rpOpts(P,w,c,used)}</select>` : '<span class="shpnone">出勤なし</span>';
@@ -7907,7 +7915,44 @@ function viewRw(){
   const c=shCur(); if(!c || !c.w) return pre+err+(bkWait('shift')||'<div class="plain"><div class="empty">週間シフトがありません</div></div>');
   if(c.a.error) return pre+err+`<div class="bkbad">${esc(c.a.error)}</div>`;
   if(!RW.sheets && !RW.error) return pre+'<div class="empty" style="padding:24px 4px">松の屋のルーム表を読んでいます…</div>';
-  return pre+err+(RP.view==='day' ? rpDay(c.a) : rpWeek(c));
+  const f=rfHtml();   // 当たったマスの印（RP.hit）を、表より先に作る
+  return top+tools+f+segs+err+(RP.view==='day' ? rpDay(c.a) : rpWeek(c));
+}
+// ----- セラピストの名前で探す（2026-12-23 ボス「ルーム割りのところで、セラピスト名検索できるように」） -----
+// 北千住・柏、今週・来週をまとめて探す。週間シフトは苗字だけのことが多いので、名簿のフルネームと、特徴DB のよみがなでも当てる。カットの人も出す
+const RF_ALT = {'瀨':'瀬','﨑':'崎','髙':'高','濵':'浜','濱':'浜','澤':'沢','邊':'辺','邉':'辺'};
+const rfN = s => shNm(s).normalize('NFKC').toLowerCase().replace(/[瀨﨑髙濵濱澤邊邉]/g, c=>RF_ALT[c]).replace(/[ァ-ヶ]/g, c=>String.fromCharCode(c.charCodeAt(0)-0x60));
+function rfHits(){
+  const q=rfN(RP.q); if(!q) return [];
+  const yo={}; if(!rwDemo()) (RD.an.rows||[]).forEach(x=>{ if(x['よみがな']) yo[rwNorm(x['名前'])]=rfN(x['よみがな']); });
+  const out=[], seen={}; RPC={};
+  try{ ((bk('shift').data||{}).areas||[]).forEach(a=>(a.weeks||[]).forEach(w=>w.days.forEach(x=>{
+    if(!x.tab || seen[a.k+x.d]) return; seen[a.k+x.d]=1;
+    const P=rpPlan(a,x.d);
+    P.rows.forEach(z=>z.all.forEach(o=>{
+      const full=o.who.e==='many' ? o.who.c : o.who.n ? [o.who.n] : [];
+      if(!shNm(o.n) || !(rfN(o.n).includes(q) || full.some(n=>rfN(n).includes(q) || (yo[rwNorm(n)]||'').includes(q)))) return;
+      out.push({a:a.k, an:a.name, d:x.d, r:z.r, j:o.j, n:o.who.e==='many' ? shNm(o.n) : o.who.n||shNm(o.n), t:String(o.t).trim(), cut:o.red, room:o.red ? '' : P.map[z.r]||''});
+    }));
+  }))); } finally{ RPC=null; }
+  return out.sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:(x.a!==y.a ? (x.a==='kita'?-1:1) : x.r-y.r||x.j-y.j));
+}
+const RF_MAX = 60;
+function rfHtml(){
+  const H=rfHits(), t=rpToday(), q=RP.q.trim(); RP.hit=H.length ? new Set(H.map(h=>`${h.a}|${h.d}|${h.r}|${h.j}`)) : null;
+  const box=`<div class="pwbar rfbar"><div class="cpq"><input class="inp" data-rfq value="${esc(RP.q)}" placeholder="セラピスト名で探す" aria-label="セラピスト名で探す" autocomplete="off" enterkeyhint="search">${RP.q?`<button type="button" class="cpx" data-act="rw-qx" title="入力を消す" aria-label="入力を消す">${icon('x')}</button>`:''}</div></div>`;
+  if(!q) return box;
+  if(!H.length) return box+`<div class="rfres"><div class="rfno">「${esc(q)}」に合う人は、北千住・柏の今出ている週間シフトにいません</div></div>`;
+  const fut=H.filter(h=>h.d>=t), past=H.filter(h=>h.d<t), L=[...fut, ...past];   // 今日から先を前に。過ぎた日は後ろに薄く
+  return box+`<div class="rfres"><div class="rfn"><div>${fut.length?`今日から先 <b>${fut.length}</b>件`:'今日から先の出勤はありません'}${past.length?`・過ぎた日 ${past.length}件`:''}</div><span>押すとその日へ移ります</span></div><div class="rflist">${L.slice(0,RF_MAX).map(h=>`<button type="button" class="rfi${h.d<t?' past':''}" data-act="rw-find" data-a="${h.a}" data-d="${h.d}" data-r="${h.r}"><span class="d">${rpMD(h.d)}${h.d===t?' 今日':''}</span><b>${esc(h.n)}</b><span class="t">${esc(h.t)}</span><span class="m">${esc(h.an)}・${h.cut?'<i class="cut">カット</i>':h.room?esc(h.room):h.d<=t?'部屋の記録なし':'部屋は未定'}</span></button>`).join('')}</div>${L.length>RF_MAX?`<div class="rfno">ほかに ${L.length-RF_MAX}件あります。名前をもう少し入れてください</div>`:''}</div>`;
+}
+const rfSearch = el => { RP.q=el.value; const pos=el.selectionStart; render(); const i=document.querySelector('[data-rfq]'); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch{} } };
+// 一覧を押したとき：その店・その週（部屋割りを開いていれば、その日）を出して、光っているマスまで動かす
+function rfGo(a, d){
+  SH.area=a; rpWkOf(d); RP.akOnly=false;
+  const ar=rpArea(); if(RP.view==='day' && ar && rpDays(ar).includes(d)) RP.d=d; else RP.view='week';
+  render();
+  const e=document.querySelector(RP.view==='day' ? '.rps.rfhit' : `.rpsh td.rfhit[data-d="${d}"]`); if(e) e.scrollIntoView({block:'center', inline:'center'});
 }
 
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && S.tab==='rw' && rwOn() && !S.modal) rpLoadAll(); });
@@ -8213,6 +8258,8 @@ function rwAct(a, el){
     case 'rw-day': { RP.view='day'; RP.d=el.dataset.d||rpTm(); if(el.dataset.a) SH.area=el.dataset.a; rpWkOf(RP.d); if(S.tab!=='rw') navGo('rw'); else render(); window.scrollTo(0,0); break; }
     case 'rw-fill': rpFillDo(); break;
     case 'rw-all': rpAllAsk(); break;
+    case 'rw-qx': RP.q=''; render(); document.querySelector('[data-rfq]')?.focus(); break;
+    case 'rw-find': rfGo(el.dataset.a, el.dataset.d); break;
     case 'rw-akonly': RP.akOnly=!RP.akOnly; render(); break;
     case 'rw-all-go': rpAllRun(); break;
     case 'rw-call': rcTap(el.dataset.id, el.dataset.n); break;
@@ -9609,7 +9656,7 @@ document.addEventListener('click', async e=>{
 });
 // 検索欄：日本語の変換中は絞り込まない（変換が切れるため）。変換が終わったときと、英数字の入力のたびに絞り込む
 const pwSearch = el => { PWD.q=el.value; const pos=el.selectionStart; render(); const i=document.querySelector('[data-pwq]'); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch{} } };
-document.addEventListener('compositionend', e=>{ if(e.target.matches('[data-setq]')) setFilter(e.target); if(e.target.matches('[data-pwq]')) pwSearch(e.target); if(e.target.matches('[data-supq]')) supSearch(e.target); if(e.target.matches('[data-insq]')) insSearch(e.target); if(e.target.matches('[data-memoq]')) memoSearch(e.target); if(e.target.matches('[data-cpq]')) cpInput(e.target); if(e.target.matches('[data-sqq]')) sqInput(e.target); if(e.target.matches('[data-sqtq]')) sqTherInput(e.target); if(e.target.matches('[data-rdq]')) rdQ(e.target); if(e.target.matches('[data-billsq]')) billsSearch(e.target); if(e.target.matches('[data-rdnum]')){ rdCleanNum(e.target); if(S.modal && S.modal.draft) S.modal.draft[e.target.dataset.bkf]=e.target.value; } });
+document.addEventListener('compositionend', e=>{ if(e.target.matches('[data-setq]')) setFilter(e.target); if(e.target.matches('[data-pwq]')) pwSearch(e.target); if(e.target.matches('[data-supq]')) supSearch(e.target); if(e.target.matches('[data-insq]')) insSearch(e.target); if(e.target.matches('[data-memoq]')) memoSearch(e.target); if(e.target.matches('[data-cpq]')) cpInput(e.target); if(e.target.matches('[data-sqq]')) sqInput(e.target); if(e.target.matches('[data-sqtq]')) sqTherInput(e.target); if(e.target.matches('[data-rdq]')) rdQ(e.target); if(e.target.matches('[data-billsq]')) billsSearch(e.target); if(e.target.matches('[data-rfq]')) rfSearch(e.target); if(e.target.matches('[data-rdnum]')){ rdCleanNum(e.target); if(S.modal && S.modal.draft) S.modal.draft[e.target.dataset.bkf]=e.target.value; } });
 const memoSearch = el => { S.memoQ=el.value; const pos=el.selectionStart; render(); const i=document.querySelector('[data-memoq]'); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch{} } };
 const supSearch = el => { S.supQ=el.value; const pos=el.selectionStart; render(); const i=document.querySelector('[data-supq]'); if(i){ i.focus(); try{ i.setSelectionRange(pos,pos); }catch{} } };
 // 点検の画面の検索は、選んだ状態を保つため、画面を作り直さずに行を出し入れする
@@ -9620,6 +9667,7 @@ document.addEventListener('input', e=>{
   if(e.target.matches('[data-rdnum]') && !e.isComposing) rdCleanNum(e.target);  // セラピストDB の数字の欄：半角にそろえる（下の data-bkf より先に）
   if(e.target.matches('[data-rdq]') && !e.isComposing) rdQ(e.target);
   if(e.target.matches('[data-billsq]') && !e.isComposing) billsSearch(e.target);
+  if(e.target.matches('[data-rfq]') && !e.isComposing) rfSearch(e.target);
   if(e.target.matches('[data-setq]') && !e.isComposing) setFilter(e.target);
   if(e.target.matches('[data-pwq]') && !e.isComposing) pwSearch(e.target);
   if(e.target.matches('[data-supq]') && !e.isComposing) supSearch(e.target);
@@ -9858,7 +9906,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:2577b67dd14c';
+const BUILD = 'AOS_BUILD:20cb908e7121';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
