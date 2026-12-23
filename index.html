@@ -3207,12 +3207,30 @@ async function pwCall(action, payload={}){
   }
   const {url,key}=pwConf();
   if(!url||!key) throw new Error('パスワード表の接続先と鍵が設定されていません（設定画面）');
-  // text/plain で送ると、Apps Script へ事前確認なしで届く
-  const r=await fetch(url,{method:'POST', body:JSON.stringify({key, action, ...payload}), redirect:'follow'});
-  if(!r.ok) throw new Error(`パスワード表に接続できませんでした（${r.status}）`);
-  const j=await r.json().catch(()=>{ throw new Error('パスワード表の返事を読めませんでした（URL が正しいか確かめてください）'); });
-  if(!j.ok) throw new Error(j.error||'パスワード表でエラーが出ました');
+  // 一覧（読むだけ）は、返事が無ければ送り直す。追加・更新・削除は送り直さない（保存が済んでいることがある）
+  const read = action==='list';
+  const x=await gasPost(url, JSON.stringify({key, action, ...payload}), 45000, read ? PW_RESEND : []);
+  if(x.lost) throw new Error(await pwLostMsg(x, url, read));
+  const j=x.r;
+  if(!j || !j.ok) throw new Error((j&&j.error)||'パスワード表でエラーが出ました');
   return j;
+}
+const PW_RESEND = [8000, 12000];   // 送り直すまでの秒数（8秒・さらに12秒。BOK と同じ）
+// 返事を受け取れなかったときの文。2026-12-23：前はブラウザの英語の文（Failed to fetch）がそのまま出て、何をすればよいか分からなかった。
+// 「つなぎ先が違う」と「この端末から Google に届かない」は、ブラウザではどちらも同じ失敗になる。中身を読まない形（no-cors）で同じ URL を開いてみると、
+// 届いていれば成功し、止められていれば失敗するので、それで分けて直し方を出す（鍵は送らない）
+async function pwLostMsg(x, url, read){
+  const next = read ? '「読み直す」を押してください。' : '保存できたか分からないので、先に「読み直す」で確かめてください。';
+  if(x.lost==='timeout') return `パスワード表からの返事に時間がかかりすぎました。少し待ってから、${next}`;
+  if(x.lost==='http') return `パスワード表につながりませんでした（${x.status}）。少し待ってから、${next}`;
+  if(x.lost==='net'){
+    const ac=new AbortController(), t=setTimeout(()=>ac.abort(), 10000); let reach=false;
+    try{ await fetch(url,{mode:'no-cors', cache:'no-store', credentials:'omit', signal:ac.signal}); reach=true; }catch{}
+    clearTimeout(t);
+    if(!reach) return `この端末から、パスワード表のある Google に届きませんでした。ネットの接続と、広告を止める拡張機能・ウイルス対策のソフトが止めていないかを確かめてから、${next}`;
+  }
+  if(!read) return `パスワード表の返事を受け取れませんでした。${next}`;
+  return `Google には届きましたが、パスワード表の返事を受け取れませんでした。${next}何度やっても同じなら、この端末に入れたつなぎ先が違っているかもしれません。設定の「つなぎ先」→「パスワード表」の URL の欄を空にして、開ける人の「貼る文字をコピー」の文字を貼り、「保存」を押してください。`;
 }
 async function pwLoad(){
   PWD.loading=true; PWD.error=''; render();
@@ -3240,7 +3258,7 @@ async function pwCopy(text, what){
   toast(ok?`${what}をコピーしました`:'コピーできませんでした', !ok);
 }
 function viewPw(){
-  if(PWD.rows===null && !PWD.loading && !PWD.error){ setTimeout(pwLoad,0); }
+  if(PWD.rows===null && !PWD.loading && !PWD.error){ setTimeout(()=>{ if(PWD.rows===null && !PWD.loading && !PWD.error) pwLoad(); },0); }  // 続けて描き直されても、読むのは1回
   const head=`<form class="pwbar" data-act="pw-search" onsubmit="return false"><input class="inp" data-pwq placeholder="さがす（サービス・区分・ID・メモ）" value="${esc(PWD.q)}" autocomplete="off">
     <button type="button" class="btn sm" data-act="pw-reload" ${PWD.loading?'disabled':''} title="スプレッドシートから読み直す">${icon('refresh').replace('<svg','<svg width="14" height="14"')} 読み直す</button>
     <button type="button" class="btn sm pri" data-act="pw-add">${icon('plus').replace('<svg','<svg width="14" height="14"')} 追加</button></form>`;
@@ -8862,6 +8880,7 @@ function navFilter(el){
 function navGo(k){
   if(k==='bok' && S.tab==='bok') S.bok=null;  // BOK を開いているときにもう一度押すと、機能の一覧へ戻る
   S.tab=k; safeSet(LS.tab,S.tab);
+  if(k==='pw' && PWD.error && !PWD.rows && !PWD.loading) PWD.error='';  // パスワード：前に失敗したままなら、開き直したときに読み直す
   if(k==='db') setTimeout(()=>rdFresh(),0);  // セラピストDB：前に読んでから1分より古ければ読み直す
   else RD.want=null;
   if(location.hash!=='#'+k) history.pushState(null,'','#'+k);
@@ -9784,6 +9803,8 @@ document.addEventListener('submit', async e=>{
     safeSet(LS.cpUrl,url||null); safeSet(LS.cpKey,url?key:null); CP.all=null; CP.at=0; CP.error=''; S.modal=null; if(url) navGo('coupon'); else render(); toast(url?'クーポンにつなぎました':'クーポンの設定を消しました'); return; }
   if(a==='save-pwconf'){ const sp=splitUrlKey(f.url.value.trim(), f.key.value.trim()), url=sp.url, key=sp.key||safeGet(LS.pwKey);
     if(url && !/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) return toast('Apps Script のウェブアプリの URL（https://script.google.com/…/exec）を入れてください',true);
+    // 途中で切れた文字・前の文字の後ろに続けて貼った文字は、ここで止める（そのまま保存すると、開いたときに「つながらない」としか分からない）
+    if(url && !/^https:\/\/(?:(?!https?:)\S)+\/exec(?:\?\S*)?$/.test(url)) return toast('貼った文字が途中で切れているか、前の文字とつながっています。欄を空にしてから、「貼る文字」をもう一度貼ってください',true);
     if(url && !key) return toast('鍵を入れてください',true);
     safeSet(LS.pwUrl,url||null); safeSet(LS.pwKey,url?key:null); PWD.rows=null; PWD.error=''; S.modal=null; if(url){ S.tab='pw'; safeSet(LS.tab,'pw'); } render(); toast(url?'パスワード表につなぎました':'パスワード表の設定を消しました'); return; }
   if(a==='note-add'){ const v=f.q.value.trim(), body=f.body?f.body.value:'';
@@ -9837,7 +9858,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:f8c455d1ce89';
+const BUILD = 'AOS_BUILD:2577b67dd14c';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
