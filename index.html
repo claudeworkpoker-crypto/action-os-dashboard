@@ -9835,7 +9835,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:eaac9db643cf';
+const BUILD = 'AOS_BUILD:378521311413';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
@@ -10251,7 +10251,8 @@ function buildTable(monday, days, cfg, today) {
       label: dayLabel(d.iso), work: h.start !== null ? hm(h.start) + '〜' + hm(h.end) : '出勤の時刻なし', st, early,
       rows: list.map((x) => {
         const r = x.r, c = x.c, hime = himeOf(r), ext = numOf(r.ext);
-        return { name: hime ? '姫' : cleanName(r.name).replace(/\s*様$/, ''), course: numOf(r.course) ? numOf(r.course) + (ext ? '＋' + ext : '') : '',
+        // コースの欄は延長を足した分数を1つの数で（80分＋延長20分 → 100。2026-12-23 今野さん「この形じゃなくていい。100にして」「160分でもそのままで160分でいい」）
+        return { name: hime ? '姫' : cleanName(r.name).replace(/\s*様$/, ''), course: numOf(r.course) ? String(numOf(r.course) + ext) : '',
           start: c.start !== null ? hm(c.start) : '', end: c.end !== null ? hm(c.end) : '', hime, early: h.start !== null && c.start !== null && c.start < h.start };
       }),
     });
