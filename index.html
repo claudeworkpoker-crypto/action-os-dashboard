@@ -7207,6 +7207,8 @@ function rcClose(id){ rcSave('知らせを消しました', o=>{ delete o[id]; }
 // 休みの予約（2026-12-05 社長「お客様へのキャンセル連絡が必要ですっていうプロセスも追加しようか」→「予約を自動で調べる」。BOK v8.11〜 shift.rsv）：
 //   yk：その日のその人の生きている予約 {name:受付の名前, L:['14:00〜15:30', …]（時間だけ。お客様の名前・電話は残さない）, at:読んだ時刻(ms)}・ykWhy：読めなかった訳。done には連絡の cx も入る。
 //   時間を短くした時間変更も同じく読む（社長 12-05「そろえる」）。外れた時間にかかる予約だけを出す。済んだ印は前からの rsv。
+//   tb（休みにだけ）：時間を変えたあとで消した人の、元の時間（明日から先は、消したときに受付をこの時間に戻すため）。入れ直したときに受付へ送り直すかを決める（2026-12-24 ボス。
+//   12/23 の夜、16時に変えた人を消して別の段に 16時で入れ直したら「変更なし」と見て受付に送らず、受付と BOK だけ 18時のまま残った）
 const doOff = v => !v.k || v.k==='off';   // 休みの後始末か（時間変更・追加でなく）
 const doLoaded = d => akAreas().some(a=>{ const x=shpDayOf(a,d); return x && x.tab; });
 const doGone = v => doOff(v) ? doBack(v) : doLoaded(v.d) && !rcOn(v.d).some(o=>shSame(o.n,v.n));   // 片づけてよいか（時間変更・追加は、その人がその日にいなくなったとき）
@@ -7226,7 +7228,8 @@ function doChg(m, on, back){
     if(b) return doTDiff(b.t,o.t) ? {k:'time', j:o.j, n:o.n, t:o.t, t0:b.t} : null;          // 同じ段にいた人：時間が変わったか
     if(on.some(y=>shSame(y.n,o.n) && !(y.a===m.area && y.r===m.r))) return null;             // その日ほかの段にもいる人は、追加ではない
     const v=back.find(v=>shSame(v.n,o.n));                                                   // 休みにした人を戻した：前と違う時間なら時間変更
-    if(v) return doTDiff(v.t,o.t) ? {k:'time', j:o.j, n:o.n, t:o.t, t0:v.t} : null;
+    // tb：時間を変えたあとで消した人は、受付が元の時間（tb）に戻っている。消す前と同じ時間で入れ直しても、受付には送り直す（keep：管理画面は休みを戻すだけでよい）
+    if(v){ const t0=v.tb||v.t; return doTDiff(t0,o.t) ? {k:'time', j:o.j, n:o.n, t:o.t, t0, keep:!!v.tb && !doTDiff(v.t,o.t)} : null; }
     return {k:'add', j:o.j, n:o.n, t:o.t};
   }).filter(Boolean);
 }
@@ -7247,7 +7250,7 @@ function doAdd(m, vals){
   const put=[], drop=unAdd.map(u=>u.id), rev=[];   // 書く後始末 [番号, 中身]・片づける番号・元の時間に戻した後始末（受付も戻す）
   offs.forEach(g=>{
     const tm=ent('time', g.n); if(tm){ drop.push(tm[0]); if(!today) rev.push(tm[1]); }   // 時間を変えた人を休みにした：休みの後始末に置き換える。明日から先は、受付に書いた時間も戻す（上書きが残ると、休みなのに受付と BOK のマイページに出続ける。今日は欠勤を押すので今までどおり）
-    put.push([`${m.area}|${m.d}|${m.r}|${g.n}`, {a:m.area, d:m.d, r:m.r, j:g.j, n:g.n, t:g.t, at, now:today, plan, same:on.filter(y=>shSame(y.n,g.n)).length, done:{}, ...(unAdd.some(u=>u.g===g) ? {ukeNone:true} : {})}]);
+    put.push([`${m.area}|${m.d}|${m.r}|${g.n}`, {a:m.area, d:m.d, r:m.r, j:g.j, n:g.n, t:g.t, at, now:today, plan, same:on.filter(y=>shSame(y.n,g.n)).length, done:{}, ...(tm && !today && tm[1].t0 ? {tb:tm[1].t0} : {}), ...(unAdd.some(u=>u.g===g) ? {ukeNone:true} : {})}]);
   });
   ch.forEach(c=>{
     const e=ent('time',c.n) || ent('add',c.n), v=e && e[1];
@@ -7267,10 +7270,12 @@ function doAdd(m, vals){
   put.filter(([,v])=>doYkWant(v)).forEach(([k,v])=>{ delete DO.yk[k]; doYk(k, v); });   // 休み・時間を短くしたときは、今日も明日から先も、その日の予約を読む（入っていたら、お客様への連絡を出す）
   if(today) offs.filter(g=>!unAdd.some(u=>u.g===g)).forEach(g=>doUke(`${m.area}|${m.d}|${m.r}|${g.n}`, {d:m.d, n:g.n}));   // 今日の休みは、受付の欠勤を自動で押す
   // 時間変更・追加は、今日も明日から先も、受付の時間を自動で直す・足す（ボス 12-12「受付システムへのシフト追加まで実行しないと、セラピストのアプリ側で出勤情報に反映されなかった」。前は今日だけ）
-  if(rt.length) Promise.all(undo).then(()=>{ rt.forEach(([k,v])=>doRt(k, v)); });
+  DO.rb=Promise.all([DO.rb, ...undo]);   // 前の保存で戻している途中のものも待つ（消してすぐ入れ直したとき、戻すのが後から着いて打ち消さないように）
+  if(rt.length) DO.rb.then(()=>{ rt.forEach(([k,v])=>doRt(k, v)); });
   // 管理画面（新しい公式サイト）：どの日でも書く。戻す分を先に、そのあと書く（omRun は1つずつ順に送るので、追い越さない）
   if(omOn()){
-    back.filter(v=>!ch.some(c=>shSame(c.n,v.n))).forEach(v=>omRun(()=>({...omPay(v,'back'), logs:(v.own && v.own.logs) || DO.ol[v.d+'|'+shNm(omN(v.n))] || []}), omToast(v.n)));   // 休みから戻った（同じ時間）
+    back.filter(v=>!ch.some(c=>shSame(c.n,v.n) && !c.keep)).forEach(v=>{ const re=v.tb && !ch.some(c=>shSame(c.n,v.n)) && doTDiff(v.t,v.tb);   // re：時間を変えて消した人が、元の時間（tb）で戻った
+      omRun(()=>re ? omPay({...v, t:v.tb}, 'time') : ({...omPay(v,'back'), logs:(v.own && v.own.logs) || DO.ol[v.d+'|'+shNm(omN(v.n))] || []}), omToast(v.n)); });   // 休みから戻った（同じ時間）
     unAdd.filter(u=>!offs.includes(u.g)).forEach(u=>omRun(()=>omPay({...u.v, n:u.g.n}, 'off'), omToast(u.g.n)));   // 足した人をまた消した
     rev.filter(v=>!offs.some(g=>shSame(g.n,v.n))).forEach(v=>omRun(()=>omPay({...v, t:v.t0}, 'time'), omToast(v.n)));   // 元の時間に戻した
     put.forEach(([k,v])=>doOwn(k, v));
@@ -9906,7 +9911,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:20cb908e7121';
+const BUILD = 'AOS_BUILD:8f6d24742ac6';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
