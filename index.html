@@ -7211,25 +7211,42 @@ function rcClose(id){ rcSave('知らせを消しました', o=>{ delete o[id]; }
 //   12/23 の夜、16時に変えた人を消して別の段に 16時で入れ直したら「変更なし」と見て受付に送らず、受付と BOK だけ 18時のまま残った）
 const doOff = v => !v.k || v.k==='off';   // 休みの後始末か（時間変更・追加でなく）
 const doLoaded = d => akAreas().some(a=>{ const x=shpDayOf(a,d); return x && x.tab; });
-const doGone = v => doOff(v) ? doBack(v) : doLoaded(v.d) && !rcOn(v.d).some(o=>shSame(o.n,v.n));   // 片づけてよいか（時間変更・追加は、その人がその日にいなくなったとき）
+const doGone = v => doOff(v) ? doBack(v) : doLoaded(v.d) && !rcOn(v.d).some(o=>shSame(o.n,v.n) && (!doTwo(v) || o.a===v.a && doTHit(o.t, v.t)));   // 片づけてよいか（時間変更・追加は、その人がその日にいなくなったとき。1日2回の人・店を移した人は、その回が無くなったとき）
+// 1日2回の人（2回目の追加 sec・直す前の店と時間 w を添えて送る後始末）と、店を移した人の後始末。その回（店と時間）ごとに見る（2026-12-25 ボス「1日に2回働く人と、店を移った人の出勤も、受付と管理画面に自動で届くようにしてほしい」）
+const doTwo = v => !!(v.w || v.sec);
 function doSave(label, fn, msg){
   const run=o=>{ const t=rpToday(); Object.keys(o).forEach(k=>{ const v=o[k]; if(!v || t && String(v.d||'')<t || doGone(v)) delete o[k]; }); fn(o); return o; };
   enqueue(label, ()=>{ S.rwOffs=run(JSON.parse(JSON.stringify(S.rwOffs||{}))); }, ()=>mutateFile('dayoffs.json', t=>JSON.stringify(run(rpNames(t)), null, 1)+'\n', msg));
 }
-const doBack = v => rcOn(v.d).filter(o=>shSame(o.n,v.n)).length>(v.same||0);   // 本人がその日の出勤に戻った（元に戻す・名前を入れ直した・別の段や店に入れた）
+// 本人がその日の出勤に戻った（元に戻す・名前を入れ直した・別の段や店に入れた）。1日2回の人の片方の休み（pt）は、その時間に重なる出勤に戻ったとき（ほかの時間に足しただけなら、2回目の追加）
+const doBack = v => { const L=rcOn(v.d).filter(o=>shSame(o.n,v.n)); return L.length>(v.same||0) && (!v.pt || L.some(o=>doTHit(o.t, v.t))); };
 // 時間が違うか（読める時間どうしは分で比べる。読めなければ字で比べる）
 const doTDiff = (a,b) => { const p=rwParse(a), q=rwParse(b), f=x=>rwNorm(x).replace(/[〜~ー－]/g,'-'); return p && q ? p[0]!==q[0] || p[1]!==q[1] : f(a)!==f(b); };
+// 時間が重なるか（同じ時間も重なる。読めなければ、同じ字か）
+const doTHit = (a,b) => { const p=rwParse(a), q=rwParse(b); return p && q ? shHit(p,q) : !doTDiff(a,b); };
 // 時間変更・出勤の追加：保存した段の出勤（黒字）の人ごとに、保存の前と比べる。back：その日の休みから戻った人の後始末
 function doChg(m, on, back){
   const a=akAreas().find(z=>z.k===m.area), x=a && shpDayOf(a,m.d); if(!x || !x.tab || !x.cells[m.r]) return [];
   const was=[0,1,2].map(j=>({n:shNm(m.was[2*j]), t:String(m.was[2*j+1]??'').trim(), red:!!m.red[j]})).filter(o=>o.n && !o.red);
   return shSlots(x,m.r).map((o,j)=>({j, n:shNm(o.n), t:rwCleanTime(o.t), red:o.red})).filter(o=>o.n && !o.red).map(o=>{
     const b=was.find(w=>shSame(w.n,o.n));
-    if(b) return doTDiff(b.t,o.t) ? {k:'time', j:o.j, n:o.n, t:o.t, t0:b.t} : null;          // 同じ段にいた人：時間が変わったか
-    if(on.some(y=>shSame(y.n,o.n) && !(y.a===m.area && y.r===m.r))) return null;             // その日ほかの段にもいる人は、追加ではない
-    const v=back.find(v=>shSame(v.n,o.n));                                                   // 休みにした人を戻した：前と違う時間なら時間変更
-    // tb：時間を変えたあとで消した人は、受付が元の時間（tb）に戻っている。消す前と同じ時間で入れ直しても、受付には送り直す（keep：管理画面は休みを戻すだけでよい）
-    if(v){ const t0=v.tb||v.t; return doTDiff(t0,o.t) ? {k:'time', j:o.j, n:o.n, t:o.t, t0, keep:!!v.tb && !doTDiff(v.t,o.t)} : null; }
+    const oth=on.filter(y=>shSame(y.n,o.n) && !(y.a===m.area && y.r===m.r));                 // その日ほかの段にもいる（1日2回の人・段や店を移している途中の人）
+    // 同じ段にいた人：時間が変わったか。1日2回の人は、直す前の店と時間（w）を添えて、その回だけ直す
+    if(b) return doTDiff(b.t,o.t) ? {k:'time', j:o.j, n:o.n, t:o.t, t0:b.t, ...(oth.length ? {w:{a:m.area, t:b.t}} : {})} : null;
+    // ほかの段に、時間が同じか重なる出勤がある：段や店を移している途中（3列目の自動の段移しは、移す先を先に書く）。2回目とは見ない（元の段から消えたときに doAdd が見る）
+    if(oth.some(y=>doTHit(y.t,o.t))) return null;
+    const v=back.find(v=>shSame(v.n,o.n) && (!v.pt || doTHit(v.t,o.t)));                   // 休みにした人を戻した：前と違う時間なら時間変更
+    if(v){
+      const t0=v.tb||v.t;
+      // 別の店に入れた（先に消して、あとで別の店に足した）：店を移した。休みで取り消した出勤を戻してから（redo）、直す前の店と時間（w）を添えて送る
+      if(v.a!==m.area) return {k:'time', j:o.j, n:o.n, t:o.t, t0, a0:v.a, w:{a:v.a, t:v.t}, bk:v, redo:true};
+      // 1日2回の人の片方を、違う時間で戻した：戻してから、その回だけ直す
+      // tb：時間を直してから消した回は、明日から先だと受付・管理画面が元の時間（tb）に戻っている。直した時間で入れ直しても、was を添えて送り直す（2026-12-25 ボス）
+      if(v.pt) return v.tb || doTDiff(v.t,o.t) ? {k:'time', j:o.j, n:o.n, t:o.t, t0, w:{a:m.area, t:v.t}, bk:v, redo:true} : null;
+      // tb：時間を変えたあとで消した人は、受付が元の時間（tb）に戻っている。消す前と同じ時間で入れ直しても、受付には送り直す（keep：管理画面は休みを戻すだけでよい）
+      return doTDiff(t0,o.t) ? {k:'time', j:o.j, n:o.n, t:o.t, t0, bk:v, keep:!!v.tb && !doTDiff(v.t,o.t)} : null;
+    }
+    if(oth.length) return {k:'add', j:o.j, n:o.n, t:o.t, sec:true};                          // 時間の重ならない2回目の出勤（同じ店でも別の店でも。1回目は残す）
     return {k:'add', j:o.j, n:o.n, t:o.t};
   }).filter(Boolean);
 }
@@ -7237,47 +7254,67 @@ function doChg(m, on, back){
 function doAdd(m, vals){
   const t=rpToday(); if(!t || m.d<t) return false;
   const now=[0,2,4].map(i=>shNm(vals[i])).filter(Boolean), on=rcOn(m.d), O=S.rwOffs||{};
-  const gone=[0,1,2].map(j=>({j, n:shNm(m.was[2*j]), t:String(m.was[2*j+1]??'').trim(), red:!!m.red[j]}))
-    .filter(o=>o.n && !o.red && !now.includes(o.n) && !on.some(y=>y.n===o.n));   // 赤字（カット）の人・カットに変えた人・その日ほかの段で出勤の人は休みではない
+  // 段から消えた人（赤字＝カットの人・カットに変えた人は休みではない）。その日ほかの段にもいる人は、その段の時間で見分ける：
+  //   時間が同じか重なる段にいる（hit）→ 段や店を移した。同じ店で同じ時間なら何も送らない（今までどおり）・店か時間が違えば変更（mvs）
+  //   重ならない段にだけいる → 1日2回の人の片方の休み（pt。その回だけ取り消す）
+  const left=[0,1,2].map(j=>({j, n:shNm(m.was[2*j]), t:String(m.was[2*j+1]??'').trim(), red:!!m.red[j]})).filter(o=>o.n && !o.red && !now.includes(o.n))
+    .map(o=>{ const rest=on.filter(y=>y.n===o.n); return {...o, rest, hit:rest.find(y=>doTHit(y.t,o.t)), pt:rest.length>0}; });
+  const gone=left.filter(o=>!o.hit), mvs=left.filter(o=>o.hit && (o.hit.a!==m.area || doTDiff(o.hit.t,o.t)));
   const back=Object.values(O).filter(v=>v && doOff(v) && v.d===m.d && doBack(v));
   const ch=doChg(m, on, back);
-  const ent=(k,n)=>Object.entries(O).find(([,v])=>v && v.d===m.d && (v.k||'off')===k && shSame(v.n,n));   // その日のその人の後始末 [番号, 中身]
+  // その日のその人の後始末 [番号, 中身]。1日2回の人（two）は、その回のもの（同じ店・同じ段。無ければ同じ店で時間が重なるもの）だけ
+  const ent=(k,n,two,a=m.area,r=m.r,tt='')=>{ const L=Object.entries(O).filter(([,v])=>v && v.d===m.d && (v.k||'off')===k && shSame(v.n,n));
+    return !two ? L[0] : L.find(([,v])=>v.a===a && v.r===r) || L.find(([,v])=>v.a===a && tt && doTHit(v.t,tt)) || null; };
   // 足した人をまた消した：追加の後始末を片づけ、受付に足した分も戻す。EDC に書いたあとなら、休みとして CLOSE にしてもらう
-  const unAdd=gone.map(g=>{ const e=ent('add', g.n); return e && {g, id:e[0], v:e[1]}; }).filter(Boolean);
+  const unAdd=gone.map(g=>{ const e=ent('add', g.n, g.pt, m.area, m.r, g.t); return e && {g, id:e[0], v:e[1]}; }).filter(Boolean);
   const offs=gone.filter(g=>{ const u=unAdd.find(x=>x.g===g); return !u || (u.v.done||{}).edc; });
-  if(!gone.length && !back.length && !ch.length) return false;
+  if(!gone.length && !back.length && !ch.length && !mvs.length) return false;
   const a=akAreas().find(z=>z.k===m.area), s=a && rpSaved(m.d,a), at=Date.now(), today=m.d===t, plan=s?s.at:'';
   const put=[], drop=unAdd.map(u=>u.id), rev=[];   // 書く後始末 [番号, 中身]・片づける番号・元の時間に戻した後始末（受付も戻す）
   offs.forEach(g=>{
-    const tm=ent('time', g.n); if(tm){ drop.push(tm[0]); if(!today) rev.push(tm[1]); }   // 時間を変えた人を休みにした：休みの後始末に置き換える。明日から先は、受付に書いた時間も戻す（上書きが残ると、休みなのに受付と BOK のマイページに出続ける。今日は欠勤を押すので今までどおり）
-    put.push([`${m.area}|${m.d}|${m.r}|${g.n}`, {a:m.area, d:m.d, r:m.r, j:g.j, n:g.n, t:g.t, at, now:today, plan, same:on.filter(y=>shSame(y.n,g.n)).length, done:{}, ...(tm && !today && tm[1].t0 ? {tb:tm[1].t0} : {}), ...(unAdd.some(u=>u.g===g) ? {ukeNone:true} : {})}]);
+    const tm=ent('time', g.n, g.pt, m.area, m.r, g.t); if(tm){ drop.push(tm[0]); if(!today) rev.push(tm[1]); }   // 時間を変えた人を休みにした：休みの後始末に置き換える。明日から先は、受付に書いた時間も戻す（上書きが残ると、休みなのに受付と BOK のマイページに出続ける。今日は欠勤を押すので今までどおり）
+    put.push([`${m.area}|${m.d}|${m.r}|${g.n}`, {a:m.area, d:m.d, r:m.r, j:g.j, n:g.n, t:g.t, at, now:today, plan, same:on.filter(y=>shSame(y.n,g.n)).length, done:{}, ...(tm && !today && tm[1].t0 ? {tb:tm[1].t0} : {}), ...(unAdd.some(u=>u.g===g) ? {ukeNone:true} : {}), ...(g.pt ? {pt:1} : {})}]);   // pt：1日2回の人の片方だけの休み
+  });
+  // 段や店を移した人（時間か店が変わった）：移した先の段の時間変更として覚え、直す前の店と時間（w）を添えて送る。店が変われば a0（元の店）。
+  // 前の後始末（その回の追加・時間変更）があれば、移した先に置き換える。元の店・元の時間に戻ったら片づけて、送った分も戻す
+  mvs.forEach(g=>{
+    const h=g.hit, ar=akAreas().find(z=>z.k===h.a), xs=ar && shpDayOf(ar,m.d), j=xs && xs.cells[h.r] ? shSlots(xs,h.r).findIndex(o=>shNm(o.n)===g.n) : -1, cross=h.a!==m.area, two=cross || g.rest.length>1;
+    const e=ent('time', g.n, two, m.area, m.r, g.t) || ent('add', g.n, two, m.area, m.r, g.t), v=e && e[1];
+    if(e) drop.push(e[0]);
+    const a0=(v && v.a0) || (cross ? m.area : ''), t0=v && v.k==='time' ? v.t0 : g.t;
+    if(v && v.k==='time' && (a0||h.a)===h.a && !doTDiff(t0, h.t)){ rev.push(v); return; }
+    const sp=ar && rpSaved(m.d, ar), base=v ? (({yk, ykWhy, own, ownWhy, a0:x0, w:x1, ...w})=>w)(v) : {k:'time', t0};
+    put.push([`${h.a}|${m.d}|${h.r}|${g.n}`, {...base, a:h.a, d:m.d, r:h.r, j:Math.max(j,0), n:g.n, t:h.t, ...(a0 && a0!==h.a ? {a0} : {}), ...(two || (v && v.w) ? {w:{a:m.area, t:g.t}} : {}), at, now:(v && v.now)||today, plan:sp ? sp.at : '', done:{}}]);
   });
   ch.forEach(c=>{
-    const e=ent('time',c.n) || ent('add',c.n), v=e && e[1];
-    if(v && v.k==='time' && !doTDiff(v.t0, c.t)){ drop.push(e[0]); rev.push(v); return; }   // 元の時間に戻した
-    if(v){ const {yk, ykWhy, own, ownWhy, ...w}=v; put.push([e[0], {...w, t:c.t, at, now:v.now||today, plan, done:{}}]); }   // 同じ人をもう一度直した：新しい時間で書き直す（EDC・予約などは、もう一度）
-    else put.push([`${m.area}|${m.d}|${m.r}|${c.n}`, {k:c.k, a:m.area, d:m.d, r:m.r, j:c.j, n:c.n, t:c.t, ...(c.k==='time' ? {t0:c.t0} : {}), at, now:today, plan, done:{}}]);
+    const two=!!(c.w || c.sec), e=ent('time', c.n, two, m.area, m.r, c.t0) || ent('add', c.n, two, m.area, m.r, c.t0), v=e && e[1];
+    if(v && v.k==='time' && !v.a0 && !doTDiff(v.t0, c.t)){ drop.push(e[0]); rev.push(v); return; }   // 元の時間に戻した
+    // 同じ人をもう一度直した：新しい時間で書き直す（EDC・予約などは、もう一度）。1日2回の人・店を移した人は、直す前の店と時間（w）を今の中身にする
+    if(v){ const {yk, ykWhy, own, ownWhy, w:w0, ...w}=v; put.push([e[0], {...w, t:c.t, ...(c.w || w0 ? {w:c.w || {a:v.a, t:c.t0}} : {}), at, now:v.now||today, plan, done:{}}]); }
+    else put.push([`${m.area}|${m.d}|${m.r}|${c.n}`, {k:c.k, a:m.area, d:m.d, r:m.r, j:c.j, n:c.n, t:c.t, ...(c.k==='time' ? {t0:c.t0} : {}), ...(c.a0 ? {a0:c.a0} : {}), ...(c.w ? {w:c.w} : {}), ...(c.sec ? {sec:1} : {}), at, now:today, plan, done:{}}]);
   });
   const nm=(L,w)=>L.length ? [`${w} ${L.join('・')}`] : [];
-  const msg=[...nm(offs.map(g=>g.n),'休み'), ...nm(ch.filter(c=>c.k==='time').map(c=>c.n),'時間変更'), ...nm(ch.filter(c=>c.k==='add').map(c=>c.n),'追加')].join('・');
+  const msg=[...nm(offs.map(g=>g.n),'休み'), ...nm([...ch.filter(c=>c.k==='time'), ...mvs].map(c=>c.n),'時間変更'), ...nm(ch.filter(c=>c.k==='add').map(c=>c.n),'追加')].join('・');
   const rt=put.filter(([,v])=>!doOff(v));
   if(omOn()) put.forEach(([k])=>{ DO.ow[k]=1; });   // 管理画面も、覚える前に印を付ける（覚えたときの描き直しで、doList がもう一度書きにいかないように）
   rt.forEach(([k])=>{ DO.rt[k]=1; });   // 覚える前に印を付ける（覚えたときの描き直しで、一覧から同じものをもう一度書きにいかないように）
   doSave('', o=>{ drop.forEach(k=>{ delete o[k]; }); put.forEach(([k,v])=>{ o[k]=v; }); },
     msg ? `dashboard: シフト変更の後始末（${shMD(m.d)} ${msg}）` : `dashboard: シフト変更の後始末を片づける（${shMD(m.d)} 戻った）`);
   // 受付：戻す分を先に済ませてから書く（同じ人の行を、戻すのと書くのが追い越さないように）
-  const undo=[...back.map(v=>v.uke && !v.uke.already ? doUkeBack(v) : null), ...unAdd.map(u=>u.v.uke && !u.v.uke.already ? doRtBack(u.v) : null), ...rev.map(v=>v.uke && !v.uke.already ? doRtBack(v) : null)];
+  const undo=[...back.map(v=>v.uke && !v.uke.already ? doUkeBack(v) : null), ...unAdd.map(u=>u.v.uke && !u.v.uke.already ? (u.g.pt ? doUkeOne({d:m.d, n:u.g.n, a:m.area, t:u.g.t}) : doRtBack(u.v)) : null), ...rev.map(v=>v.uke && !v.uke.already ? doRtBack(v) : null)];
   put.filter(([,v])=>doYkWant(v)).forEach(([k,v])=>{ delete DO.yk[k]; doYk(k, v); });   // 休み・時間を短くしたときは、今日も明日から先も、その日の予約を読む（入っていたら、お客様への連絡を出す）
-  if(today) offs.filter(g=>!unAdd.some(u=>u.g===g)).forEach(g=>doUke(`${m.area}|${m.d}|${m.r}|${g.n}`, {d:m.d, n:g.n}));   // 今日の休みは、受付の欠勤を自動で押す
+  if(today) offs.filter(g=>!unAdd.some(u=>u.g===g)).forEach(g=>doUke(`${m.area}|${m.d}|${m.r}|${g.n}`, {d:m.d, n:g.n, ...(g.pt ? {pt:1, a:m.area, t:g.t} : {})}));   // 今日の休みは、受付の欠勤を自動で押す（1日2回の人は、その回だけ）
   // 時間変更・追加は、今日も明日から先も、受付の時間を自動で直す・足す（ボス 12-12「受付システムへのシフト追加まで実行しないと、セラピストのアプリ側で出勤情報に反映されなかった」。前は今日だけ）
   DO.rb=Promise.all([DO.rb, ...undo]);   // 前の保存で戻している途中のものも待つ（消してすぐ入れ直したとき、戻すのが後から着いて打ち消さないように）
   if(rt.length) DO.rb.then(()=>{ rt.forEach(([k,v])=>doRt(k, v)); });
   // 管理画面（新しい公式サイト）：どの日でも書く。戻す分を先に、そのあと書く（omRun は1つずつ順に送るので、追い越さない）
   if(omOn()){
-    back.filter(v=>!ch.some(c=>shSame(c.n,v.n) && !c.keep)).forEach(v=>{ const re=v.tb && !ch.some(c=>shSame(c.n,v.n)) && doTDiff(v.t,v.tb);   // re：時間を変えて消した人が、元の時間（tb）で戻った
-      omRun(()=>re ? omPay({...v, t:v.tb}, 'time') : ({...omPay(v,'back'), logs:(v.own && v.own.logs) || DO.ol[v.d+'|'+shNm(omN(v.n))] || []}), omToast(v.n)); });   // 休みから戻った（同じ時間）
-    unAdd.filter(u=>!offs.includes(u.g)).forEach(u=>omRun(()=>omPay({...u.v, n:u.g.n}, 'off'), omToast(u.g.n)));   // 足した人をまた消した
-    rev.filter(v=>!offs.some(g=>shSame(g.n,v.n))).forEach(v=>omRun(()=>omPay({...v, t:v.t0}, 'time'), omToast(v.n)));   // 元の時間に戻した
+    // 休みから戻った（同じ時間）。redo：店を移した・1日2回の片方を違う時間で戻したときは、先に戻してから、そのあと put で直す
+    back.filter(v=>!ch.some(c=>c.bk===v && !c.keep && !c.redo)).forEach(v=>{ const re=v.tb && !ch.some(c=>c.bk===v) && doTDiff(v.t,v.tb);   // re：時間を変えて消した人が、元の時間（tb）で戻った
+      omRun(()=>re ? omPay({...v, t:v.tb}, 'time') : ({...omPay(v,'back'), logs:(v.own && v.own.logs) || DO.ol[omOl(v)] || []}), omToast(v.n)); });
+    unAdd.filter(u=>!offs.includes(u.g)).forEach(u=>omRun(()=>omPay({...u.v, n:u.g.n, ...(u.g.pt ? {pt:1, a:m.area, t:u.g.t} : {})}, 'off'), omToast(u.g.n)));   // 足した人をまた消した（1日2回の人は、その回だけ）
+    // 元の時間（店を移した人は元の店）に戻した。1日2回の人・店を移した人は、今の店と時間を w に
+    rev.filter(v=>!offs.some(g=>shSame(g.n,v.n))).forEach(v=>omRun(()=>omPay({...v, a:v.a0||v.a, t:v.t0, w:v.w ? {a:v.a, t:v.t} : undefined}, 'time'), omToast(v.n)));
     put.forEach(([k,v])=>doOwn(k, v));
   }
   return put.length>0;
@@ -7296,7 +7333,7 @@ function omRun(mk, then){
     const pay=mk(); if(!pay) return;
     let j=null, why='';
     try{ j=await omCall(pay); if(!j.done) why=j.why||'管理画面に書けませんでした'; }catch(e){ why=e.message; }
-    if(j && j.done && pay.op==='off' && (j.logs||[]).length) DO.ol[pay.d+'|'+shNm(pay.n)]=j.logs;
+    if(j && j.done && pay.op==='off' && (j.logs||[]).length) DO.ol[omOl(pay)]=j.logs;
     try{ if(then) then(j, why); }catch(e){ console.error(e); }
   });
   return OM_Q;
@@ -7305,7 +7342,13 @@ const omArea = k => (akAreas().find(z=>z.k===k)||{}).name||'';
 // 管理画面・BOK（受付・予約）へ送る名前：頭の「体：」（体験入店の目印）を外す（2026-12-21 ボス「体：は体験入店の意味だから、セラピスト名に含めないでいいよ」）。
 // シフト作成で管理画面に登録するとき（salon-os の staff/edc_shift/check.py の TRIAL_RE）も外して引いている。画面に出す名前は週間シフトのまま
 const omN = n => String(n||'').replace(/^[\s\u3000]*体[\s\u3000]*[：:][\s\u3000]*/, '');
-const omPay = (v, op) => { const p=rwParse(v.t); return {op, d:v.d, n:omN(v.n), ...(v.uke && v.uke.name ? {full:v.uke.name} : {}), ...(op!=='off' && p ? {area:omArea(v.a), s:p[0], e:p[1]} : {}), ...(op==='time' && v.k==='add' ? {add:true} : {})}; };
+// 1日2回の人（2026-12-25 ボス）：2回目の追加は second:true、片方の時間を変える・店を移すは was（直す前の店と時間）、片方の取り消し（pt）は取り消す出勤の area・s・e を添える。
+// 1日1回で店も変わらない人は今までと同じ中身
+const omPay = (v, op) => { const p=rwParse(v.t), w=op==='time' && v.w && rwParse(v.w.t);
+  return {op, d:v.d, n:omN(v.n), ...(v.uke && v.uke.name ? {full:v.uke.name} : {}), ...((op!=='off' || v.pt) && p ? {area:omArea(v.a), s:p[0], e:p[1]} : {}),
+    ...(op==='time' && v.k==='add' && !w ? {add:true} : {}), ...(op==='time' && v.sec && !w ? {second:true} : {}), ...(w ? {was:{area:omArea(v.w.a), s:w[0], e:w[1]}} : {})}; };
+// 休みで取り消した記録の番号を持つ所（日|名前。1日2回の人の片方は、店と始まりも）
+const omOl = v => v.d+'|'+shNm(omN(v.n))+(v.pt || v.area ? '|'+(v.area || omArea(v.a))+'|'+(v.area ? v.s : (rwParse(v.t)||[''])[0]) : '');
 const omToast = n => (j, why) => { if(!(j && j.done)) toast(`管理画面の${n}さんの出勤を直せませんでした（${why}）。管理画面で確かめてください`, true); };
 // 管理画面の出勤が、受付の朝の取り込みの前（その日の朝7時より前）に直っていたか（受付は 12-17 から管理画面の出勤を取り込む）
 const omBefore = (v, D, d7) => !!((v.own && v.own.at<d7) || (D.own && D.own<d7));
@@ -7327,7 +7370,7 @@ function doOwn(id, v){
 function omItem(v, D, md, tt){
   if(v.own) return null;
   const off=doOff(v), add=v.k==='add';
-  return {k:'own', t:off ? `管理画面（公式サイト）の ${md} の${v.n}さんの出勤を取り消す` : add ? `管理画面（公式サイト）の ${md} に${v.n}さん（${tt}）を足す` : `管理画面（公式サイト）で${v.n}さんの時間を ${tt} に直す`,
+  return {k:'own', t:off ? `管理画面（公式サイト）の ${md} の${v.n}さんの${v.pt ? ` ${doTm(v.t)} の` : ''}出勤を取り消す` : v.a0 ? `管理画面（公式サイト）で${v.n}さんを ${omArea(v.a)}の ${tt} に移す` : add ? `管理画面（公式サイト）の ${md} に${v.n}さん（${tt}${v.sec ? '・2回目' : ''}）を足す` : `管理画面（公式サイト）で${v.n}さんの時間を ${tt} に直す`,
     s:DO.ob[v.id] ? '管理画面に自動で書いています…' : v.ownWhy ? `自動で書けませんでした：${v.ownWhy}` : omOn() ? '管理画面に自動で書きます' : 'この端末は管理画面につないでいません（つないだ端末でルーム割を開くと、自動で書きます）',
     ok:!!D.own, retry:!!v.ownWhy && omOn() && !DO.ob[v.id]};
 }
@@ -7336,19 +7379,26 @@ function omItem(v, D, md, tt){
 // 明日から先は書かない（EDC を CLOSE にすれば受付に入らない。先の日に書くと、取り込みで本人が消えたあと受付の画面に余計な行が出る）。
 // 知らせのトーストは出さない（「消しました」の「元に戻す」を消さないため。結果は後始末の知らせに出る）
 const DO = {busy:{}, rt:{}, ob:{}, ow:{}, ol:{}};   // busy：受付に書いている途中の休み。rt：この端末で受付に時間を書きにいった後始末（同じものを何度も書きにいかない）
+// 1日2回の人の片方の休み（pt）：受付の欠勤に、その回の店と時間を添える（受付は HH:MM。2026-12-25 ボス）
+const rtAt = (v, on) => { const p=on && rwParse(v.t); return p ? {area:omArea(v.a), s:rwHH(p[0]), e:rwHH(p[1])} : {}; };
 async function doUke(id, v){
   DO.busy[id]=1; render();
   let j=null, why='';
-  try{ j=await bokCall('shift.absent', {d:v.d, n:omN(v.n)}); if(!j.done) why=j.why||'受付に書けませんでした'; }
+  try{ j=await bokCall('shift.absent', {d:v.d, n:omN(v.n), ...rtAt(v, v.pt)}); if(!j.done) why=j.why||'受付に書けませんでした'; }
   catch(e){ why=/知らない action/.test(e.message) ? 'BOK がまだ古い版です（v8.09 から自動で押せます）' : e.message; }
   delete DO.busy[id];
   const x=(S.rwOffs||{})[id];
-  if(j && j.done && !j.already && (!x || doBack(x))){ doUkeBack({d:v.d, uke:{name:j.name, prev:j.prev||null}}); render(); return; }   // 待っているあいだに「元に戻す」などで出勤に戻っていたら、受付も戻す
+  if(j && j.done && !j.already && (!x || doBack(x))){ doUkeBack({...v, uke:{name:j.name, prev:j.prev||null}}); render(); return; }   // 待っているあいだに「元に戻す」などで出勤に戻っていたら、受付も戻す
   if(!x){ render(); return; }
   doSave('', o=>{ const y=o[id]; if(!y) return; if(j && j.done){ y.uke={name:j.name, prev:j.prev||null, already:!!j.already}; delete y.ukeWhy; } else y.ukeWhy=why; }, `dashboard: 休みの後始末・受付の欠勤（${v.n}）`);
 }
+// 1日2回の人の、足した回をまた消した：受付のその回だけを取り消す（shift.absent に店と時間を添える。2026-12-25 ボス「2回ある人の、片方を消した → その片方だけ取り消す」）
+async function doUkeOne(v){
+  try{ const j=await bokCall('shift.absent', {d:v.d, n:omN(v.n), ...rtAt(v, true)}); if(!j.done) toast(`受付の${v.n}さんの ${doTm(v.t)} の出勤を取り消せませんでした（${j.why}）。受付の画面で確かめてください`, true); }
+  catch(e){ toast(`受付の${v.n}さんの ${doTm(v.t)} の出勤を取り消せませんでした（${e.message}）。受付で、その回の「この日を欠勤にする」を押してください`, true); }
+}
 async function doUkeBack(v){
-  try{ const j=await bokCall('shift.absent', {d:v.d, undo:{name:v.uke.name, prev:v.uke.prev||null}}); if(!j.done) toast(`受付の欠勤は戻しませんでした（${j.why}）。受付の画面で確かめてください`, true); }
+  try{ const j=await bokCall('shift.absent', {d:v.d, undo:{name:v.uke.name, prev:v.uke.prev||null, ...rtAt(v, v.pt)}}); if(!j.done) toast(`受付の欠勤は戻しませんでした（${j.why}）。受付の画面で確かめてください`, true); }   // 1日2回の人の片方は、その回の店と時間も
   catch(e){ toast(`受付の欠勤を戻せませんでした（${e.message}）。受付で「${v.uke.name}」さんの「自動に戻す」を押してください`, true); }
 }
 // ----- 休みの予約（2026-12-05 社長「明日の森玲の受付システムのタイムテーブルを見ると、すぐに仕事が入っていたんだよね。お客様へのキャンセル連絡が必要ですっていうプロセスも追加しようか」→「予約を自動で調べる」） -----
@@ -7381,7 +7431,8 @@ async function doRt(id, v){
   if(!p) return doSave('', o=>{ if(o[id]) o[id].ukeWhy=`時間を読めません（${v.t}）`; }, `dashboard: シフト変更の後始末・受付（${v.n}）`);
   DO.busy[id]=1; render();
   let j=null, why='';
-  try{ j=await bokCall('shift.retime', {d:v.d, n:omN(v.n), s, e, area:(akAreas().find(z=>z.k===v.a)||{}).name||''}); if(!j.done) why=j.why||'受付に書けませんでした'; }
+  const w=v.w && rwParse(v.w.t);   // 1日2回の人（2026-12-25 ボス）：2回目の追加は second:true、片方の時間を変える・店を移すは was（直す前の店と時間）
+  try{ j=await bokCall('shift.retime', {d:v.d, n:omN(v.n), s, e, area:(akAreas().find(z=>z.k===v.a)||{}).name||'', ...(v.sec && !w ? {second:true} : {}), ...(w ? {was:{area:omArea(v.w.a), s:rwHH(w[0]), e:rwHH(w[1])}} : {})}); if(!j.done) why=j.why||'受付に書けませんでした'; }
   catch(err){ why=/知らない action/.test(err.message) ? 'BOK がまだ古い版です（v8.10 から自動で書けます）' : err.message; }
   delete DO.busy[id];
   const x=(S.rwOffs||{})[id];
@@ -7392,7 +7443,7 @@ async function doRt(id, v){
     else y.ukeWhy=why; }, `dashboard: シフト変更の後始末・受付の時間（${v.n}）`);
 }
 async function doRtBack(v){
-  try{ const j=await bokCall('shift.retime', {d:v.d, undo:{name:v.uke.name, prev:v.uke.prev||null, s:v.uke.s, e:v.uke.e}}); if(!j.done) toast(`受付の時間は戻しませんでした（${j.why}）。受付の画面で確かめてください`, true); }
+  try{ const j=await bokCall('shift.retime', {d:v.d, undo:{name:v.uke.name, prev:v.uke.prev||null, s:v.uke.s, e:v.uke.e, ...(doTwo(v) ? {area:omArea(v.a)} : {})}}); if(!j.done) toast(`受付の時間は戻しませんでした（${j.why}）。受付の画面で確かめてください`, true); }
   catch(err){ toast(`受付の時間を戻せませんでした（${err.message}）。受付で「${v.uke.name}」さんの時間を確かめてください`, true); }
 }
 // ----- EDC の行を出すか（2026-12-18 ボス「EDCへの変更が現状いらなくなったので、これの仕組みについて新しいシステムに適用する最善の形に直そうか」） -----
@@ -7455,10 +7506,12 @@ function doOutR(t0, t){   // 外れた時間 [[始め, 終わり], …]（分。
   return L.filter(x=>x[0]<x[1]);
 }
 // 外れた時間にかかる予約（'14:00〜15:30' の並びから）。受付の予約の時間は 00:00〜23:59 なので、10時より前は24時を足して比べる（BOK の himeTimeToBusinessOffset_ と同じ）
-function doOutHit(L, t0, t){
-  const R=doOutR(t0, t), m=x=>{ const a=/^(\d{1,2}):(\d{2})$/.exec(String(x||'').trim()); if(!a) return null; let h=+a[1]; if(h<10) h+=24; return h*60+ +a[2]; };
+function doOutHit(L, t0, t, R=doOutR(t0, t)){
+  const m=x=>{ const a=/^(\d{1,2}):(\d{2})$/.exec(String(x||'').trim()); if(!a) return null; let h=+a[1]; if(h<10) h+=24; return h*60+ +a[2]; };
   return (L||[]).filter(x=>{ const [a,b]=String(x).split('〜'), s=m(a); let e=m(b); if(s==null) return true; if(e==null || e<=s) e=e==null ? s+1 : e+24*60; return R.some(r=>s<r[1] && e>r[0]); });   // 読めない時間の予約は、かかるものとして出す
 }
+// 休みの後始末で、お客様への連絡が要る予約。1日2回の人の片方の休み（pt）は、その回の時間にかかる予約だけ（2026-12-25 ボス）
+const doYkL = v => { const Y=v.yk; if(!Y) return []; const p=v.pt && rwParse(v.t); return p ? doOutHit(Y.L, '', '', [p]) : Y.L; };
 function doEdc(id){
   const x=(S.rwOffs||{})[id]; if(!x) return; const t=doEdcPrompt({...x, id});
   if(rcHere()){ location.href=deepLink(t); toast('Claude を開きました。Enter を押すと始まります'); return; }
@@ -7474,15 +7527,15 @@ function doItems(v, a){
   const om=omItem(v, D, shMD(v.d)); if(om) L.push(om);   // 管理画面（新しい公式サイト）の出勤を取り消す（自動。書けなかったときだけ残る）
   // 受付：今日の休み。明日より先の休みは、朝の取り込みの前に管理画面の出勤を取り消してあれば受付に入らないので出さない（済んでいないまま今日になったら出す。
   // 受付は 12-17 から EDC ではなく管理画面の出勤を取り込む）。自動で欠勤にできたら（v.uke）、手でやることには出さない（「自動で済んだこと」に出す）
-  if(today && !v.uke && !v.ukeNone && (v.now || !omBefore(v, D, d7))) L.push({k:'uke', t:'受付で「この日を欠勤にする」を押す',
+  if(today && !v.uke && !v.ukeNone && (v.now || !omBefore(v, D, d7))) L.push({k:'uke', t:v.pt ? `受付で ${doTm(v.t)} の出勤の「この日を欠勤にする」を押す` : '受付で「この日を欠勤にする」を押す',
     s:DO.busy[v.id] ? '受付に自動で書いています…' : v.ukeWhy ? `自動で押せませんでした：${v.ukeWhy}` : '受付の画面・お客様の LINE・最短の案内から外れます', ok:!!D.uke});
   if(EDC_AFTERCARE) L.push({k:'edc', t:`EDC の ${shMD(v.d)} の${v.n}さんを CLOSE にする`, ok:!!D.edc});
   if(!today && plan) L.push({k:'rm', t:`部屋割りで ${shMD(v.d)} の${a.name}を確定し直す`, s:'ルーム表から名前を消すため。確定し直すと自動で「済み」になります', ok:re});
   // BOK の配信：今日の休み。明日の休みで、確定し直さないまま今日になったときも（今日のルーム表に名前が残っているため）
   if(today && (v.now || plan && !re)) L.push({k:'bok', t:'BOK の「本日のルーム配信」から名前を外して、公開し直す', s:'まだ公開していなければ、そのまま「済んだ」を押す', ok:!!D.bok});
   // 予約：入っていたら、お客様へのキャンセル連絡（自動で調べる）。入っていなければ出さない。読めなければ、受付で確かめる
-  const Y=v.yk;
-  if(Y){ if(Y.L.length) L.push({k:'cx', t:`お客様へのキャンセル連絡が必要です（${Y.L.length}件：${Y.L.map(x=>x.split('〜')[0]+'〜').join('・')}）`, s:'お客様の名前・連絡先は、受付の予約で見る', b:'連絡した', ok:!!D.cx}); }
+  const Y=v.yk, YL=doYkL(v);
+  if(Y){ if(YL.length) L.push({k:'cx', t:`お客様へのキャンセル連絡が必要です（${YL.length}件：${YL.map(x=>x.split('〜')[0]+'〜').join('・')}）`, s:v.pt ? `${doTm(v.t)} の回にかかる予約です。お客様の名前・連絡先は、受付の予約で見る` : 'お客様の名前・連絡先は、受付の予約で見る', b:'連絡した', ok:!!D.cx}); }
   else L.push({k:'cx', t:'この日の予約を受付で確かめる・入っていたらお客様にキャンセルの連絡', b:'確かめた', ok:!!D.cx,
     s:v.ykWhy ? `自動で調べられませんでした：${v.ykWhy}` : DO.ykWhy[v.id] ? `自動で調べられません：${DO.ykWhy[v.id]}` : '受付の予約を自動で調べています…'});
   return L;
@@ -7491,7 +7544,7 @@ function doItems(v, a){
 function doItemsT(v, a, {today, D, d7, plan, re}){
   const add=v.k==='add', tt=doTm(v.t), md=shMD(v.d), L=[];
   const om=omItem(v, D, md, tt); if(om) L.push(om);   // 管理画面（新しい公式サイト）に時間を書く（自動。書けなかったときだけ残る）
-  if(!v.uke && (!today || v.now || !omBefore(v, D, d7))) L.push({k:'uke', t:add ? `受付の ${md} に${v.n}さん（${tt}）を足す` : `受付で${v.n}さんの時間を ${tt} に直す`,
+  if(!v.uke && (!today || v.now || !omBefore(v, D, d7))) L.push({k:'uke', t:v.a0 ? `受付で${v.n}さんを ${omArea(v.a)}の ${tt} に移す` : add ? `受付の ${md} に${v.n}さん（${tt}${v.sec ? '・2回目' : ''}）を足す` : `受付で${v.n}さんの時間を ${tt} に直す`,
     s:DO.busy[v.id] ? '受付に自動で書いています…' : v.ukeWhy ? `自動で書けませんでした：${v.ukeWhy}` : '受付の画面・お客様の LINE・最短の案内に出る時間です', ok:!!D.uke});
   if(EDC_AFTERCARE) L.push({k:'edc', t:add ? `EDC の ${md} の${v.n}さんに ${tt} を書く` : `EDC の ${md} の${v.n}さんを ${tt} に書き直す`, ok:!!D.edc});
   if(!today && plan) L.push({k:'rm', t:`部屋割りで ${md} の${a.name}を確定し直す`, s:`ルーム表に${add ? '名前と部屋を入れる' : '新しい時間を書く'}ため。確定し直すと自動で「済み」になります`, ok:re});
@@ -7521,11 +7574,11 @@ function doHtml(v, c){   // c：同じ枠の声かけ（無ければ undefined�
     : o.k==='own' && o.retry ? `<span class="dobs"><button type="button" class="btn sm pri" data-act="rw-ownretry" data-id="${id}" title="管理画面にもう一度書きます">もう一度</button>${done(o)}</span>`
     : done(o);
   const row=o=>`<div class="dor${o.ok?' ok':''}${o.k==='edc' && !o.ok?' w2':''}"><span class="dot">${o.ok?ico('check',12):''}</span><span class="tx">${esc(o.t)}${o.s?`<small>${esc(o.s)}</small>`:''}</span>${btn(o)}</div>`;
-  const k=v.k||'off', U=v.uke, tm=k==='time' ? `${doTm(v.t0)} → ${doTm(v.t)}` : k==='add' ? doTm(v.t) : v.t;
-  const O=v.own, Y=v.yk, auto=(k==='off' ? ['シフト整形から消した', 'BOK の空き枠に反映した', O && `管理画面の出勤を取り消した（${O.name}${O.already?'・前から出勤なし':''}）`, U && `受付を欠勤にした（${U.name}${U.already?'・前から欠勤':''}）`, Y && `受付の予約を調べた（${Y.L.length ? Y.L.length+'件' : '入っていない'}）`]
+  const k=v.k||'off', U=v.uke, tm=k==='time' ? (v.a0 ? `${omArea(v.a0)} ${doTm(v.t0)} → ${omArea(v.a)} ${doTm(v.t)}` : `${doTm(v.t0)} → ${doTm(v.t)}`) : k==='add' ? doTm(v.t) : v.t;
+  const O=v.own, Y=v.yk, auto=(k==='off' ? ['シフト整形から消した', 'BOK の空き枠に反映した', O && `管理画面の出勤を取り消した（${O.name}${O.already?'・前から出勤なし':''}）`, U && `受付を欠勤にした（${U.name}${U.already?'・前から欠勤':''}）`, Y && `受付の予約を調べた（${(n=>n ? n+'件' : '入っていない')(doYkL(v).length)}）`]
     : [k==='add' ? 'シフト整形に入れた' : 'シフト整形を直した', 'BOK の空き枠に反映した', O && (O.added ? `管理画面に足した（${O.name}）` : `管理画面の時間を直した（${O.name}${O.already?'・前からその時間':''}）`), U && (k==='add' && U.added ? `受付に足した（${U.name}）` : `受付の時間を直した（${U.name}${U.already?'・前からその時間':''}）`),
       k==='time' && Y && doOut(v.t0, v.t) && `受付の予約を調べた（外れた時間に${(n=>n ? n+'件' : '入っていない')(doOutHit(Y.L, v.t0, v.t).length)}）`]).filter(Boolean).join('・');
-  const head=k==='time' ? [ico('clock',16), 'さんの時間が変わりました'] : k==='add' ? [ico('plus',16), 'さんが出勤に入りました'] : [ico('alert',16), 'さんが休みになりました'];
+  const head=k==='time' ? [ico('clock',16), v.a0 ? 'さんの店が変わりました' : 'さんの時間が変わりました'] : k==='add' ? [ico('plus',16), v.sec ? 'さんが2回目の出勤に入りました' : 'さんが出勤に入りました'] : [ico('alert',16), v.pt ? 'さんの1回分が休みになりました' : 'さんが休みになりました'];
   const note=k==='time' || k==='add' ? (!EDC_AFTERCARE ? (O ? `受付・BOK のマイページ・新しいホームページには、もう入っています。媒体（エステ魂・エステランキングなど）にも30分ほどで自動で入ります` : '')
       : U ? '受付と BOK のマイページの出勤には、もう入っています。EDC は契約の間の控えなので、同じ時間に書いてください' : '')
     : O ? `受付は押さなくてよい：${v.d===rpTm()?'明日':'その日'}の朝に管理画面から取り込むとき、取り消した出勤は入らないため${EDC_AFTERCARE ? '' : '。新しいホームページからはもう外れ、媒体（エステ魂・エステランキングなど）からも30分ほどで外れます'}` : '';
@@ -9911,7 +9964,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:8f6d24742ac6';
+const BUILD = 'AOS_BUILD:0b297094f298';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
