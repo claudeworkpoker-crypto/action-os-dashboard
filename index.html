@@ -7012,7 +7012,7 @@ function rpAkShift(a, x, rows, V){
   const pack=cuts>0 && cuts<=free; let left=pack ? free-cuts : Infinity;
   const o={};
   rows.forEach(w=>{
-    const sl=shSlots(x,w.r); if(!shOn(sl[0]) || !shOn(sl[1]) || shOn(sl[2]) || V.some(v=>v.r===w.r)) return;
+    const sl=shSlots(x,w.r); if(!shOn(sl[0]) || !shOn(sl[1]) || shOn(sl[2]) || V.some(v=>v.r===w.r && !(v.k==='cut' && v.at===undefined))) return;
     const v=g.find(y=>y.r===w.r && y.nx===shNm(sl[0].n)); if(!v) return;
     if(pack ? left<=0 : sl[2].red && filled(sl[2])) return;
     if(pack) left--;
@@ -7031,7 +7031,7 @@ function rpCutPack(x, rows, V, SA={}){   // SA：前の空きのために3列目
   return m;
 }
 function rpWeekTbl(x, a, today, calls, img, only){   // img：Telegram に送る画像用（「今日」の色と文字を出さない・「空き」を点滅させない）。only：空き部屋だけ（社長 12-07）
-  const V=calls.filter(v=>v.d===x.d);   // 休みで空いた枠
+  let V=calls.filter(v=>v.d===x.d);   // 休みで空いた枠・時間を短くして空いた枠
   const hc=(r,j)=>!img && RP.hit && RP.hit.has(`${a.k}|${x.d}|${r}|${j}`) ? ' rfhit' : '';   // 名前の検索で当たったマス
   const AC=!img && x.tab && x.d>=today ? akCells(a, x) : {};   // 空き枠（画像には出さない）
   const P=rpPlan(a,x.d), next=x.d>today, used=rpUsed(P), C=x.tab ? P.rows.map(w=>next ? rpCheck(P,w) : {room:P.map[w.r]||'', bad:[]}) : [];
@@ -7043,6 +7043,7 @@ function rpWeekTbl(x, a, today, calls, img, only){   // img：Telegram に送る
   // 空き部屋だけ：日付の横の「空き」と同じ決まり（akGaps。前後の人と1時間ずつあけて3時間以上。誰もいない段も）で空きのある段と、休みで空いた「空き」のマスがある段
   const G=only ? akGaps(a, x.d, x.d===today ? akHour() : 0) : null, rows=rpSort(P,V).filter(w=>!only || V.some(v=>v.r===w.r) || G && G.some(g=>g.r===w.r));
   const none=only && !rows.length ? msg(G ? '空き部屋なし' : '前の日のシフトが読めないので、空きを数えられません') : '';
+  if(!only && V.some(v=>v.over) && !rpCutPack(x, rows, V)) V=V.map(v=>v.over ? {...v, at:undefined} : v);   // カットの人を回す場所が足りない日は、3列目の「空き」を出さない（カットの人が見えなくならないように）
   const SA=!img && !only && x.tab && x.d>=today ? rpAkShift(a, x, rows, V) : {};   // 段の中の前の空き（社長 12-15）
   const CP=only ? null : rpCutPack(x, rows, V, SA);   // カットの人を3列目に上から詰める（「空き部屋だけ」のときは今までどおり）
   return `<table class="${x.d<today?'past':''}">${th}<tbody>${none}${rows.map(w=>{
@@ -7051,11 +7052,11 @@ function rpWeekTbl(x, a, today, calls, img, only){   // img：Telegram に送る
     return `<tr><td class="rm ${cls}">${on ? esc(c.room)||(next?'未':'') : V.some(v=>v.r===w.r) && P.saved ? esc(P.saved.map[w.r]||'') : ''}${sel}</td>${(w.r in SA ? [{ak:SA[w.r]}, ...shSlots(x,w.r).slice(0,2)] : shSlots(x,w.r)).map((o,j)=>{
       if(o.ak) return `<td class="n akv" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}" title="空き枠（3時間以上入れる時間）。見せ方だけ、この段の人を1列ずつ右へずらしています">空き</td><td class="t akv" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">${esc(o.ak)}</td>`;
       if(w.r in SA){ const k=(o.bg?' pt':'')+hc(w.r,j-1), at=`data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"${o.bg?` style="background:${o.bg}"`:''}`; return `<td class="n${k}" ${at}>${esc(o.n)}</td><td class="t${k}" ${at}>${esc(o.t)}</td>`; }
-      const pk=CP && (w.r+'|'+j) in CP ? CP[w.r+'|'+j] : undefined;
+      const vc=V.find(v=>v.r===w.r && v.at===j);
+      const pk=!vc && CP && (w.r+'|'+j) in CP ? CP[w.r+'|'+j] : undefined;
       if(pk===null) return `<td class="n" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"></td><td class="t" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}"></td>`;   // いたカットの人は、上へ詰めた
       if(pk){ const q=pk.o, k=`${q.bg?' pt':''} cut${hc(pk.r,pk.j)}`, at=`data-act="sh-edit" data-d="${x.d}" data-r="${pk.r}" title="カット（シフト整形では${pk.r+1}段目。押すとその段を直せます）"${q.bg?` style="background:${q.bg}"`:''}`;
         return `<td class="n${k}" ${at}>${esc(q.n)}</td><td class="t${k}" ${at}>${esc(q.t)}</td>`; }
-      const vc=V.find(v=>v.r===w.r && v.at===j);
       const vk=img ? 'vac' : 'vac blink';   // 画面ではゆっくり点滅（社長 12-07）。Telegram の画像は止めたまま
       if(vc) return `<td class="n ${vk}" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">空き</td><td class="t ${vk}" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">${esc(vc.gt||'')}</td>`;
       const g=AC[w.r+'|'+j]; if(g) return `<td class="n akv" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}" title="空き枠（3時間以上入れる時間）">空き</td><td class="t akv" data-act="sh-edit" data-d="${x.d}" data-r="${w.r}">${esc(g)}</td>`;
@@ -7079,21 +7080,51 @@ function rcAdd(m, vals, keep=[]){   // keep：ほかの段へ移した人（空�
   const gone=was.filter(o=>!o.red && !now.includes(o.n) && !keep.some(k=>shSame(k,o.n))), came=now.filter(n=>!was.some(o=>o.n===n)), on=rcOn(m.d);
   const add=gone.slice(came.length).map(o=>({a:m.area, d:m.d, r:m.r, j:o.j, n:o.n, t:o.t, left:on.filter(y=>y.a===m.area && y.r===m.r).map(y=>y.n), same:on.filter(y=>shSame(y.n,o.n)).length, done:{}}));
   const key=`${m.area}|${m.d}|${m.r}|`, old=came.length>gone.length ? Object.keys(S.rwCalls||{}).filter(k=>k.startsWith(key)).slice(0, came.length-gone.length) : [];   // 埋まった枠の分は片づける
+  const sh=rcShort(m, was, gone); old.push(...sh.drop);
+  sh.add.forEach(v=>add.push({...v, left:on.filter(y=>y.a===m.area && y.r===m.r).map(y=>y.n), same:on.filter(y=>shSame(y.n,v.n)).length}));
   if(add.length || old.length) rcSave('', o=>{ old.forEach(k=>delete o[k]); add.forEach(v=>{ o[key+v.n]=v; }); }, `dashboard: ルーム割の空いた枠（${shMD(m.d)}）`);
+}
+// 時間を短くして空いた枠（2026-12-30 ボス。12/30 B304 の望月さんを 18.5-3 → 18.5-23 にして 24-6 が空いたのに、声かけが出なかった → 札と表の「空き」のマスを両方出す）
+// 出勤のまま時間が短くなり、その人のすぐ後ろ（終わりを早めた）か前（始まりを遅くした）の空き枠（akGaps）が3時間以上増えたとき、k:'cut' で覚える。t0：前の時間。
+// 番号は時間変更の後始末と同じなので、知らせは1枚にまとまる。同じ保存で消えた人がいれば、そちらの「空いた枠」にまかせる
+const rcSide = (G, r, n) => ['pv','nx'].map(k=>(G||[]).find(g=>g.r===r && shSame(g[k],n)));   // その人の [後ろの空き, 前の空き]
+function rcShort(m, was, gone){
+  const a=akAreas().find(z=>z.k===m.area), x=a && shpDayOf(a,m.d); if(!x || !x.tab || !x.cells[m.r]) return {add:[], drop:[]};
+  const sl=shSlots(x,m.r), h=m.d===rpToday() ? akHour() : 0, len=g=>g ? g.e-g.s : 0;
+  const slots=[0,1,2].map(j=>{ const n=String(m.was[2*j]??''), c=m.bg0 ? null : sl.find(o=>shSame(o.n,n)); return {n, t:String(m.was[2*j+1]??''), red:!!m.red[j], bg:m.bg0 ? shBg(m.bg0[2*j])||shBg(m.bg0[2*j+1]) : c ? c.bg : ''}; });
+  const G0=akGaps(a, m.d, h, {a:a.k, d:m.d, r:m.r, slots}), G1=akGaps(a, m.d, h), out={add:[], drop:[]}; if(!G0 || !G1) return out;
+  sl.forEach((o,j)=>{
+    const n=shNm(o.n), b=n && !o.red && was.find(w=>!w.red && shSame(w.n,n)), p=b && rwParse(b.t), q=b && rwParse(o.t); if(!p || !q) return;
+    const A=rcSide(G0,m.r,n), B=rcSide(G1,m.r,n), id=`${m.area}|${m.d}|${m.r}|${n}`, old=(S.rwCalls||{})[id];
+    const i=gone.length ? -1 : [q[1]<p[1], q[0]>p[0]].findIndex((v,k)=>v && len(B[k])-len(A[k])>=3);
+    if(i>=0) out.add.push({k:'cut', a:m.area, d:m.d, r:m.r, j, n, t:rwCleanTime(o.t), t0:b.t, done:A[i] && old ? old.done||{} : {}, ...(A[i] && old && old.line ? {line:old.line} : {})});   // もう空いていた枠が広がっただけなら、声をかけた印は残す
+    else if(old && old.k==='cut' && !B[0] && !B[1]) out.drop.push(id);   // 時間を戻して空きが無くなった
+  });
+  return out;
 }
 // 同じ日のほかの空いた枠（ほかの店も）で、もう声かけ済みの人か（2026-12-07 社長。LINE の窓では、はじめから印を付けない）
 const rcOth = (id, d, n) => Object.entries(S.rwCalls||{}).some(([k,w])=>k!==id && w && w.d===d && Object.keys(w.done||{}).some(m=>(w.done||{})[m] && shSame(m,n)));
-function rcList(a){
+// all：カットの人がいなくて声をかける相手がいない「時間を短くした枠」も返す（表の「空き」のマス用）
+function rcList(a, all){
   const t=rpToday();
   return Object.entries(S.rwCalls||{}).filter(([,v])=>v && v.a===a.k && v.d>=t).map(([id,v])=>{
     const x=shpDayOf(a,v.d); if(!x || !x.tab || !x.cells[v.r]) return null;
     const on=rcOn(v.d), left=v.left||[]; if(on.some(o=>o.a===a.k && o.r===v.r && !left.includes(o.n)) || on.filter(o=>shSame(o.n,v.n)).length>(v.same||0)) return null;
-    const p=rwParse(v.t), seen={}, c=[];
-    const sl=shSlots(x,v.r), at=[v.j,0,1,2].find(j=>!shNm(sl[j].n));
+    const sl=shSlots(x,v.r), seen={}, c=[], cut=v.k==='cut';
+    let p=rwParse(v.t), at=[v.j,0,1,2].find(j=>!shNm(sl[j].n)), cg=null, now='', over=false;
+    if(cut){   // 時間を短くした枠：その人がまだその段にいて、前か後ろに3時間以上の空きがあるあいだだけ出す。両方あれば長いほう
+      const k=sl.findIndex(o=>!o.red && shSame(o.n,v.n)); if(k<0) return null;
+      const [f,b]=rcSide(akGaps(a, v.d, v.d===t ? akHour() : 0), v.r, v.n), q0=rwParse(v.t0), q=rwParse(sl[k].t);
+      const L=[q0 && q && q[1]<q0[1] && f && [f,k+1], q0 && q && q[0]>q0[0] && b && [b,k-1]].filter(Boolean).sort((y,z)=>(z[0].e-z[0].s)-(y[0].e-y[0].s)); if(!L.length) return null;
+      cg=L[0][0]; p=[cg.s*60, cg.e*60]; now=rwCleanTime(sl[k].t);
+      // 「空き」を出す列：その人のすぐ隣。3列目にカットの人がいるときは、その人をほかの段の3列目へ回して出す（over。rpWeekTbl）。出勤の人がいる列には出さない
+      const j=L[0][1], o=sl[j], full=o && !!(shNm(o.n) || String(o.t).trim());
+      over=!!(full && o.red && j===2); at=o && (!full || over) ? j : undefined;
+    }
     // 空きのマスの時間（社長 12-07）：その列の空き時間（BOK の空き枠と同じ決まり。前後の人と1時間ずつあけて3時間以上）。
     // 空きの列のすぐ後ろの出勤の人の前の空き（後ろに人がいなければ、いちばん後ろの空き）。見つからなければ、休んだ人の時間
     const nx=at===undefined ? '' : (sl.slice(at+1).find(o=>shNm(o.n) && !o.red)||{}).n, hs=h=>h>=24 ? h-24 : h;
-    const g=at===undefined ? null : (akGaps(a, v.d, v.d===t ? akHour() : 0)||[]).find(y=>y.r===v.r && y.nx===(nx ? shNm(nx) : ''));
+    const g=cut ? cg : at===undefined ? null : (akGaps(a, v.d, v.d===t ? akHour() : 0)||[]).find(y=>y.r===v.r && y.nx===(nx ? shNm(nx) : ''));
     // その日もう出勤している人は、出勤の時間が空いている枠と前後1時間あけて重ならないときだけ声をかける（社長 12-11。
     // 12/11 D105 の空き 21:00~6:00 に、F402 で 11-18 に出勤していて 21-5 がカットだった乙ノ井さんが出ていなかった。前は、その日もう出勤している人には声をかけなかった）
     const W=g ? [g.s*60, g.e*60] : p, free=b=>!!(W && b && (b[1]+60<=W[0] || W[1]+60<=b[0]));
@@ -7103,9 +7134,9 @@ function rcList(a){
       seen[n]=1;
       const q=rwParse(o.t); c.push({n, t:o.t.trim(), ov:p && q ? Math.max(0, Math.min(p[1],q[1])-Math.max(p[0],q[0])) : 0, done:!!(v.done||{})[n], oth:rcOth(id, v.d, n), wk:busy.map(y=>rcWk(y, a, v.d)).join('・')});
     }));
-    if(!c.length) return null;
+    if(!c.length && !(all && cut)) return null;
     c.sort((y,z)=>z.ov-y.ov || (z.t===v.t)-(y.t===v.t));
-    return {...v, id, c, at, gt:g ? `${hs(g.s)}-${hs(g.e)}` : rwCleanTime(v.t), gf:!!g};
+    return {...v, ...(cut ? {t:now, over} : {}), id, c, at, gt:g ? `${hs(g.s)}-${hs(g.e)}` : rwCleanTime(v.t), gf:!!g};
   }).filter(Boolean).sort((v,w)=>v.d<w.d?-1:v.d>w.d?1:v.r-w.r);
 }
 // 声をかける人の並びと「LINEで声かけ」（休みの後始末の知らせの下にも、そのまま出す）
@@ -7134,7 +7165,7 @@ function rcBody(v){
 function rcHtml(v){
   const s=rpSaved(v.d, (bk('shift').data.areas||[]).find(a=>a.k===v.a)), room=s && s.map[v.r] || '';
   const fin=rcFin(v);
-  return `<div class="rcb${fin?' fin':''}"><div class="rch">${fin ? ico('check',16)+rpMD(v.d)+esc(v.n)+'さんの枠　声かけ済み・返事待ち' : ico('phone',16)+rpMD(v.d)+esc(v.n)+'さんの枠が空きました'}<small>${esc([room,v.t].filter(Boolean).join('　'))}</small></div>${rcBody(v)}<button type="button" class="rcx" data-act="rw-callx" data-id="${esc(v.id)}" aria-label="この知らせを消す" title="この知らせを消す">${ico('x',16)}</button></div>`;
+  return `<div class="rcb${fin?' fin':''}"><div class="rch">${fin ? ico('check',16)+rpMD(v.d)+esc(v.n)+'さんの枠　声かけ済み・返事待ち' : ico('phone',16)+rpMD(v.d)+esc(v.n)+(v.k==='cut' ? 'さんの時間が短くなり、枠が空きました' : 'さんの枠が空きました')}<small>${esc([room,v.t].filter(Boolean).join('　'))}</small></div>${rcBody(v)}<button type="button" class="rcx" data-act="rw-callx" data-id="${esc(v.id)}" aria-label="この知らせを消す" title="この知らせを消す">${ico('x',16)}</button></div>`;
 }
 // 名前を押して「声かけ済み」を付け外しする。外した人は、LINE で送った記録からも消す（送れなかった人）
 function rcTap(id, n){
@@ -7796,14 +7827,14 @@ function rpWeek(c){
   const only=!!RP.akOnly, akb=`<button type="button" class="btn sm${only?' pri':''}" data-act="rw-akonly" aria-pressed="${only}" title="${only?'押すと全部の段に戻ります':'3時間以上入れる時間がある段と、休みで空いた段だけを出します'}">${ico('filter',15)}空き部屋だけ</button>`;
   const wk=`<div class="shsegs">${ws.length>1 ? rpSeg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk])) : ''}${akb}${allb}${tg}</div>`
     +(only ? '<div class="hint" style="margin:0 0 10px">空き部屋だけを表示しています（3時間以上入れる時間がある段と、休みで空いた「空き」のある段。過ぎた日は出しません）。もう一度「空き部屋だけ」を押すと、全部の段に戻ります。</div>' : '');
-  const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><span><b class="akl">空き</b>日付の横：前後の人と1時間あけて、3時間以上入れる時間（緑なら BOK に出ている）</span><span><b class="vacl">空き</b>表の中：その部屋の空いている時間（3時間以上入れる時間・休みで空いた枠＝声かけ）。人の前の空きは、その段の人を1列右にずらして見せる（シフト整形はそのまま）。3列目がカットで埋まっている日は、日付の横だけ</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）。3列目に足した人が同じ段の人と前後1時間あかないときは、1時間あく段へ移します<br>日付を押す：その日の部屋割りを開いて、確定する（今日は見る・印刷だけ）</div></div>`;
+  const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><span><b class="akl">空き</b>日付の横：前後の人と1時間あけて、3時間以上入れる時間（緑なら BOK に出ている）</span><span><b class="vacl">空き</b>表の中：その部屋の空いている時間（3時間以上入れる時間・休み・時間を短くして空いた枠＝声かけ）。人の前の空きは、その段の人を1列右にずらして見せる（シフト整形はそのまま）。3列目がカットで埋まっている日は、日付の横だけ</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）。3列目に足した人が同じ段の人と前後1時間あかないときは、1時間あく段へ移します<br>日付を押す：その日の部屋割りを開いて、確定する（今日は見る・印刷だけ）</div></div>`;
   // 休み・時間変更・出勤の追加の後始末（EDC・受付など、ルーム割の外で手でやること）は、開いているエリアを問わず全部のエリアの分を出す（ボス 12-12「柏のタブを開いた時にしか表示されないと漏れる」）。
   // 休みの後始末があれば、同じ枠の声かけはその下にまとめる。声かけだけの知らせは、今までどおり開いているエリアの分だけ
-  const calls=rcList(a), offs=(akAreas().length ? akAreas() : [a]).flatMap(z=>{ const cz=z.k===a.k ? calls : rcList(z); return doList(z).map(v=>[v, cz.find(c=>c.id===v.id)]); }), oid=new Set(offs.map(([v])=>v.id));
+  const callsT=rcList(a,true), calls=callsT.filter(v=>v.c.length), offs=(akAreas().length ? akAreas() : [a]).flatMap(z=>{ const cz=z.k===a.k ? calls : rcList(z); return doList(z).map(v=>[v, cz.find(c=>c.id===v.id)]); }), oid=new Set(offs.map(([v])=>v.id));
   const cards=[...offs.map(([v,c])=>[v, doHtml(v, c)]), ...calls.filter(c=>!oid.has(c.id)).map(v=>[v, rcHtml(v)])]
     .sort(([v],[w])=>v.d<w.d?-1:v.d>w.d?1:(v.a&&v.a!==a.k?1:0)-(w.a&&w.a!==a.k?1:0)||v.r-w.r).map(x=>x[1]).join('');
   const ds=only ? w.days.filter(x=>x.d>=d.today) : w.days;
-  RPC={}; const tb=ds.length ? ds.map(x=>rpWeekTbl(x,a,d.today,calls,false,only)).join('') : '<div class="hint">この週は、もう過ぎた日だけです。</div>'; RPC=null;
+  RPC={}; const tb=ds.length ? ds.map(x=>rpWeekTbl(x,a,d.today,callsT,false,only)).join('') : '<div class="hint">この週は、もう過ぎた日だけです。</div>'; RPC=null;
   return `${wk}${akHtml()}${cards}<div class="rpwk"><div class="rpsh">${tb}${lg}</div></div>`;
 }
 const rpSeg = items => `<div class="vseg sm" role="tablist">${items.map(([act,k,v,l,on])=>`<button type="button" role="tab" class="${on?'on':''}" data-act="${act}" data-${k}="${v}" aria-selected="${on}">${l}</button>`).join('')}</div>`;
@@ -8142,7 +8173,7 @@ async function rwPrint(ok){
 // 店・週の表の中身（Telegram に送る画像。読んだ時刻と「今日」の色は出さない。右下の見方の欄は枠だけ＝2026-12-05 社長「ここはいらんわ」「枠は普通にあっていいんだけど、中身は空欄でいい」「送信される画像の参考にして」）
 // 前は同じ組み方で「PDFで保存」もあった（12-05 に足して、同じ日に外した。社長「PDFで保存のボタンはいらないよ。Telegramに送るで目的を完結できちゃうから」）
 function rpWeekInner(a, w){
-  const s=bk('shift'), calls=rcList(a), d0=w.days[0].d, d1=w.days[w.days.length-1].d;
+  const s=bk('shift'), calls=rcList(a).filter(v=>v.k!=='cut'), d0=w.days[0].d, d1=w.days[w.days.length-1].d;
   RPC={}; const tb=w.days.map(x=>rpWeekTbl(x,a,(s.data||{}).today,calls,true)).join(''); RPC=null;
   return `<div class="shpdfh"><b>週間シフト</b><span class="ar">${esc(a.name)}</span><span>${esc(shpDateJa(d0))}〜${esc(shpDateJa(d1))}</span></div><div class="rpsh">${tb}<div class="rplg"></div></div>`;
 }
@@ -9972,7 +10003,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:48c4b209bec7';
+const BUILD = 'AOS_BUILD:78b3b72a319c';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
