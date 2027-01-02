@@ -4426,7 +4426,14 @@ function shOrder(vals, red, at){
 // ・移せる段が無ければ、その段のまま保存する。窓には保存の前から知らせを出す（知らせの「○段目へ移す」は「スプシに保存」と同じ）。もう重なったまま保存してある段も、開いて保存すれば移る。
 // ・先に移す先の段を書き、次に元の段を書く（その人がいったん両方にいる形にして、元の段に「空いた枠」（声かけ）や「休み」の後始末を作らないため）。
 // ・変更履歴には2つの段をまとめて「段を移した」で残し、「戻す」で2つの段をまとめて戻す。
-// ・見るのは3列目の人だけ（1・2列目どうしの重なりは、今までどおり部屋割りの「時間が重なっています」の知らせだけ）。
+// ・2027-01-02 ボス「桜の終了時間を延長したんだけど、この場合は一色を羽衣の後ろに動かすべきじゃない？それ勝手にやってくれるようにして」：1・2列目どうしも見る（前は3列目の人だけ）。
+//   起きたこと：1/7 北千住8段目（桜 12-20｜一色 21-4）の桜を 12-3 に延ばすと、2列目の一色が重なったまま残った。7段目（羽衣 12-20）の後ろが空いていた。
+//   動かす人（shMvWho）：この保存で新しく足した人がいればその人、いなければ始まりが遅いほう（後ろの人）。その人に移せる段が無ければ、もう1人。
+//   動かさない人：店泊（水色）・出稼ぎ（✈️）の人（前の日・次の日と同じ部屋なので）と、今日もう始まっている人。
+//   時間が重なっていれば、開いて保存するだけでも移す。重なってはいないが1時間あいていないだけの組は、この保存で直した・足した人がいるときだけ（前からそうしてある段を、別の直しのついでに動かさない）。
+//   今日の分で、前からこの段にいた人は、ルームの連絡が済んでいるので「スプシに保存」では移さず、知らせの「○段目へ移す」を押したときだけ移す（ask）。
+//   移す先は、人がいる段を先に見る（まる1日空いている段は、なるべく残す）。
+// ・移す先（3列目の人も同じ）：NGルーム・固定ルームに反する段（部屋が決まっている段はその部屋、まだなら一緒に入れる部屋が1つも無い段）と、店泊の人が朝まだ寝ている段は飛ばす（shMvRoom・shMvBed）。
 // ・2026-12-15 社長：「1分でも重なる」を「前後1時間あかない（入れ替わりの1時間。重なるときも含む）」に変えた（SH_GAP）。移す先も、出勤の人全員と前後1時間あく段。
 //   起きたこと：12/19 北千住3段目の3列目に 田中 12-13 を足すと、四季 13-19 と重なってはいないので移されず、時間順に並べ替えて「田中｜四季｜新山」（あき0分）になった。
 //   直したあとなら、上から見て 小野田 14-20 の前があく4段目（F403）へ移る（社長「田中を配置するのであれば、小野田の前か樋口の前になるはず」）。
@@ -4435,17 +4442,41 @@ const shOn = o => !o.red && !!(shNm(o.n) || String(o.t).trim());   // 出勤の�
 const shHit = (p, q) => p[0]<q[1] && q[0]<p[1];   // 時間が1分でも重なる
 const SH_GAP = 60;   // 同じ段の入れ替わりにあける分（1時間。salon-os の weekly_check.py room の①・空き枠の「前後1時間」と同じ）
 const shNear = (p, q) => p[0]<q[1]+SH_GAP && q[0]<p[1]+SH_GAP;   // 前後1時間あかない（重なるときも含む）
-// 窓の中身から、移す案を作る。null＝移さない／{n, t, hit:重なる人, to:-1＝移せる段が無い}／{…, to:段, col:入る列, names:移す先の人, swap:入れ替えるカットの人, before:移す先の今, body:BOK に渡す中身}
+// 動かす人の候補（先に試す順）[{c:列, n, t, p, hit:近すぎる人, no:動かさない訳（'stay' 店泊・出稼ぎ／'on' もう始まっている）, ask:ボタンを押したときだけ}]
+function shMvWho(m){
+  const D=m.draft, f=k=>String(D[k]??'').trim(), on=[0,1,2].filter(j=>!D['c'+j] && (f('n'+j) || f('t'+j))).map(j=>({c:j, n:f('n'+j), t:f('t'+j), p:rwParse(f('t'+j))}));
+  const at=j=>on.find(o=>o.c===j), ok=o=>!!o && !!shNm(o.n) && !!o.p, z=at(2), x=at(0), y=at(1);
+  if(ok(z)){ const hit=on.filter(o=>o!==z && o.p && shNear(z.p,o.p)); if(hit.length) return [{...z, hit}]; }   // 3列目の人（社長 12-12）
+  if(!ok(x) || !ok(y) || shSame(x.n,y.n) || !shNear(x.p,y.p)) return [];
+  const was=[0,1,2].filter(j=>!m.red[j] && shNm(m.was[2*j])).map(j=>({j, n:m.was[2*j], t:m.was[2*j+1]})), old=o=>was.find(w=>shSame(w.n,o.n)), chg=o=>{ const w=old(o); return !w || doTDiff(w.t,o.t); };
+  if(!shHit(x.p,y.p) && !chg(x) && !chg(y)) return [];
+  const today=m.d===rpToday(), now=(Date.now()-Date.parse(rpToday()+'T00:00:00+09:00'))/6e4;
+  const stay=o=>{ const w=old(o); return /✈|🛫/.test(o.n) || !!(w && m.bg0 && shBlue(shBg(m.bg0[2*w.j])||shBg(m.bg0[2*w.j+1]))); };
+  return [x,y].map(o=>({...o, hit:[o===x ? y : x], add:!old(o), no:stay(o) ? 'stay' : today && o.p[0]<=now ? 'on' : '', ask:today && !!old(o)})).sort((u,v)=>v.add-u.add || v.p[0]-u.p[0]);
+}
+// その人を r 段目に入れて、固定・NG に反しないか。部屋が決まっている段（確定・選びかけ・泊まる人の部屋）はその部屋で、まだの段は、一緒に入れる部屋が1つでもあるかで見る。条件が読めていなければ見ない
+function shMvRoom(P, n, r){
+  const w=P && P.rows[r], who=rpWho(n), q={cond:['many','none','empty'].includes(who.e) ? null : rpCondOf(who.n)}; if(!w || !q.cond) return true;
+  const room=((P.draft||P.saved) && P.map[r]) || w.prevRoom;
+  return room ? !rpBad(q, room, P.rooms) : !P.rooms.length || P.rooms.some(k=>!rpBad(q, k, P.rooms) && rpCan(w, k, P.rooms));
+}
+// 前の日から泊まっている人（o）が、まだ寝ている朝か（p がその人の始まりより前に始まる）
+const shMvBed = (d, o, p) => { const q=rwParse(String(o.t).trim()); return !!q && p[0]<q[0] && (shBlue(o.bg) || /✈/.test(o.n)) && akAreas().some(b=>akPpl(b, shAdd(d,-1)).some(v=>v.stay && !(v.e<24) && shSame(v.n,o.n))); };
+// 窓の中身から、移す案を作る。null＝移さない／{c:今の列, n, t, hit:重なる人, no, ask, to:-1＝移せる段が無い}／{…, to:段, col:入る列, names:移す先の人, swap:入れ替えるカットの人, before:移す先の今, body:BOK に渡す中身}
 function shMvPlan(m){
   if(!m || m.type!=='shedit') return null;
-  const D=m.draft, f=k=>String(D[k]??'').trim(), n=f('n2'), t=f('t2'), p=rwParse(t);
-  if(D.c2 || !shNm(n) || !p) return null;
-  const hit=[0,1].filter(j=>!D['c'+j] && (f('n'+j) || f('t'+j))).map(j=>({n:f('n'+j), t:f('t'+j)})).filter(o=>{ const q=rwParse(o.t); return q && shNear(p,q); });
-  if(!hit.length) return null;
-  const base={n, t, hit, to:-1}, x=shDayX(m.area, m.d), a=akAreas().find(z=>z.k===m.area); if(!x || !a) return base;
-  for(let r=0; r<x.cells.length; r++){
+  const C=shMvWho(m); if(!C.length) return null;
+  const x=shDayX(m.area, m.d), a=akAreas().find(z=>z.k===m.area); let P=null, v0=null;
+  if(x && a){ try{ P=rpPlan(a, m.d); }catch(e){ console.warn('部屋の条件を見られませんでした', e); } }
+  for(const o of C){ const v=shMvTo(m, o, x, a, P); if(v.to>=0) return v; v0=v0||v; }
+  return v0;
+}
+function shMvTo(m, o, x, a, P){
+  const {c, n, t, p, hit}=o, base={c, n, t, hit, no:o.no||'', ask:!!o.ask, to:-1}; if(!x || !a || o.no) return base;
+  const rs=x.cells.map((_,r)=>r), emp=r=>shSlots(x,r).some(shOn) ? 0 : 1; if(c<2) rs.sort((u,v)=>emp(u)-emp(v) || u-v);   // 1・2列目の人は、人がいる段から
+  for(const r of rs){
     const sl=shSlots(x,r), on=sl.filter(shOn);
-    if(r===m.r || shOn(sl[2]) || on.some(o=>{ const q=rwParse(String(o.t).trim()); return !q || shNear(p,q) || shSame(o.n,n); })) continue;
+    if(r===m.r || shOn(sl[2]) || on.some(o=>{ const q=rwParse(String(o.t).trim()); return !q || shNear(p,q) || shSame(o.n,n) || shMvBed(m.d,o,p); }) || !shMvRoom(P,n,r)) continue;
     const cur=rlRow(m.area, m.d, r); if(!cur) continue;
     const v=cur.v.map(s=>s.trim()), red=cur.red.slice(), fc=cur.fc && cur.fc.slice(), bg=cur.bg && cur.bg.slice();
     let j=[0,1,2].find(k=>!v[2*k] && !v[2*k+1]), swap=null;
@@ -4466,11 +4497,15 @@ function shMvHtml(m){
   const v=shMvPlan(m); if(!v) return '';
   const who=`${esc(v.n)} ${esc(v.t)}`, hit=v.hit.map(o=>`${esc(o.n)} ${esc(o.t)}`).join('・');
   const p=rwParse(v.t), why=v.hit.some(o=>{ const q=rwParse(o.t); return q && p && shHit(p,q); }) ? 'と時間が重なっています' : 'との入れ替わりが1時間あいていません';
-  if(v.to<0) return `<div class="bkwarn shmv">${ico('alert',14,'lead')}${who} は、${hit} ${why}。前後1時間あく段が無いので、保存してもこの段のままです（カットに戻すか、時間を直してください）。</div>`;
-  return `<div class="bkwarn shmv">${ico('alert',14,'lead')}${who} は、${hit} ${why}。保存すると、${v.to+1}段目（${esc(v.names)}）の${v.col+1}列目へ移します${v.swap?`。${v.to+1}段目の3列目にいるカットの${esc(shNm(v.swap.n))}さんは、この段の3列目へ入れ替えます`:''}。<div class="shmvb"><button type="button" class="btn sm pri" data-act="sh-save" ${m.saving?'disabled':''}>${v.to+1}段目へ移す</button></div></div>`;
+  const box=h=>`<div class="bkwarn shmv">${ico('alert',14,'lead')}${who} は、${hit} ${why}。${h}</div>`;
+  if(v.no) return box(`${v.no==='stay' ? '店泊・出稼ぎの人は前の日や次の日と同じ部屋なので' : 'もう始まっているので'}、自動では移しません。保存してもこの段のままです（時間を直すか、もう1人のほうを別の段へ入れてください）。`);
+  if(v.to<0) return box('前後1時間あいて入れる段が無いので、保存してもこの段のままです（カットに戻すか、時間を直してください）。');
+  const go=`${v.to+1}段目（${esc(v.names)}）の${v.col+1}列目へ移します${v.swap?`。${v.to+1}段目の3列目にいるカットの${esc(shNm(v.swap.n))}さんは、この段${v.c===2?'の3列目':''}へ入れ替えます`:''}。`;
+  const ar=v.c<2 && akAreas().find(z=>z.k===m.area), re=ar && rpSaved(m.d, ar) ? (v.ask ? '部屋が変わるので、本人への連絡と、受付のルームの直しもしてください。' : 'この日は部屋を確定してあるので、移したあと部屋割りで確定し直してください。') : '';
+  return box(`${v.ask ? '今日の分なので、「スプシに保存」だけでは移しません。下のボタンを押すと、保存して' : '保存すると、'}${go}${re}<div class="shmvb"><button type="button" class="btn sm pri" data-act="sh-mv" ${m.saving?'disabled':''}>${v.to+1}段目へ移す</button></div>`);
 }
-const shMvShow = () => { const el=document.querySelector('[data-shmv]'); if(el && S.modal && S.modal.type==='shedit') el.innerHTML=shMvHtml(S.modal); };
-// 移す先の段を書く（shSave の始めに呼ぶ）。だめなら窓に訳を出して false。書けたら、窓の3列目を入れ替えたカットの人か空にして true（保存中のまま返す）
+const shMvShow = () => { const el=document.querySelector('[data-shmv]'); if(!el || !S.modal || S.modal.type!=='shedit') return; const h=shMvHtml(S.modal); if(el._h!==h){ el._h=h; el.innerHTML=h; } };   // 同じ中身なら書き直さない（「○段目へ移す」を押したとき、入力欄から離れた知らせでボタンが入れ替わり、1回目が効かなかった）
+// 移す先の段を書く（shSave の始めに呼ぶ）。だめなら窓に訳を出して false。書けたら、窓のその人の列を入れ替えたカットの人か空にして true（保存中のまま返す）
 async function shMvGo(m, mv){
   const ak=akNow(); m.saving=true; m.error=''; render();
   try{
@@ -4484,8 +4519,8 @@ async function shMvGo(m, mv){
     return false;
   }
   const sw=mv.swap, gid='M'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
-  m.draft.n2=sw ? sw.n : ''; m.draft.t2=sw ? sw.t : ''; m.draft.c2=true;   // 元の段の3列目：入れ替えたカットの人か、空（3列目の基本の赤）
-  m.mv={gid, n:mv.n, to:mv.to, col:mv.col, names:mv.names, swap:sw, ak};
+  m.draft['n'+mv.c]=sw ? sw.n : ''; m.draft['t'+mv.c]=sw ? sw.t : ''; m.draft['c'+mv.c]=!!sw || mv.c===2;   // 元の列：入れ替えたカットの人か、空（文字の色は列の基本。3列目は赤）
+  m.mv={gid, c:mv.c, n:mv.n, to:mv.to, col:mv.col, names:mv.names, swap:sw, ak};
   const w={area:m.area, d:m.d, r:mv.to, was:mv.before.v, red:mv.before.red};
   m.mv.tp=await tpNear(m.area, m.d, mv.to, mv.before.v, mv.body.vals);   // 移す先の店泊の水色
   rcAdd(w, mv.body.vals); doAdd(w, mv.body.vals);
@@ -4500,16 +4535,18 @@ function doMoveR(area, d, n, from, to){
 function shOpen(d0, r){
   const c=shCur(); if(!c || !c.w || bkBusy('shift')) return;
   const x=c.w.days.find(y=>y.d===d0); if(!x || !x.tab || !x.cells[r]) return toast('この日はシフト整形にありません', true);
-  const row=x.cells[r].map(v=>String(v??''));
-  S.modal={type:'shedit', area:c.a.k, areaName:c.a.name, d:d0, r, tab:x.tab, was:row, red:[0,1,2].map(j=>shRed((x.fc[r]||[])[2*j])), fc0:shCol6(x.fc, r), bg0:shCol6(x.bg, r), draft:{n0:row[0],t0:row[1],n1:row[2],t1:row[3],n2:row[4],t2:row[5]}};
-  [0,1,2].forEach(j=>{ S.modal.draft['c'+j]=S.modal.red[j]; });   // カット（赤字）の印
+  S.modal=shMk(c.a, x, r);
   S.modal.draft0=JSON.stringify(S.modal.draft);
   render();
+}
+function shMk(a, x, r){
+  const row=x.cells[r].map(v=>String(v??'')), red=[0,1,2].map(j=>shRed((x.fc[r]||[])[2*j]));
+  return {type:'shedit', area:a.k, areaName:a.name, d:x.d, r, tab:x.tab, was:row, red, fc0:shCol6(x.fc, r), bg0:shCol6(x.bg, r), draft:{n0:row[0],t0:row[1],n1:row[2],t1:row[3],n2:row[4],t2:row[5], c0:red[0],c1:red[1],c2:red[2]}};   // c：カット（赤字）の印
 }
 BK_MODAL.shedit = m => bkModalWrap(`${shMD(m.d)}（${shDow(m.d)}）${esc(m.areaName)}・${m.r+1}段目`,
   `<div class="hint" style="margin-bottom:10px">スプシ「シフト整形」の「${esc(m.tab)}」に書きます。時間は 12-20・21.5-5 のように書きます。「カット」に印を付けた列は赤字（シフトに入っていない人）、外した列は黒（出勤）になります。${(bk('shift').data||{}).cellsOk?'保存すると、1〜3列目は時間の早い順に並び替わります（出勤の人 → 空いた列 → カットの人 の順。空いた列は、空き時間〔前後の人と1時間ずつあけて3時間以上〕のある所に置きます。人の前やあいだの空きが後ろの空きより長いときは、そこを空けます。店泊の水色も人と一緒に動きます。塗りを変えるときはスプシで）。':'塗り（店泊）は変わりません（変えるときはスプシで）。'}</div>`+
   [0,1,2].map(j=>`<div class="field shf"><div class="shflab"><label>${j+1}列目</label><label class="shcutchk" title="印を付けると、この列の名前と時間を赤字（カット）にします"><input type="checkbox" data-bkf="c${j}" ${m.draft['c'+j]?'checked':''}>カット（赤字）</label>${String(m.draft['n'+j]??'').trim()||String(m.draft['t'+j]??'').trim()?`<button type="button" class="btn sm shclr" data-act="sh-clear" data-j="${j}" ${m.saving?'disabled':''} title="この列の名前と時間を消して、すぐスプシに保存します（キャンセル・当日欠勤のとき）">${ico('trash',13)}消す</button>`:''}</div><div class="shpair">${bkIn('n'+j, m.draft['n'+j], '名前')}${bkIn('t'+j, m.draft['t'+j], '時間（12-20）')}</div></div>`).join('')+
-  `<div data-shmv>${shMvHtml(m)}</div>`+   // 3列目の人が同じ段の人と重なるときの知らせ（入力のたびに書き直す）
+  `<div data-shmv>${shMvHtml(m)}</div>`+   // 同じ段の人と時間が重なるときの知らせ（入力のたびに書き直す）
   (m.error?`<div class="bkbad">${esc(m.error)}</div>`:''),
   `<button type="button" class="btn" data-act="close">キャンセル</button><button type="button" class="btn pri" data-act="sh-save" ${m.saving?'disabled':''}>${m.saving?'保存中…':'スプシに保存'}</button>`);
 // 「消す」（2026-12-05 社長「キャンセルのとき、ワンクリックで名前も時間も削除」）：その列の名前と時間を空にして、すぐ保存する。
@@ -4659,10 +4696,10 @@ async function shUndo(p){
   }catch(e){ toast(`元に戻せませんでした（${e.message}）。窓を開いて直してください`, true); }
 }
 async function shSave(opt={}){
-  const m=S.modal; if(!m || m.type!=='shedit' || m.saving) return;
+  const m=opt.m||S.modal; if(!m || m.type!=='shedit' || m.saving) return;   // opt.m：続けて移すとき（窓は出さない）
   const mv=shMvPlan(m);
-  if(mv && mv.to>=0 && !await shMvGo(m, mv)) return;   // 3列目の人が同じ段の人と重なる：時間の重ならない段へ先に移す（社長 12-12）
-  const bg0=m.mv && m.bg0 ? m.bg0.map((c,i)=>i>=4 ? ((m.mv.swap && m.mv.swap.bg) || '#ffffff') : c) : m.bg0;   // 移したあとの3列目の塗り
+  if(mv && mv.to>=0 && (!mv.ask || opt.mv) && !await shMvGo(m, mv)) return;   // 同じ段の人と時間が重なる：時間の重ならない段へ先に移す（社長 12-12・ボス 2027-01-02）
+  const bg0=m.mv && m.bg0 ? m.bg0.map((c,i)=>i>>1===m.mv.c ? ((m.mv.swap && m.mv.swap.bg) || '#ffffff') : c) : m.bg0;   // 移したあとの、その人がいた列の塗り
   const vals=['n0','t0','n1','t1','n2','t2'].map(f=>String(m.draft[f]??'').trim()), red=[0,1,2].map(j=>!!m.draft['c'+j]);
   const sameRed=red.every((v,j)=>v===!!m.red[j]);
   // 時間の早い順に並べ替える（社長 12-05）。並びが変わるときは、6マスの文字の色と塗り（店泊の水色）も人と一緒に動かす（BOK v8.08〜。cellsOk が無い古い BOK では並べ替えない）。
@@ -4671,8 +4708,9 @@ async function shSave(opt={}){
   const ord=shOrder(vals, red, {a:akAreas().find(z=>z.k===m.area), d:m.d, r:m.r, bg:bg0}), moved=ord.some((k,i)=>k!==i) && !!(bk('shift').data||{}).cellsOk && !!m.fc0 && !!m.bg0;
   if(!moved && sameRed && vals.every((v,i)=>v===String(m.was[i]).trim())){
     // 中身は変わっていなくても、店泊の水色が決まりと違えばそろえる（今野さん 12-08「ボタンはなしで大丈夫」。水色がおかしい段は開いて保存を押せば直る）
-    S.modal=null; render(); const ak=akNow(), st=await tpNear(m.area, m.d, m.r, m.was);
-    if(st && !/られません/.test(st)){ toast('中身は変わっていませんが、'+st.replace(/^。店泊の水色も/,'店泊の水色を')); akPush(ak); render(); }
+    if(S.modal===m) S.modal=null; render(); const ak=m.mv ? m.mv.ak : akNow(), st=await tpNear(m.area, m.d, m.r, m.was);
+    if(m.mv){ toast(`${opt.pre||''}${shNm(m.mv.n)}さんを、前後1時間あく${m.mv.to+1}段目（${m.mv.names}）の${m.mv.col+1}列目に入れました${m.mv.tp||''}`); akPush(ak); render(); }   // 新しく足した人を、別の段に入れた（この段は変わらない）
+    else if(st && !/られません/.test(st)){ toast('中身は変わっていませんが、'+st.replace(/^。店泊の水色も/,'店泊の水色を')); akPush(ak); render(); }
     else toast('変わっていないので、保存しませんでした'+st, !!st);
     return;
   }
@@ -4700,13 +4738,18 @@ async function shSave(opt={}){
     const ec=j=>!String(wrote[2*j]??'').trim() && !String(wrote[2*j+1]??'').trim(), gi=moved ? [0,1].find(j=>ec(j) && !ec(j+1)) : undefined, pn=j=>shNm(wrote[2*j]);
     const rw=moved ? ord.map(k=>red[k]) : red;   // 並べ替えたあとのカットの印
     const sec=gi!==undefined && rw[gi+1] ? `カットの${pn(gi+1) ? pn(gi+1)+'さん' : '人'}は、空いた列より後ろに置きました` : gi===0 ? '前が空いているので、2列目に置きました' : gi===1 ? (pn(0) && pn(2) ? `${pn(0)}さんと${pn(2)}さんのあいだが空いているので、2列目を空けました` : '人と人のあいだが空いているので、2列目を空けました') : '';
-    const mvt=m.mv ? `${shNm(m.mv.n)}さんを、前後1時間あく${m.mv.to+1}段目（${m.mv.names}）の${m.mv.col+1}列目へ移しました${m.mv.swap?`（カットの${shNm(m.mv.swap.n)}さんは、この段の3列目へ）`:''}${m.mv.tp||''}` : '';
+    const mvt=m.mv ? `${shNm(m.mv.n)}さんを、前後1時間あく${m.mv.to+1}段目（${m.mv.names}）の${m.mv.col+1}列目へ移しました${m.mv.swap?`（カットの${shNm(m.mv.swap.n)}さんは、この段${m.mv.c===2?'の3列目':''}へ）`:''}${m.mv.tp||''}` : '';
     if(!sameRed && !j.redOk) toast('名前と時間は保存しましたが、BOK がまだ古い版（v8.06）のため、カットの切り替えは保存されていません。BOK を公開し直すと使えます。', true);
-    else if(m.mv) toast(`${opt.gone ? `${shMD(m.d)} ${m.r+1}段目の「${opt.gone}」を消しました。` : ''}${mvt}${off}`);   // 戻すときは変更履歴から（2つの段をまとめて戻す）
+    else if(m.mv) toast(`${opt.pre||''}${opt.gone ? `${shMD(m.d)} ${m.r+1}段目の「${opt.gone}」を消しました。` : ''}${mvt}${off}`);   // 戻すときは変更履歴から（2つの段をまとめて戻す）
     else if(opt.gone){ const p={area:m.area, d:m.d, r:m.r, wrote:wrote.map(v=>String(v??'').trim()), back:m.was.map(v=>String(v??'')), backRed:m.red.map(Boolean), backFc:m.fc0, backBg:m.bg0}; toast(`${shMD(m.d)} ${m.r+1}段目の「${opt.gone}」を消しました${moved?(sec?`（${sec}）`:'（時間順に詰めました）'):''}${off}`, false, {undo:()=>shUndo(p), ms:10000}); }
     else toast((moved ? (sec ? `シフト整形に保存しました（${sec}）` : 'シフト整形に保存しました（時間の早い順に並べ替えました）') : 'シフト整形に保存しました')+off);
     rcAdd(m, wrote, m.mv ? [m.mv.n] : []); akPush(ak);   // 移した人は、元の段の「空いた枠」にしない
     render();
+    // まだ重なっている人がいれば、続けて移す（3人いる段で、1人を延ばして2人と重なったとき）。1人ずつ変更履歴に残す
+    if(m.mv && (opt.rep||0)<2){
+      const a=akAreas().find(z=>z.k===m.area), x=shDayX(m.area, m.d), z=a && x && x.cells[m.r] ? shMk(a, x, m.r) : null, v=z && shMvPlan(z);
+      if(v && v.to>=0 && (!v.ask || opt.mv)) await shSave({m:z, mv:opt.mv, rep:(opt.rep||0)+1, pre:`${opt.pre||''}${mvt}。`});
+    }
   }catch(e){
     m.saving=false;
     if(/先に変更|見つかりません|読み直/.test(e.message)){
@@ -7827,7 +7870,7 @@ function rpWeek(c){
   const only=!!RP.akOnly, akb=`<button type="button" class="btn sm${only?' pri':''}" data-act="rw-akonly" aria-pressed="${only}" title="${only?'押すと全部の段に戻ります':'3時間以上入れる時間がある段と、休みで空いた段だけを出します'}">${ico('filter',15)}空き部屋だけ</button>`;
   const wk=`<div class="shsegs">${ws.length>1 ? rpSeg(ws.map((x,i)=>['sh-wk','w',i,`${i?'来週':'今週'} ${shMD(x.monday)}〜`,i===c.wk])) : ''}${akb}${allb}${tg}</div>`
     +(only ? '<div class="hint" style="margin:0 0 10px">空き部屋だけを表示しています（3時間以上入れる時間がある段と、休みで空いた「空き」のある段。過ぎた日は出しません）。もう一度「空き部屋だけ」を押すと、全部の段に戻ります。</div>' : '');
-  const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><span><b class="akl">空き</b>日付の横：前後の人と1時間あけて、3時間以上入れる時間（緑なら BOK に出ている）</span><span><b class="vacl">空き</b>表の中：その部屋の空いている時間（3時間以上入れる時間・休み・時間を短くして空いた枠＝声かけ）。人の前の空きは、その段の人を1列右にずらして見せる（シフト整形はそのまま）。3列目がカットで埋まっている日は、日付の横だけ</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）。3列目に足した人が同じ段の人と前後1時間あかないときは、1時間あく段へ移します<br>日付を押す：その日の部屋割りを開いて、確定する（今日は見る・印刷だけ）</div></div>`;
+  const lg=`<div class="rplg"><span><b class="rm">部屋</b>決まった部屋</span><span><b class="rm no">未</b>まだ決めていない</span><span><b class="rm bad">赤</b>NG・固定に反しているなど、直す所</span><span><b class="cut">赤字</b>カット</span><span><b class="pt" style="background:#4dd0e1">水色</b>店泊</span><span><b class="akl">空き</b>日付の横：前後の人と1時間あけて、3時間以上入れる時間（緑なら BOK に出ている）</span><span><b class="vacl">空き</b>表の中：その部屋の空いている時間（3時間以上入れる時間・休み・時間を短くして空いた枠＝声かけ）。人の前の空きは、その段の人を1列右にずらして見せる（シフト整形はそのまま）。3列目がカットで埋まっている日は、日付の横だけ</span><div>部屋を押す：部屋を選ぶ（明日から）<br>名前・時間を押す：名前・時間・カットを直す（シフト整形に書きます）。時間を延ばした・人を足したなどで同じ段の人と重なるときは、後ろの人（足した人がいればその人）を、前後1時間あく段へ移します<br>日付を押す：その日の部屋割りを開いて、確定する（今日は見る・印刷だけ）</div></div>`;
   // 休み・時間変更・出勤の追加の後始末（EDC・受付など、ルーム割の外で手でやること）は、開いているエリアを問わず全部のエリアの分を出す（ボス 12-12「柏のタブを開いた時にしか表示されないと漏れる」）。
   // 休みの後始末があれば、同じ枠の声かけはその下にまとめる。声かけだけの知らせは、今までどおり開いているエリアの分だけ
   const callsT=rcList(a,true), calls=callsT.filter(v=>v.c.length), offs=(akAreas().length ? akAreas() : [a]).flatMap(z=>{ const cz=z.k===a.k ? calls : rcList(z); return doList(z).map(v=>[v, cz.find(c=>c.id===v.id)]); }), oid=new Set(offs.map(([v])=>v.id));
@@ -9606,6 +9649,7 @@ document.addEventListener('click', async e=>{
     case 'sh-day': SH.d=el.dataset.d; render(); break;
     case 'sh-edit': shOpen(el.dataset.d, +el.dataset.r); break;
     case 'sh-save': shSave(); break;
+    case 'sh-mv': shSave({mv:true}); break;
     case 'sh-clear': shClear(+el.dataset.j); break;
     case 'mt-set': { const dr=MT.draft; if(!dr) break; const k=el.dataset.key; dr.keys=dr.keys.filter(x=>x!==k); if(el.dataset.v==='1') dr.keys.push(k); render(); break; }
     case 'mt-save': mtSave(); break;
@@ -10003,7 +10047,7 @@ document.addEventListener('touchmove', e=>{ if(e.touches.length>1) e.preventDefa
 // ===== 新しい版の自動読み込み =====
 // 公開するとき deploy.py が、下の BUILD の値を中身から作った版の印（16進の12文字）に置きかえる。手元で開いたとき（?demo など）は dev のまま
 // 開いている画面の印と公開版の印が違えば、新しい版が出ている。ホーム画面のアイコンから開いた画面は閉じない限り古いままなので、自分で気づいて読み込み直す
-const BUILD = 'AOS_BUILD:78b3b72a319c';
+const BUILD = 'AOS_BUILD:94db6c5d3ba0';
 const UPD = {at:0, newer:null};
 const UPD_RE = new RegExp("'AOS" + "_BUILD:([0-9a-f]{12})'");
 async function checkUpdate(force){
